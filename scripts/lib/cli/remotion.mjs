@@ -5,13 +5,16 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { engineSig, sigOf, stampPath, taskSig, writeStamp } from '../render-stamp.mjs';
+import { engineSig, stampPath, taskSig, writeStamp } from '../render-stamp.mjs';
 import { evaluateRegisteredTask, readRegistry } from '../remotion-registry.mjs';
 import { log, warn } from './log.mjs';
 import { checkTimestamps, checkVideoFile, ffmpegCmd, runFfmpeg } from './media.mjs';
 import { ROOT, taskOut } from './paths.mjs';
 import { extractRenderer, REMOTION_SUPPORTED_CMDS } from './renderer.mjs';
 import { children } from './session.mjs';
+import { assertOpeningForRender } from '../opening-gate.mjs';
+import { openingContentSignature } from '../opening.mjs';
+import { createRenderSourceGuard } from '../render-output.mjs';
 
 const require = createRequire(import.meta.url);
 // Remotion 子包：入口与 remotion.config.ts 都在 packages/remotion/，CLI 以该目录为 cwd 起进程。
@@ -42,7 +45,7 @@ function parseArgs(command, args) {
   const still = command === 'still';
   const values = new Set(still ? ['t', 'out', 'scale', 'samples'] : ['from', 'to', 'out', 'scale', 'crf', 'samples', 'fps', 'vcodec']);
   const flags = new Set(still ? [] : ['draft', 'noaudio']);
-  if (command === 'video') { flags.add('force'); flags.add('dry-run'); }
+  if (command === 'video') { flags.add('force'); flags.add('dry-run'); flags.add('require-opening'); flags.add('strict'); }
   const options = new Map();
   let task;
   for (let i = 0; i < args.length; i++) {
@@ -361,13 +364,14 @@ function runCli(args, onFrame = () => {}) {
   });
 }
 
-async function renderFile(output, render) {
+async function renderFile(output, render, assertCurrent = () => {}) {
   mkdirSync(path.dirname(output), { recursive: true });
   // AstrBot 跳过 _staging…，并在出片与验证结束后才读正式路径。
   const staging = mkdtempSync(path.join(path.dirname(output), '_staging-remotion-'));
   const pending = path.join(staging, path.basename(output));
   try {
     await render(pending);
+    assertCurrent();
     renameSync(pending, output);
   } finally {
     try {
@@ -393,21 +397,10 @@ function frameProgress(total) {
   };
 }
 
-function sourceFingerprint(task) {
-  // 子包目录（packages/remotion）是渲染源；public/ 只留 fonts 等静态件。
-  const directory = path.join(ROOT, 'packages', 'remotion');
-  const publicDir = path.join(ROOT, 'public');
-  const code = readdirSync(directory, { recursive: true, encoding: 'utf8' })
-    .filter((rel) => /\.(tsx?|m?js|css|json)$/.test(rel) && !rel.includes('node_modules'))
-    .map((rel) => path.join(directory, rel));
-  const assets = readdirSync(publicDir, { recursive: true, encoding: 'utf8' })
-    .map((rel) => path.join(publicDir, rel)).filter((file) => statSync(file).isFile());
-  const files = [...code, ...assets, path.join(ROOT, 'package-lock.json')];
-  return [engineSig(ROOT), taskSig(ROOT, task), sigOf(ROOT, files)];
-}
-
-async function renderParts(output, { task, id, ranges, fps, scale, crf, samples, force, progress, verify, render, publish }) {
-  const sources = sourceFingerprint(task).join(':');
+async function renderParts(output, { task, id, ranges, fps, scale, crf, samples, force, progress, verify, render, publish, sourceGuard }) {
+  // Use the BEFORE-load baseline approved by the gate, never take a new baseline here.
+  sourceGuard.assertCurrent();
+  const sources = sourceGuard.expected;
   const browser = localBrowser();
   const browserInfo = browser && existsSync(browser) ? [browser, statSync(browser).mtimeMs] : [browser ?? 'auto'];
   const key = createHash('sha256').update(JSON.stringify([
@@ -418,17 +411,19 @@ async function renderParts(output, { task, id, ranges, fps, scale, crf, samples,
   let completed = 0;
   log(`分 ${ranges.length} 块渲染（Remotion，已验证分块可续跑）`);
   for (const [start, end] of ranges) {
+    sourceGuard.assertCurrent();
     const frames = end - start + 1;
     const part = path.join(cache, `f${start}-${end}.mp4`);
     if (!force && existsSync(part) && (await verify(part, frames, true)).length === 0) {
+      sourceGuard.assertCurrent();
       log(`  复用分块 ${start}–${end}`);
     } else {
       await renderFile(part, async (pending) => {
         await render(pending, start, end, (done) => progress(completed + done));
         const issues = await verify(pending, frames, true);
         if (issues.length) throw new Error(issues.join('\n'));
-        if (sourceFingerprint(task).join(':') !== sources) throw new Error('渲染期间源文件改动，分块未发布');
-      });
+        sourceGuard.assertCurrent();
+      }, sourceGuard.assertCurrent);
     }
     files.push({ part, frames });
     completed += frames;
@@ -451,13 +446,16 @@ async function renderParts(output, { task, id, ranges, fps, scale, crf, samples,
     async (target) => {
       const issues = await verify(target, completed, true);
       if (issues.length) throw new Error(issues.join('\n'));
-      if (sourceFingerprint(task).join(':') !== sources) throw new Error('渲染期间源文件改动，成片未发布');
+      sourceGuard.assertCurrent();
     },
-  ));
+  ), sourceGuard.assertCurrent);
 }
 
 export async function runRemotion(command, args) {
   const { task, id, meta, options } = parseArgs(command, args);
+  const sourceGuard = createRenderSourceGuard(() => openingContentSignature(ROOT, task, { renderer: 'remotion' }));
+  // parseArgs reads the registry before the baseline; reject a meta value from an older version.
+  if (JSON.stringify(getRegisteredTask(task).meta) !== JSON.stringify(meta)) throw new Error('Remotion登记信息在加载期间变动，未开始渲染。');
   const { fps, width, height, durationInFrames, segments, audio: parsedAudio } = await evaluateRegisteredTask(task, meta);
   const still = command === 'still';
   const draft = options.has('draft');
@@ -505,6 +503,11 @@ export async function runRemotion(command, args) {
   const from = Number(options.get('from') ?? 0);
   const to = Number(options.get('to') ?? (short ? Math.min(duration, from + 4) : duration));
   const [first, last] = videoFrameRange(from, to, fps, durationInFrames);
+  if (!short && !draft && !options.has('dry-run') && first === 0 && last === durationInFrames - 1) {
+    const approval = await assertOpeningForRender(task, { renderer: 'remotion', timeline: segments.map(s => ({ ...s, start: s.startSec ?? s.startFrame / fps, end: s.endSec ?? s.endFrame / fps })),
+      samples: String(samples), scale, fps, noaudio: options.has('noaudio'), requireOpening: options.has('require-opening'), strict: options.has('strict') });
+    sourceGuard.bindOpening(approval);
+  }
   const total = last - first + 1;
   const crf = Number(options.get('crf') ?? (draft || short ? 20 : 16));
   if (!Number.isInteger(crf) || crf < 0 || crf > 51) throw new Error('--crf 只接受 0 到 51 的整数');
@@ -553,11 +556,14 @@ export async function runRemotion(command, args) {
 
   log(`Remotion ${draft ? '草稿 ' : ''}${from}→${to}s，${size.join('×')} @${fps}fps，共 ${total} 帧`);
   progress(0);
-  const render = (pending, start, end, onFrame) => runCli([
+  const render = (pending, start, end, onFrame) => {
+    sourceGuard.assertCurrent();
+    return runCli([
     'render', ...argsBase, pending, `--frames=${start}-${end}`, `--scale=${scale}`,
     '--codec=h264', `--crf=${crf}`, '--muted',
     ...(samples !== 'auto' ? [`--props={"samples":${samples}}`] : []),
-  ], onFrame);
+    ], onFrame);
+  };
   const verify = async (file, count, timestamps = false) => {
     const issues = await checkVideoFile(file, count, { what: 'Remotion 出片', count: true, fps, width: size[0], height: size[1] });
     return issues.length || !timestamps ? issues : checkTimestamps(file, fps, count, { all: true });
@@ -567,6 +573,7 @@ export async function runRemotion(command, args) {
     if (!audioTrack) {
       await produceSilent(pending);
       await verifySilent(pending);
+      sourceGuard.assertCurrent();
       return;
     }
     const silent = path.join(path.dirname(pending), 'silent.mp4');
@@ -574,6 +581,9 @@ export async function runRemotion(command, args) {
       await produceSilent(silent);
       await verifySilent(silent);
       await runFfmpeg(audioMuxArgs(silent, audioTrack, from, pending));
+      const issues = await verify(pending, total);
+      if (issues.length) throw new Error(issues.join('\n'));
+      sourceGuard.assertCurrent();
     } finally {
       rmSync(silent, { force: true });
     }
@@ -583,7 +593,7 @@ export async function runRemotion(command, args) {
     const ranges = meta.eval === 'config-only'
       ? nativeChunkRanges(first, last, segmentSize, segments)
       : overlapAwareChunkRanges(first, last, segmentSize, segments);
-    await renderParts(output, { task, id, ranges, fps, scale, crf, samples, force: options.has('force'), progress, verify, render, publish });
+    await renderParts(output, { task, id, ranges, fps, scale, crf, samples, force: options.has('force'), progress, verify, render, publish, sourceGuard });
   } else {
     await renderFile(output, (pending) => publish(
       pending,
@@ -592,7 +602,7 @@ export async function runRemotion(command, args) {
         const issues = await verify(target, total);
         if (issues.length) throw new Error(issues.join('\n'));
       },
-    ));
+    ), sourceGuard.assertCurrent);
   }
   if (audioTrack) {
     log(`音轨：${path.basename(audioTrack)}（mix）→ ${path.relative(ROOT, output)}`);

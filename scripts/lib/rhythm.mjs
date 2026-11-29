@@ -37,15 +37,18 @@ export function rhythmReportLines(report) {
 
 export function rhythmStructure(timeline, { strict = false } = {}) {
   const { stats, codes, problems } = analyzeSegments(timeline, { coverage: 0.7, hookMiss: strict ? 0 : 0.25 });
-  const { cov, breatheMissing, hookWindows, hookMisses } = stats;
-  if (!hookMisses) return { lines: ['C4/C5：无时间线'], issues: [] };
+  const { cov, breatheMissing, hookWindows, hookMisses, hookEvidence } = stats;
+  if (!hookMisses) return { lines: ['C4/C5：无时间线（未评估）'], issues: [], hookEvidence: { status: 'not-run', source: 'timeline-declarations', opening: 'not-assessed' } };
   return {
     lines: [
       `C4 镜头长度 CoV ${cov.toFixed(2)} · 缺呼吸镜头 ${breatheMissing.length} 窗`,
-      `C5 强事件覆盖 ${hookWindows - hookMisses.length}/${hookWindows} 窗`
-        + (hookMisses.length ? ` · 缺 ${hookMisses.join(' / ')}` : ''),
+      `C5 过程事件结构候选 ${hookWindows - hookMisses.length}/${hookWindows} 窗`
+        + (hookMisses.length ? ` · 缺 ${hookMisses.join(' / ')}` : '')
+        + (hookEvidence.status === 'not-applicable' ? '（歌词片：不适用，不 gate）'
+          : '（未验证实际事件时刻/视觉强度；首秒/前3秒开头另验，首个10s窗不可豁免）'),
     ],
     issues: problems.flatMap((message, i) => ['C4', 'C5'].includes(codes[i]) ? [{ code: codes[i], message }] : []),
+    hookEvidence,
   };
 }
 

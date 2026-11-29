@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { measureAttention, reduceAttentionFrame } from '../src/core/attention.js';
 import { attentionStep, attentionSummary, planAttention, summarizeAttentionBlocks } from '../scripts/lib/attention.mjs';
 import { renderAttentionReport } from '../scripts/lib/attention-report.mjs';
-import { evaluateAttentionRhythm } from '../scripts/lib/attention-rhythm.mjs';
+import { attentionStrictExitCode, evaluateAttentionRhythm } from '../scripts/lib/attention-rhythm.mjs';
 
 const frame = (patches = [], background = 24) => {
   const width = 160, height = 90;
@@ -98,6 +98,37 @@ assert.equal(match.score, 100);
 assert.equal(match.status, 'observed');
 assert.equal(match.hook.status, 'observed');
 assert.equal(match.waves[0].issues.length, 0);
+// 开头必须及时建立并维持信号，不能靠任意一次峰值/大落差冒充钩子。
+const withOpening = (valueAt, base = planned) => ({ ...base, samples: base.samples.map((sample) =>
+  sample.t < 3 ? encodeAttention(sample.t, valueAt(sample.t)) : sample) });
+const collapsedOpening = evaluateAttentionRhythm(withOpening((t) => t < 0.5 ? 0.75 : 0.30));
+assert.equal(collapsedOpening.status, 'review', '先高后垮的低分开头不能报告波形通过');
+assert.equal(collapsedOpening.hook.status, 'review');
+assert.ok(collapsedOpening.hook.issues.includes('hook_collapse'));
+const lateOpening = evaluateAttentionRhythm(withOpening((t) => t < 2.5 ? 0.25 : 0.75));
+assert.equal(lateOpening.status, 'review', '2.5秒才起势不能补交首秒钩子');
+assert.ok(lateOpening.hook.issues.includes('hook_late'));
+const strongOpening = evaluateAttentionRhythm(withOpening(() => 0.65));
+assert.equal(strongOpening.hook.status, 'observed', '持续高位的开头无需人为制造波动');
+assert.equal(strongOpening.status, 'observed');
+assert.equal(evaluateAttentionRhythm({ ...planned, samples: planned.samples.filter((_, i) => i % 4 === 0) }).status,
+  'unmeasured', '稀疏采样不能把一张画面外推成一整秒的证据');
+assert.equal(evaluateAttentionRhythm({ ...planned, samples: [...planned.samples].reverse() }).reason, 'invalid_samples');
+assert.equal(evaluateAttentionRhythm({ ...planned, samples: planned.samples.filter((r) => r.t >= 1) }).hook.status,
+  'unmeasured', '缺首秒样本不可冒充开头已评');
+const badlyFittedBody = evaluateAttentionRhythm({ ...planned, samples: planned.samples.map((sample) =>
+  sample.t < 3 ? sample : encodeAttention(sample.t, sample.t >= 6 && sample.t < 9 ? 0.85 : 0.15)) });
+assert.equal(badlyFittedBody.hook.status, 'observed');
+assert.equal(badlyFittedBody.body, 'observed');
+assert.ok(badlyFittedBody.score < badlyFittedBody.minScore);
+assert.equal(badlyFittedBody.status, 'review', '即使首尾峰谷达线，低拟合分也不能被忽略');
+assert.ok(badlyFittedBody.issues.includes('low_score'));
+for (const result of [collapsedOpening, lateOpening, badlyFittedBody, { status: 'unmeasured' }, undefined]) {
+  assert.equal(attentionStrictExitCode(result), 1, '--strict 下待复看或未评必须非零');
+}
+assert.equal(attentionStrictExitCode(strongOpening), 0);
+assert.match(attentionSummary({ samples: [], rhythmScore: { status: 'unmeasured', reason: 'partial' } }), /未评.+选段/);
+assert.match(attentionSummary({ samples: [], rhythmScore: collapsedOpening }), /待复看.+持续性不足/);
 const weighted = evaluateAttentionRhythm({ ...fixture, samples: flat.series
   .map(({ t, target }) => encodeAttention(t, target + (t < 3 ? 0.04 : -0.04))) });
 assert.ok(Math.abs(weighted.bias + 0.008) < 1e-10);
@@ -110,6 +141,9 @@ assert.equal(evaluateAttentionRhythm({ ...planned, events: rhythmEvents.slice(1)
 const html = renderAttentionReport({ task: '</script><script>oops()</script>', samples: [] });
 assert.ok(html.includes('\\u003c/script>'));
 assert.ok(!html.includes('<script>oops()'));
+assert.match(html, /不代表叙事吸引力或真实观众留存率/);
+assert.match(html, /rhythmScore.issues/);
+assert.match(html, /hook.issues/);
 
 // 双档目标曲线（docs/BENCHMARK-WEIGHTED.md）：bit 缺省深谷 / aigen 高位保持
 import { ATTENTION_PROFILES } from '../scripts/lib/attention-rhythm.mjs';
@@ -136,6 +170,15 @@ const aigenMatch = evaluateAttentionRhythm({ ...fixture, profile: 'aigen',
   samples: aigenPlan.series.map(({ t, target }) => encodeAttention(t, target)) });
 assert.equal(aigenMatch.score, 100);
 assert.equal(aigenMatch.hook.status, 'observed');
+const aigenSustained = evaluateAttentionRhythm(withOpening(() => 0.70, { ...fixture, profile: 'aigen',
+  samples: aigenPlan.series.map(({ t, target }) => encodeAttention(t, target)) }));
+assert.equal(aigenSustained.hook.status, 'observed', '高位保持档同样不要求开头人为起伏');
+assert.equal(aigenSustained.status, 'observed');
+for (const base of [planned, { ...fixture, profile: 'aigen', samples: aigenPlan.series
+  .map(({ t, target }) => encodeAttention(t, target)) }]) {
+  const halfSecond = evaluateAttentionRhythm({ ...base, samples: base.samples.filter((_, i) => i % 2 === 0) });
+  assert.equal(halfSecond.hook.status, 'observed', '0.5秒采样的目标开头应仍可验收');
+}
 // 未知档位回落 bit
 assert.equal(evaluateAttentionRhythm({ ...planned, profile: 'nonsense' }).profile, 'bit');
 console.log('PASS 注意力曲线：像素信号、分块聚合、加权方差、开头钩子和峰谷验收 + bit/aigen 双档');

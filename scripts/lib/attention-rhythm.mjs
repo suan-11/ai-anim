@@ -2,6 +2,8 @@ const HOOK_END = 3;
 const WINDOW = 0.5;
 const VARIANCE_SCALE = 0.25;
 const EPSILON = 1e-8;
+// 工程筛查线，不是观众留存率。低拟合分不能被候选峰值覆盖而显示“通过”。
+export const ATTENTION_RHYTHM_MIN_SCORE = 70;
 
 /** 双形态目标曲线（docs/BENCHMARK-WEIGHTED.md，33支B站标杆播放量加权）：
  * bit   = 深谷叙事型（比特新语系代码动画，与我们引擎同构；缺省）：
@@ -15,7 +17,7 @@ export const ATTENTION_PROFILES = {
     hold: (u) => 0.38 + 0.05 * Math.sin(u * Math.PI),                 // 低位期待 0.38±0.05
     release: (u) => 0.35 + 0.35 * Math.min(1, u * 1.6),               // 冲峰 0.35→0.70
     residue: (u, isFinal) => isFinal ? 0.48 - 0.08 * u + 0.04 * Math.sin(u * Math.PI) : 0.55 - 0.15 * u,
-    hookPeakMin: 0.50, hookChangeMin: 0.08, waveChangeMin: 0.08,
+    hookPeakMin: 0.50, hookChangeMin: 0.08, hookEarlyMin: 0.50, hookSustainMin: 0.45, hookHighMin: 0.60, waveChangeMin: 0.08,
   },
   aigen: {
     hook: (t) => t < 1 ? 0.40 + t * 0.30 : 0.70 - (t - 1) * 0.025,   // 1s峰0.70 → 3s 0.65
@@ -23,7 +25,7 @@ export const ATTENTION_PROFILES = {
     hold: (u) => 0.55 + 0.04 * Math.sin(u * Math.PI),                 // 中高位微起伏
     release: (u) => 0.55 + 0.17 * Math.min(1, u * 1.6),               // 0.55→0.72
     residue: (u, isFinal) => isFinal ? 0.62 - 0.06 * u + 0.03 * Math.sin(u * Math.PI) : 0.65 - 0.07 * u,
-    hookPeakMin: 0.60, hookChangeMin: 0.10, waveChangeMin: 0.06,
+    hookPeakMin: 0.60, hookChangeMin: 0.10, hookEarlyMin: 0.55, hookSustainMin: 0.55, hookHighMin: 0.65, waveChangeMin: 0.06,
   },
 };
 
@@ -80,11 +82,21 @@ function highest(windows) {
 
 function readHook(rows, profile) {
   const windows = windowReadings(rows, 0, HOOK_END);
-  if (windows.length < 4) return { status: 'unmeasured' };
+  // 六个半秒窗都要有证据，尤其不能漏首秒后再用后面的样本补齐。
+  if (windows.length !== HOOK_END / WINDOW) return { status: 'unmeasured', issues: ['missing_hook_signal'] };
   const peak = highest(windows);
   const change = peak.value - Math.min(...windows.map((row) => row.value));
-  return { status: peak.value >= profile.hookPeakMin && change >= profile.hookChangeMin ? 'observed' : 'review',
-    peakTime: peak.time, peak: peak.value, change };
+  const early = highest(windows.filter((row) => row.time < 1));
+  const sustained = meanInWindow(rows, 1, HOOK_END);
+  const tailMin = Math.min(...windows.filter((row) => row.time >= 1).map((row) => row.value));
+  const issues = [];
+  if (early.value + EPSILON < profile.hookEarlyMin) issues.push('hook_late');
+  if (sustained + EPSILON < profile.hookSustainMin || tailMin + EPSILON < profile.hookSustainMin - 0.10) issues.push('hook_collapse');
+  if (peak.value + EPSILON < profile.hookPeakMin) issues.push('hook_weak_peak');
+  // 持续高位也成立；不要为了过机器线而添加闪烁、抖动或多余转场。
+  if (change + EPSILON < profile.hookChangeMin && sustained + EPSILON < profile.hookHighMin) issues.push('hook_weak_contrast');
+  return { status: issues.length ? 'review' : 'observed', issues,
+    peakTime: peak.time, peak: peak.value, change, earlyPeak: early.value, sustained, tailMin };
 }
 
 function readWaves(events, buckets, profile) {
@@ -116,9 +128,12 @@ function readWaves(events, buckets, profile) {
 export function evaluateAttentionRhythm({ duration, events, samples, sourceOffset = 0, only = null, profile = 'bit' }) {
   const prof = ATTENTION_PROFILES[profile] ?? ATTENTION_PROFILES.bit;
   if (sourceOffset || only?.length) return { status: 'unmeasured', reason: 'partial' };
+  if (Number.isFinite(duration) && duration > 0 && duration < HOOK_END) return { status: 'unmeasured', reason: 'short_opening' };
   if (!Number.isFinite(duration) || duration < HOOK_END || !events?.length || !samples?.length) {
     return { status: 'unmeasured', reason: 'missing_timeline' };
   }
+  if (samples.some((row, i) => !Number.isFinite(row?.t) || row.t < 0 || row.t >= duration
+    || (i > 0 && row.t <= samples[i - 1].t))) return { status: 'unmeasured', reason: 'invalid_samples' };
   const complete = events.every((event, i) => event.end > event.start
     && Math.abs(event.start - (events[i - 1]?.end ?? 0)) < EPSILON);
   if (!complete || Math.abs(events.at(-1).end - duration) >= EPSILON) {
@@ -130,7 +145,8 @@ export function evaluateAttentionRhythm({ duration, events, samples, sourceOffse
   const series = samples.map((sample, i) => {
     const { t } = sample;
     while (eventIndex < events.length - 1 && t + EPSILON >= events[eventIndex].end) eventIndex++;
-    const end = Math.min(samples[i + 1]?.t ?? duration, duration);
+    // 采样间隔超过半秒时不把未知区间当成已观测；--step 1 的读数可以展示，但不能验收开头。
+    const end = Math.min(samples[i + 1]?.t ?? duration, duration, t + WINDOW);
     const observed = visualAttention(sample);
     const target = expectedAttention(t, events[eventIndex], { isFinalBlock: eventIndex === events.length - 1, profile });
     const row = { t, end, observed, target };
@@ -154,9 +170,17 @@ export function evaluateAttentionRhythm({ duration, events, samples, sourceOffse
   const hook = readHook(buckets.flat().filter((row) => row.t < HOOK_END), prof);
   const waves = readWaves(events, buckets, prof);
   const body = waves.length && waves.every((wave) => !wave.issues.length) ? 'observed' : 'review';
-  return { status: hook.status === 'observed' && body === 'observed' && Math.abs(mean) <= 0.12 ? 'observed' : 'review',
+  const issues = [];
+  if (score < ATTENTION_RHYTHM_MIN_SCORE) issues.push('low_score');
+  if (Math.abs(mean) > 0.12) issues.push('level_bias');
+  return { status: hook.status === 'observed' && body === 'observed' && !issues.length ? 'observed' : 'review',
     profile: ATTENTION_PROFILES[profile] ? profile : 'bit',
-    score, variance, bias: mean, hook, body, waves, series };
+    score, minScore: ATTENTION_RHYTHM_MIN_SCORE, variance, bias: mean, issues, hook, body, waves, series };
+}
+
+/** --strict 下“待复看”和“未评”均不算通过；默认报告不改变退出码。 */
+export function attentionStrictExitCode(rhythmScore) {
+  return rhythmScore?.status === 'observed' ? 0 : 1;
 }
 
 export const ATTENTION_ISSUE_LABELS = {
@@ -168,4 +192,13 @@ export const ATTENTION_ISSUE_LABELS = {
   missing_timeline: '全片节奏表或样本缺失',
   incomplete_events: '节奏表覆盖不完整',
   partial: '选段报告仅显示原始读数',
+  short_opening: '片长不足 3 秒，完整开头未评',
+  invalid_samples: '采样时间无效、重复或未递增',
+  missing_hook_signal: '前 3 秒的半秒采样窗覆盖不足',
+  hook_late: '首秒尚未建立足够显著信号',
+  hook_collapse: '起势后显著信号持续性不足',
+  hook_weak_peak: '开头显著性峰值不足',
+  hook_weak_contrast: '开头既无有效起伏，也未持续高位',
+  low_score: `曲线拟合分低于工程线 ${ATTENTION_RHYTHM_MIN_SCORE}`,
+  level_bias: '曲线整体偏离目标过大',
 };

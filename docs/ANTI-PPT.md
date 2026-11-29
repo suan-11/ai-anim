@@ -37,7 +37,7 @@ cut(title, {
 
 ```sh
 node tools/lint-anti-ppt.mjs <任务>              # 结构 5 条 + 声音层次 + 成片运动
-node tools/lint-anti-ppt.mjs <任务> --strict     # 状态差要 100%、钩子 0 漏
+node tools/lint-anti-ppt.mjs <任务> --strict     # 状态差要 100%、过程候选窗 0 漏
 node tools/lint-anti-ppt.mjs <任务> --json
 ```
 
@@ -47,12 +47,20 @@ node tools/lint-anti-ppt.mjs <任务> --json
 | C2 接力物 | 连续三段没有 `relayTo` | 断链最长 ≤2 |
 | C3 转场 | `transition: mix\|dissolve`、或有 `overlap` 没 `handlesTransition` | 0 段 |
 | C4 节奏 | 镜头时长太均匀（CoV）、30s 内没有呼吸镜头 | CoV ≥0.25、每 30s 一段 ≥2.5s |
-| C5 钩子 | 10s 窗口里没有强事件（≤1.2s 冲击段 / 光照·材质变化 / wipe·iris·glitch·pixel） | 漏 ≤25%（`--strict` 0） |
+| C5 过程钩子候选 | 10s 窗口里没有结构候选（>0 且 ≤1.2s 短段 / 光照·材质声明 / wipe·iris·glitch·pixel） | 首个 0–10s 窗不能漏；总漏窗率 ≤25%（`--strict` 0） |
 | C6 声音层次 | 只有一条轨 | **只报不 gate** |
 | C7 匀速漂移 | 成片帧间差变异系数太低（一直在动但没事件）、长时间完全静止 | CV ≥0.30、最长静止 ≤3.5s |
 
 **歌词片豁免**：过半段带 `params.mode` 时，C4/C5 不 gate —— 切点由歌决定，
 那时候该管的是「歌词对得上人声」（`tools/lint-lyric-sync.mjs`）。这条会在输出里写明，不假装通过。
+
+**C5 只检查过程事件的结构候选，不是开头留存判据。** 它按段起点归窗，不能从 `state.diff: ['light']`
+推断实际变化发生在第几秒、是否有足够面积和幅度，也不能证明观众看懂了矛盾。JSON 的
+`stats.hookEvidence.status` 因此固定为 `unverified`（歌词片为 `not-applicable`），
+`source: 'timeline-declarations'`，`opening: 'not-assessed'`。9.5s 出现的候选可以填满首个过程窗，
+但不代表第 1 秒/前 3 秒开头过关；开头契约与开头审查证据必须另外验收。
+`scripts/lib/rhythm.mjs` 的 `rhythmStructure(timeline)` 无需 `rhythm.json`，
+供 `check` / `review` 直接使用，返回相同候选口径与 `hookEvidence`；未传时间线会明确标记 `not-run`。
 
 C7 要有成片（`out/<任务>/*.mp4`）才跑；没有时进「没跑」，不当通过。
 

@@ -558,6 +558,7 @@ const api = {
       duration: engine?.duration ?? 0,
       onlyDuration: engine?.onlyDuration ?? 0,
       only: engine?.only ?? null,
+      selectionIsFull: engine?.selectionIsFull ?? false,
       bpm: engine?.music?.bpm ?? 0,
       timeline: (engine?.timeline ?? []).map((i) => ({
         id: i.id, start: i.start, end: i.end, note: i.note ?? '',

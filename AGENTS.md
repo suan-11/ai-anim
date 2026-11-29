@@ -60,7 +60,7 @@
 **`check` 绿 ≠ 做完；独立审查者按评分表过线才算。** 手艺标准见 [`docs/CRAFT.md`](docs/CRAFT.md)，正反标杆见 [`docs/BAR.md`](docs/BAR.md)。
 
 1. **定分镜**：写 `tasks/<任务>/brief.mjs`，跑 `node scripts/anim.mjs brief <任务>`（全绿再动手）。
-2. **风格帧 🛑**：只手写 **3 个关键段**（`hook` / `mechanism` / `close`）到成片质量；跑 `anim review <任务> --only …`，派**独立审查者**按 `docs/CRAFT-RUBRIC.md` 评分过线，**停下交用户确认这 3 帧**。
+2. **风格帧 🛑**：只手写 **3 个关键段**（`hook` / `mechanism` / `close`）到成片质量；跑 `anim review <任务> --only …`，派**独立审查者**按 `docs/CRAFT-RUBRIC.md` 评分过线，**停下交用户确认这 3 帧**。新片须填 `brief.opening`，真实看 `opening/opening.mp4` 并填写四项评分；正式出片检查当前证据（见 [`docs/OPENING.md`](docs/OPENING.md)）。
 3. **补全片 🛑**：用户点头后做其余段，跑 `anim review` + 独立审查（最多 3 轮）→ 出 `--draft` 交用户。
 4. **定稿**：用户确认后再全渲染。
 

@@ -121,7 +121,7 @@ console.log('test-brief-lint:');
 {
   const res = lintBrief(makeValidBrief());
   ok(res.errors.length === 0, '完整合规 brief 零报错（模板占比 2/5=40% 正好达标）');
-  ok(res.warnings.length === 0, '≤30 字 logline 无长度警告');
+  ok(!res.warnings.some((w) => w.code === 'BRIEF-LOGLINE-LEN'), '≤30 字 logline 无长度警告');
   ok(res.stats.customSegs === 3 && res.stats.templateSegs === 2, '统计手写段与模板段数量准确');
 }
 
@@ -202,6 +202,76 @@ for (const role of ['hook', 'mechanism', 'close']) {
   b.logline = '这是一句刻意超过三十个字符用来触发长度提示的完整一句话立意总结';
   const res = lintBrief(b);
   ok(res.errors.length === 0 && res.warnings.some((w) => w.code === 'BRIEF-LOGLINE-LEN'), 'logline >30 字进 warnings 不阻塞');
+}
+
+// 10. 开场是时间线约束，不能把一个稍后的 hook 当作开场。
+{
+  const b = makeValidBrief();
+  [b.segments[0], b.segments[2]] = [b.segments[2], b.segments[0]];
+  ok(lintBrief(b).errors.some((e) => e.code === 'BRIEF-HOOK-FIRST'), 'hook 移到第三段不能通过');
+}
+{
+  const b = makeValidBrief();
+  b.segments[0].at = 60;
+  ok(lintBrief(b).errors.some((e) => e.code === 'BRIEF-HOOK-START'), 'hook 计划从 60s 开始不能通过');
+}
+{
+  const b = makeValidBrief();
+  b.segments[1].id = 'hook';
+  ok(lintBrief(b).errors.some((e) => e.code === 'BRIEF-ID-DUP'), '重复段 id 不能通过');
+}
+
+const timedContext = () => ({
+  timeline: makeValidBrief().segments.map((s, i) => ({ id: s.id, start: i * 18, end: (i + 1) * 18 })),
+  cues: [
+    { id: 'hook_gap', segment: 'hook', at: 7 },
+    { id: 'mech_turn', segment: 'mech', at: 5 },
+    { id: 'close_settle', segment: 'close', at: 3 },
+  ],
+});
+const openingContract = () => ({
+  version: 1,
+  anomaly: { at: 0.2, what: '同一条渐变的中点出现灰暗凹陷' },
+  impact: { at: 0.6, what: '凹陷放大占据主画面，旁边保留等亮参考色块' },
+  question: { at: 1.2, what: '同样取中点，为什么眼睛看到的亮度不同？' },
+  promise: { at: 2.4, what: '沿同一把亮度尺找出平均颜色出错的一步' },
+  payoff: { segment: 'close', at: 'close_settle', what: '重算后亮度凹陷拉平，回扣开头并置色带' },
+});
+{
+  const b = makeValidBrief();
+  b.opening = openingContract();
+  const r = lintBrief(b, timedContext());
+  ok(r.errors.length === 0 && r.warnings.length === 0, '完整 opening 契约与已解析时间线、cue 零错误零警告');
+  b.segments[0].peak.at = 999;
+  ok(lintBrief(b, timedContext()).errors.some((e) => e.code === 'BRIEF-TIME-RANGE'), 'peak 999 秒超出所在段时长时报错');
+  b.segments[0].peak.at = 'cue_does_not_exist';
+  ok(lintBrief(b, timedContext()).errors.some((e) => e.code === 'BRIEF-CUE-UNKNOWN'), '未知 cue 不能通过');
+  b.segments[0].peak.at = 'mech_turn';
+  ok(lintBrief(b, timedContext()).errors.some((e) => e.code === 'BRIEF-CUE-SEGMENT'), '他段 cue 不能冒充当前段时间');
+}
+{
+  const b = makeValidBrief();
+  b.opening = openingContract();
+  b.opening.impact.at = 1.01;
+  ok(lintBrief(b, timedContext()).errors.some((e) => e.code === 'BRIEF-OPENING-LATE'), '首秒冲击晚于 1 秒时报错');
+  b.opening.impact.at = 0.6;
+  b.opening.promise.at = 3.01;
+  ok(lintBrief(b, timedContext()).errors.some((e) => e.code === 'BRIEF-OPENING-LATE'), '继续观看的承诺晚于 3 秒时报错');
+  b.opening.promise.at = 3;
+  ok(lintBrief(b, timedContext()).errors.some((e) => e.code === 'BRIEF-OPENING-LATE'), '恰好在3秒才出现的承诺不属于[0,3)开头证据');
+  b.opening.promise.at = 2.4;
+  b.opening.payoff.segment = 'not-a-segment';
+  ok(lintBrief(b, timedContext()).errors.some((e) => e.code === 'BRIEF-OPENING-PAYOFF'), '无法回收的 payoff 段不能通过');
+}
+{
+  const b = makeValidBrief();
+  ok(lintBrief(b).warnings.some((e) => e.code === 'BRIEF-OPENING-MISSING'), '存量无 opening 只给明确待补警告');
+  ok(lintBrief(b, { requireOpening: true }).errors.some((e) => e.code === 'BRIEF-OPENING-MISSING'), '明确要求 opening 时缺失会失败');
+  ok(lintBrief(b).warnings.some((e) => e.code === 'BRIEF-CUE-UNVERIFIED'), '无 cue 上下文不假装验证成功');
+  const c = timedContext(); c.timeline[0].start = 0.2;
+  ok(lintBrief(b, c).errors.some((e) => e.code === 'BRIEF-HOOK-START'), '实际时间线不从 0 开始不能通过');
+  const d = timedContext(); [d.timeline[0], d.timeline[1]] = [d.timeline[1], d.timeline[0]];
+  ok(lintBrief(b, d).errors.some((e) => e.code === 'BRIEF-TIMELINE-ORDER'), '时间线乱序不能通过');
 }
 
 console.log(`\n✓ test-brief-lint：${passed} 项通过`);

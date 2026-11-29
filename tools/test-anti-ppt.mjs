@@ -80,6 +80,42 @@ console.log('歌词片豁免');
   ok(!r.problems.some((p) => p.includes('时长太均匀') || p.includes('钩子')), '过半段带 params.mode ⇒ 节奏/钩子不 gate（拍子由歌决定）');
 }
 
+console.log('C5 过程候选与开头边界');
+{
+  const seg = (start, end, diff = ['shape']) => ({ id: `s${start}`, start, end, state: { diff }, relayTo: 'object' });
+  const firstMissing = [
+    seg(0, 10), seg(10, 12, ['light']), seg(12, 20),
+    seg(20, 23, ['light']), seg(23, 30), seg(30, 31, ['light']), seg(31, 40),
+  ];
+  const r = run(firstMissing);
+  ok(r.stats.missRate === 0.25 && r.codes.includes('C5'), '首个 10s 窗缺候选 ⇒ 不能用默认 25% 漏窗预算豁免');
+  ok(r.stats.hookEvidence.firstWindowMissing, '结构证据记录首窗缺失');
+
+  const laterMissing = [
+    seg(0, 2, ['light']), seg(2, 10), seg(10, 20),
+    seg(20, 23, ['light']), seg(23, 30), seg(30, 31, ['light']), seg(31, 40),
+  ];
+  const normal = run(laterMissing);
+  const strict = run(laterMissing, { hookMiss: 0 });
+  notOk(normal.codes.includes('C5'), '后续漏窗恰好 25% ⇒ 默认仍保留兼容容差');
+  ok(strict.codes.includes('C5'), '后续漏窗恰好 25% ⇒ 严格模式零容差');
+
+  const late = run([seg(0, 9.5), seg(9.5, 10, ['light'])], { hookMiss: 0 });
+  notOk(late.codes.includes('C5'), '9.5s 候选只满足过程窗，不冒充首秒规则');
+  ok(late.stats.hookEvidence.opening === 'not-assessed', 'C5 明确没有评估开头');
+  ok(late.stats.hookEvidence.status === 'unverified', '时长/状态声明只形成未验证候选');
+
+  const declared = run([seg(0, 8, ['light']), seg(8, 10)], { hookMiss: 0 });
+  ok(declared.stats.hookEvidence.source === 'timeline-declarations', '光照/材质声明标明证据来源，不当成画面观测');
+  ok(declared.info.some((line) => line.includes('未验证') && line.includes('首秒')), '读数明确提示视觉未验证、开头另验');
+
+  const invalid = run([seg(0, 0), seg(0, 10)], { hookMiss: 0 });
+  ok(invalid.codes.includes('C5'), '零时长段不能凑过程候选');
+  const lyric = run(firstMissing.map((s) => ({ ...s, params: { mode: 'karaoke' } })));
+  notOk(lyric.codes.includes('C5'), '歌词片首窗不适用过程 C5');
+  ok(lyric.stats.hookEvidence.status === 'not-applicable', '歌词片明确记为不适用而非通过');
+}
+
 
 console.log('C7 共享解码（diff-series）与 check 接线');
 {

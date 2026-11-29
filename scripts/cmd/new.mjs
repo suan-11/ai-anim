@@ -48,6 +48,7 @@ export default {
 
   writeFileSync(path.join(dir, 'brief.mjs'), `// 结构化分镜（动手写场景前先填完并校验：node scripts/anim.mjs brief ${name}）
 // 手艺规范见 docs/CRAFT.md，评分表见 docs/CRAFT-RUBRIC.md。
+// opening 的 at 是段内秒数或精确 cue-id；首秒冲击与镜头后半的 peak 揭晓分别设计。
 export default {
   logline: '<填>',
   audience: '<填>',
@@ -62,10 +63,19 @@ export default {
     camera: '<填>',
     motif: '<填>',
   },
+  opening: {
+    version: 1, // 新片启用开头交付契约；默认标题练习场景不能当作合格 hook
+    anomaly: { at: 0.2, what: '<填>第一秒可直接看见的反常现象或矛盾结果' },
+    impact: { at: 0.6, what: '<填>主角在画面上发生的关键变化；写出形状/尺度/遮挡/对比关系' },
+    question: { at: 1.4, what: '<填>观众此时能复述的具体未解问题' },
+    promise: { at: 2.6, what: '<填>继续看能获得什么解释、验证或可操作的判断' },
+    payoff: { segment: 'close', at: 3, what: '<填>在哪个画面兑现开头承诺；须有可验证的解释或结果' },
+  },
   segments: [
     {
       id: 'hook',
       role: 'hook', // hook | mechanism | data | compare | close | bridge
+      at: 0, dur: 8, // 计划时刻；场景实现后按实际时间线复核
       hero: '<填>',
       metaphor: '<填>',
       motion: {
@@ -82,6 +92,7 @@ export default {
     {
       id: 'close',
       role: 'close',
+      at: 52, dur: 8,
       hero: '<填>',
       metaphor: '<填>',
       motion: {
@@ -222,6 +233,8 @@ export default {
   log('  下一步：');
   log(`    npm run still -- ${name} -t 1,2.5        出几帧看看（默认 Remotion，回旧引擎加 --renderer legacy）`);
   log(`    npm run dev                              Remotion Studio 实时预览（旧预览用 npm run dev:legacy）`);
-  log(`    npm run video -- ${name}                 渲染成片`);
+  log(`    node scripts/anim.mjs brief ${name} --require-opening   分镜与前3秒契约验证`);
+  log(`    node scripts/anim.mjs review ${name}      出开头证据与独立评分包`);
+  log(`    npm run video -- ${name} --draft          先出草稿给用户`);
 }
 export { cmdNew as run };

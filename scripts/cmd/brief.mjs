@@ -1,14 +1,13 @@
 // @ts-check
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { flag } from "../lib/cli/args.mjs";
 import { log, warn } from "../lib/cli/log.mjs";
 import { ROOT, pickTask } from "../lib/cli/paths.mjs";
-import { lintBrief } from "../lib/brief-lint.mjs";
+import { loadTaskBrief } from "../lib/brief-context.mjs";
 
 /**
- * `anim brief <任务> [--json]` —— 校验结构化分镜 `tasks/<任务>/brief.mjs`。
+ * `anim brief <任务> [--json] [--require-opening]` —— 分镜与实际时间线/cue 对照。
  */
 async function cmdBrief() {
   const task = pickTask();
@@ -25,9 +24,8 @@ async function cmdBrief() {
     return;
   }
 
-  const mod = await import(`${pathToFileURL(briefPath).href}?t=${Date.now()}`);
-  const brief = mod.default ?? mod.brief ?? mod;
-  const res = lintBrief(brief);
+  const loaded = await loadTaskBrief(task, { requireOpening: flag('require-opening') || flag('strict') });
+  const { brief, context, ...res } = loaded;
   const ok = res.errors.length === 0;
 
   if (asJson) {
@@ -37,9 +35,15 @@ async function cmdBrief() {
   }
 
   log(`分镜校验：${task}`);
+  if (!res.stats) {
+    for (const e of res.errors) log(`  ✗ [${e.code}] ${e.msg}`);
+    process.exitCode = 1;
+    return;
+  }
   log(`  · 立意：${brief?.logline ?? '—'}（${brief?.duration ?? '?'}s · 风格 ${brief?.style?.name ?? '?'}）`);
   log(`  · 世界：背景=${brief?.world?.background ?? '—'} | 摄影机=${brief?.world?.camera ?? '—'} | 母题=${brief?.world?.motif ?? '—'}`);
   log(`  · 分段：共 ${res.stats.totalSegs} 段（手写 ${res.stats.customSegs} · 模板 ${res.stats.templateSegs}，模板占比 ${(res.stats.templateRatio * 100).toFixed(0)}%）`);
+  log(`  · 开头契约：${res.opening?.status ?? 'unverified'}（声明与时序校验；叙事效果仍需独立审查）`);
   log('');
   const segs = Array.isArray(brief?.segments) ? brief.segments : [];
   for (let i = 0; i < segs.length; i++) {
@@ -59,7 +63,9 @@ async function cmdBrief() {
     log(`\n✗ 分镜校验未通过（${res.errors.length} 条错误）—— 请先改完再写场景代码`);
     process.exitCode = 1;
   } else {
-    log('\n✓ 分镜校验全部通过 —— 可以开始手写 3 个风格帧段（hook / mechanism / close）');
+    log(res.warnings.length
+      ? '\n✓ 分镜声明无错误；仍有未验证/待补项，不能当成交付通过。可先手写 3 个风格帧段（hook / mechanism / close）'
+      : '\n✓ 分镜与开头时序校验通过 —— 可以开始手写 3 个风格帧段（hook / mechanism / close）；效果需看渲染后评分');
   }
 }
 
