@@ -289,6 +289,8 @@ export class Engine {
     //   而且日志里还会顺带报一堆"空档"。
     const only = spec.only ? String(spec.only).split(',').map((s) => s.trim()).filter(Boolean) : null;
     this.only = only;
+    // Selecting every shot is still a full film, even when the CLI spells it --only.
+    this.selectionIsFull = !only || this.timeline.every((item) => only.includes(item.id));
     if (only) {
       const known = new Set(this.timeline.map((i) => i.id));
       const missing = only.filter((id) => !known.has(id));

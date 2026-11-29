@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 960 960">
+  <g font-family="Consolas, Microsoft YaHei, PingFang SC, sans-serif">
+    <circle cx="480" cy="480" r="335" fill="none" stroke="#627c93" stroke-opacity="0.72" stroke-width="2"/>
+    <circle cx="480" cy="480" r="374" fill="none" stroke="#627c93" stroke-opacity="0.48" stroke-width="2"/>
+    <line x1="480" y1="125" x2="480" y2="106" stroke="#627c93" stroke-width="2"/>
+    <circle cx="480" cy="145" r="5" fill="#b7c8d8"/>
+    <text x="480" y="66" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">0</text>
+    <line x1="608.241" y1="148.972" x2="615.104" y2="131.255" stroke="#627c93" stroke-width="2"/>
+    <circle cx="601.016" cy="167.622" r="5" fill="#b7c8d8"/>
+    <text x="629.554" y="93.956" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">1</text>
+    <line x1="719.162" y1="217.652" x2="731.962" y2="203.611" stroke="#627c93" stroke-width="2"/>
+    <circle cx="705.688" cy="232.432" r="5" fill="#b7c8d8"/>
+    <text x="758.91" y="174.05" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">2</text>
+    <line x1="797.783" y1="321.763" x2="814.791" y2="313.294" stroke="#627c93" stroke-width="2"/>
+    <circle cx="779.88" cy="330.678" r="5" fill="#b7c8d8"/>
+    <text x="850.598" y="295.464" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">3</text>
+    <line x1="833.486" y1="447.245" x2="852.405" y2="445.492" stroke="#627c93" stroke-width="2"/>
+    <circle cx="813.571" cy="449.09" r="5" fill="#b7c8d8"/>
+    <text x="892.234" y="441.801" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">4</text>
+    <line x1="821.448" y1="577.15" x2="839.723" y2="582.35" stroke="#627c93" stroke-width="2"/>
+    <circle cx="802.212" cy="571.677" r="5" fill="#b7c8d8"/>
+    <text x="878.196" y="593.296" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">5</text>
+    <line x1="763.296" y1="693.935" x2="778.458" y2="705.385" stroke="#627c93" stroke-width="2"/>
+    <circle cx="747.336" cy="681.883" r="5" fill="#b7c8d8"/>
+    <text x="810.379" y="729.491" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">6</text>
+    <line x1="666.883" y1="781.827" x2="676.886" y2="797.981" stroke="#627c93" stroke-width="2"/>
+    <circle cx="656.355" cy="764.823" r="5" fill="#b7c8d8"/>
+    <text x="697.943" y="831.99" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">7</text>
+    <line x1="545.231" y1="828.955" x2="548.722" y2="847.632" stroke="#627c93" stroke-width="2"/>
+    <circle cx="541.556" cy="809.296" r="5" fill="#b7c8d8"/>
+    <text x="556.072" y="886.951" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">8</text>
+    <line x1="414.769" y1="828.955" x2="411.278" y2="847.632" stroke="#627c93" stroke-width="2"/>
+    <circle cx="418.444" cy="809.296" r="5" fill="#b7c8d8"/>
+    <text x="403.928" y="886.951" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">9</text>
+    <line x1="293.117" y1="781.827" x2="283.114" y2="797.981" stroke="#627c93" stroke-width="2"/>
+    <circle cx="303.645" cy="764.823" r="5" fill="#b7c8d8"/>
+    <text x="262.057" y="831.99" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">10</text>
+    <line x1="196.704" y1="693.935" x2="181.542" y2="705.385" stroke="#627c93" stroke-width="2"/>
+    <circle cx="212.664" cy="681.883" r="5" fill="#b7c8d8"/>
+    <text x="149.621" y="729.491" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">11</text>
+    <line x1="138.552" y1="577.15" x2="120.277" y2="582.35" stroke="#627c93" stroke-width="2"/>
+    <circle cx="157.788" cy="571.677" r="5" fill="#b7c8d8"/>
+    <text x="81.804" y="593.296" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">12</text>
+    <line x1="126.514" y1="447.245" x2="107.595" y2="445.492" stroke="#627c93" stroke-width="2"/>
+    <circle cx="146.429" cy="449.09" r="5" fill="#b7c8d8"/>
+    <text x="67.766" y="441.801" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">13</text>
+    <line x1="162.217" y1="321.763" x2="145.209" y2="313.294" stroke="#627c93" stroke-width="2"/>
+    <circle cx="180.12" cy="330.678" r="5" fill="#b7c8d8"/>
+    <text x="109.402" y="295.464" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">14</text>
+    <line x1="240.838" y1="217.652" x2="228.038" y2="203.611" stroke="#627c93" stroke-width="2"/>
+    <circle cx="254.312" cy="232.432" r="5" fill="#b7c8d8"/>
+    <text x="201.09" y="174.05" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">15</text>
+    <line x1="351.759" y1="148.972" x2="344.896" y2="131.255" stroke="#627c93" stroke-width="2"/>
+    <circle cx="358.984" cy="167.622" r="5" fill="#b7c8d8"/>
+    <text x="330.446" y="93.956" fill="#e8f6ff" text-anchor="middle" dominant-baseline="central" font-size="35">16</text>
+  </g>
+</svg>

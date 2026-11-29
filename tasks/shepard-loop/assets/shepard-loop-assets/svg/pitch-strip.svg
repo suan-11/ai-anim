@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="48" viewBox="0 0 900 48">
+  <g font-family="Microsoft YaHei, PingFang SC, sans-serif">
+    <defs><linearGradient id="strip-fill"><stop offset="0%" stop-color="#6cddff" stop-opacity="0.15"/><stop offset="14%" stop-color="#6cddff"/><stop offset="86%" stop-color="#6cddff"/><stop offset="100%" stop-color="#6cddff" stop-opacity="0.15"/></linearGradient></defs>
+    <rect x="0" y="0" width="900" height="48" rx="24" fill="url(#strip-fill)"/>
+  </g>
+</svg>

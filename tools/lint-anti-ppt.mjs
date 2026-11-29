@@ -3,7 +3,7 @@
  * tools/lint-anti-ppt.mjs —— **反 PPT 味**判据（docs/ANTI-PPT.md）。
  *
  *   node tools/lint-anti-ppt.mjs <任务>
- *   node tools/lint-anti-ppt.mjs <任务> --strict      # 状态差要 100% 声明、钩子 0 漏
+ *   node tools/lint-anti-ppt.mjs <任务> --strict      # 状态差要 100% 声明、过程候选窗 0 漏
  *   node tools/lint-anti-ppt.mjs <任务> --json
  *
  * PPT 味的定义（一句话）：**用页面组织信息**，而不是用连续世界 + 因果运动 + 状态差组织。
@@ -15,7 +15,8 @@
  *   C2 接力物：连续 ≥3 段没有 `relayTo` ⇒ 失败（没有东西从上一镜活到下一镜）；
  *   C3 转场：`transition: mix|dissolve` 或「有 overlap 却没声明 handlesTransition」⇒ 透明度淡出，失败；
  *   C4 节奏：段长 CoV ≥0.25，且每 30s 至少一段 ≥2.5s（呼吸镜头）；
- *   C5 钩子：每 10s 窗口要有强事件（≤1.2s 的冲击段 / 光照或材质变化 / wipe·iris·glitch·pixel 转场）；
+ *   C5 过程钩子：每 10s 窗口要有事件候选（≤1.2s 短段 / 光照或材质声明 / 特殊转场）；
+ *      首窗不许漏，其余容差默认 ≤25%（严格 0）。只检查结构，不证明实际时刻、视觉冲击或开头有效。
  *   C6 声音层次：报告 music / vo / sfx 各层有没有（信息项，不 gate）；
  *   C7 匀速漂移：成片帧间差的**变异系数** ≥0.30（匀速漂移 = 每帧都在动但方差极小）；
  *      没有成片时这条进「没跑」，不假装通过。
@@ -50,14 +51,14 @@ const durOf = (s) => Number(s?.dur ?? (s?.start != null && s?.end != null ? s.en
  * @param {{ coverage?: number, hookMiss?: number }} [opts]
  */
 export function analyzeSegments(segs, opts = {}) {
-  const minCoverage = opts.coverage ?? (strict ? 1 : 0.7);
-  const maxHookMiss = opts.hookMiss ?? (strict ? 0 : 0.25);
+  const minCoverage = opts.coverage ?? 0.7;
+  const maxHookMiss = opts.hookMiss ?? 0.25;
   const problems = [];
   const codes = [];
   const fail = (c, t) => { problems.push(t); codes.push(c); };
   const info = [];
   const n = segs.length;
-  if (!n) return { problems: ['时间线是空的'], info, stats: {} };
+  if (!n) return { problems: ['时间线是空的'], codes, info, stats: {} };
   // 歌词片（过半段带 params.mode）的切点由歌决定，节奏/钩子判据不适用 —— 说明白，别假装通过
   const lyricFilm = segs.filter((s) => s?.params?.mode).length > n * 0.5;
 
@@ -113,7 +114,7 @@ export function analyzeSegments(segs, opts = {}) {
   if (breatheMissing.length) fail('C4', `缺呼吸镜头（每 30s 至少一段 ≥2.5s）：${breatheMissing.join(' / ')}`);
   info.push(`节奏：CoV ${cov.toFixed(2)} · 平均 ${mean.toFixed(2)}s · 呼吸窗口缺 ${breatheMissing.length} 个` + (lyricFilm ? '（歌词片：节奏由歌决定，这两条不 gate）' : ''));
 
-  // ---- C5 钩子
+  // ---- C5 过程钩子：段表只能提供候选，不能观测画面或证明首秒已经有冲击。
   const windows = Math.ceil(total / 10);
   const misses = [];
   for (let w = 0; w < windows; w++) {
@@ -121,7 +122,9 @@ export function analyzeSegments(segs, opts = {}) {
     const hit = segs.some((s) => {
       const st = startOf(s);
       if (!(st >= t0 && st < t1)) return false;
-      if (durOf(s) <= 1.2) return true;
+      const dur = durOf(s);
+      if (!Number.isFinite(dur) || dur <= 0) return false;
+      if (dur <= 1.2) return true;
       const diff = Array.isArray(s.state?.diff) ? s.state.diff.map((x) => String(x).toLowerCase()) : [];
       if (diff.includes('light') || diff.includes('material')) return true;
       return ['wipe', 'iris', 'glitch', 'pixel'].includes(String(s.transition ?? ''));
@@ -129,11 +132,25 @@ export function analyzeSegments(segs, opts = {}) {
     if (!hit) misses.push(`${t0}-${t1}s`);
   }
   const missRate = windows ? misses.length / windows : 0;
-  if (missRate > maxHookMiss && !lyricFilm) fail('C5', `钩子太少：${misses.length}/${windows} 个 10s 窗口没有强事件（允许 ≤${Math.round(maxHookMiss * 100)}%）：${misses.slice(0, 5).join(' / ')}`);
-  info.push(`钩子：${windows - misses.length}/${windows} 个窗口有强事件`);
+  const firstWindowMissing = windows > 0 && misses[0] === '0-10s';
+  if (!lyricFilm) {
+    if (firstWindowMissing) {
+      fail('C5', '过程钩子首个 0-10s 窗口没有事件候选（首窗不能用漏窗预算豁免；首秒/前3秒的开头须另验）');
+    } else if (missRate > maxHookMiss) {
+      fail('C5', `过程钩子候选太少：${misses.length}/${windows} 个 10s 窗口缺候选（允许 ≤${Math.round(maxHookMiss * 100)}%）：${misses.slice(0, 5).join(' / ')}`);
+    }
+  }
+  const hookEvidence = {
+    status: lyricFilm ? 'not-applicable' : 'unverified',
+    source: 'timeline-declarations',
+    opening: 'not-assessed',
+    firstWindowMissing,
+  };
+  info.push(`过程钩子（C5）：${windows - misses.length}/${windows} 个 10s 窗口有结构候选`
+    + (lyricFilm ? '（歌词片：不适用，不 gate）' : '（未验证：按段起点推断，实际事件时刻/视觉强度未测；首秒/前3秒开头另验）'));
 
   return { problems, codes, info, stats: { coverage, cov, missRate, relayCount, worstRun, total,
-    breatheMissing, hookWindows: windows, hookMisses: misses } };
+    breatheMissing, hookWindows: windows, hookMisses: misses, hookEvidence } };
 }
 
 /** 成片帧间差的变异系数（匀速漂移 = 一直在动但方差极小）。解码与统计走共享的 diff-series（C4）。 */
@@ -156,7 +173,7 @@ if (isMain) {
 const mod = await import(new URL('../tasks/' + task + '/task.config.mjs', import.meta.url).href);
 const cfg = mod.default ?? mod.config;
 const segs = build(cfg.timeline, { bpm: 120, duration: cfg.duration ?? 0 });
-const { problems, codes, info, stats } = analyzeSegments(segs);
+const { problems, codes, info, stats } = analyzeSegments(segs, { coverage: strict ? 1 : 0.7, hookMiss: strict ? 0 : 0.25 });
 const allCodes = [...codes];
 
 // C6 声音层次（信息项）

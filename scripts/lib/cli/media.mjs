@@ -347,4 +347,4 @@ async function checkTimestamps(file, fps, expectFrames, opts = {}) {
   return bad;
 }
 
-export { audioMuxArgs, checkFfmpeg, checkTimestamps, checkVideoFile, ffmpegCmd, pickVideoEncoder, probeVideo, runFfmpeg, signedExitCode };
+export { audioMuxArgs, checkFfmpeg, checkTimestamps, checkVideoFile, ffmpegCmd, ffprobeCmd, pickVideoEncoder, probeVideo, runFfmpeg, signedExitCode };

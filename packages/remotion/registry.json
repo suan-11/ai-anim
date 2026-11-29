@@ -8,12 +8,26 @@
       "audio": false,
       "samples": "auto"
     },
+    "dh-clock": {
+      "composition": "Task-dh-clock",
+      "kind": "bridge",
+      "eval": "task-eval",
+      "audio": false,
+      "samples": "auto"
+    },
     "example-config-only": {
       "composition": "ExampleConfigOnly",
       "kind": "native",
       "eval": "config-only",
       "audio": false,
       "samples": 1
+    },
+    "gacha-prob": {
+      "composition": "Task-gacha-prob",
+      "kind": "bridge",
+      "eval": "task-eval",
+      "audio": false,
+      "samples": "auto"
     },
     "nekohome-intro-ja": {
       "composition": "Task-nekohome-intro-ja",
@@ -27,6 +41,20 @@
       "kind": "custom-bridge",
       "eval": "task-eval",
       "audio": true,
+      "samples": "auto"
+    },
+    "reuleaux": {
+      "composition": "Task-reuleaux",
+      "kind": "bridge",
+      "eval": "task-eval",
+      "audio": false,
+      "samples": "auto"
+    },
+    "shepard-loop": {
+      "composition": "Task-shepard-loop",
+      "kind": "bridge",
+      "eval": "task-eval",
+      "audio": false,
       "samples": "auto"
     },
     "world-execute-me": {

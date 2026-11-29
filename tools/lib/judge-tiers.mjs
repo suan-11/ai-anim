@@ -50,6 +50,7 @@ const CHECK_JUDGE_TABLE = [
   ['background.missing', 'floor', '背景守门：交叠段没有铺满整帧的背景'],
   ['under.missing', 'floor', '依赖 under：声明要读 ctx.under 却没有交叠'],
   ['timeline.error', 'floor', '时间线装载期错误'],
+  ['opening.contract', 'floor', '开头分镜或当前必需独立审查未通过'],
   ['shot.missing-audio', 'floor', '镜头模板需要 audio，任务没配'],
   ['motion-spec.invalid', 'floor', 'motion.json 解析失败'],
   ['waiver.invalid', 'floor', '豁免记录不成立（判据 id / guard / reason 不合格）'],

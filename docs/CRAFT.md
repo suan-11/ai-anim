@@ -90,6 +90,8 @@
 
 ## §7 讲解片段型配方（及每类最俗的做法）
 
+新片的首秒冲击、前三秒问题/收益与后续兑现使用 [`OPENING.md`](OPENING.md) 的 `brief.opening` 契约。审查须看固定首秒帧与连续0–3秒，四项各≥4；段中peak不承担首秒起势的职责，不能靠把答案全部提前揭完过线。
+
 写 `brief.mjs` 时每段必须指定 `role`（`hook` / `mechanism` / `data` / `compare` / `close` / `bridge`）：
 
 | `role` | 必选写法 | 推荐视觉结构 | 这个段型最俗的做法（严禁） |

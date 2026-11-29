@@ -31,6 +31,21 @@ for (const bpm of [77, 120, 145]) {
   assert.deepEqual(rhythmStructure(timeline, { strict: true }).issues.map((issue) => issue.code), ['C5']);
 }
 
+// C4/C5 只依赖段表；没有 rhythm.json 的任务也可调用，不把结构候选说成已验开头。
+{
+  const seg = (start, end, diff = ['shape']) => ({ id: `s${start}`, start, end, state: { diff }, relayTo: 'object' });
+  const timeline = [
+    seg(0, 10), seg(10, 12, ['light']), seg(12, 20), seg(20, 23, ['light']),
+    seg(23, 30), seg(30, 31, ['light']), seg(31, 40),
+  ];
+  const result = rhythmStructure(timeline);
+  assert.ok(result.issues.some((issue) => issue.code === 'C5' && issue.message.includes('首个')));
+  assert.equal(result.hookEvidence.status, 'unverified');
+  assert.equal(result.hookEvidence.opening, 'not-assessed');
+  assert.ok(result.lines.some((line) => line.includes('未验证') && line.includes('另验')));
+  assert.equal(rhythmStructure([]).hookEvidence.status, 'not-run');
+}
+
 assert.deepEqual(codes('['), ['format']);
 assert.deepEqual(codes([]), ['format']);
 assert.deepEqual(codes(Array(1)), ['format']);

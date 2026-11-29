@@ -8,7 +8,7 @@
  *   node scripts/anim.mjs new <名字>                      新建任务骨架（含 brief.mjs 分镜模板）
  *   node scripts/anim.mjs brief <task> [--json]           校验结构化分镜 tasks/<task>/brief.mjs（禁止空泛形容词/主角段必须手写）
  *   node scripts/anim.mjs review <task> [--only a,b] [--round N] [--samples auto] [--attention]
- *                                                        生成独立评审包 out/<task>/review/round-N/（三帧+board+cuts+lint-craft+空白评分表）
+ *                                                        独立评审包（三帧+board+cuts+开头0–3s连续短片/固定帧/四项评分）；见 docs/OPENING.md
  *   node scripts/anim.mjs shots [名字] [--json]           列出镜头模板（A 档镜头库 src/shots/）与参数；
  *                                                         --json = 机器可读的参数表（字段契约 docs/ENGINE.md §14.9）
  *   node scripts/anim.mjs styles                          列出风格包（task.config.mjs 里写 style: '名字'，
@@ -148,6 +148,7 @@
  *   -o/--out 输出路径（still/sheet 是目录、video/shot 是 mp4 文件；默认 out/<任务>/…）
  *   --renderer remotion|legacy   still/shot/video/check/review/verify/qa 选渲染器（已登记任务默认 remotion；可用 ANIM_RENDERER 覆盖）
  *   --samples N|auto            运动模糊子帧数（默认 still=1，video=auto）
+ *   --require-opening           brief/check/review/video：要求新版开头契约；新任务正式出片自动检查当前独立评分
  *   --shutter 0.2               快门宽度（帧长的比例）
  *   --scale 2                   2 倍分辨率输出（真 4K；1..4）
  *   --segments 10               分块渲染的目标块时长（秒）；切点只落在段边界、避开转场；

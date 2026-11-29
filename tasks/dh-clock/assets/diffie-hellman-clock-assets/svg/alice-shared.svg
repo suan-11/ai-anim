@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 960 960">
+  <g font-family="Consolas, Microsoft YaHei, PingFang SC, sans-serif">
+    <defs><marker id="arrow-alice-shared" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M 0 0 L 5 2.5 L 0 5 Z" fill="#ff7790"/></marker></defs>
+    <path d="M 601.016 167.622 Q 421.183 165.357 254.312 232.432" fill="none" stroke="#ff7790" stroke-width="5" stroke-opacity="0.84" marker-end="url(#arrow-alice-shared)"/>
+    <path d="M 254.312 232.432 Q 512.276 396.687 813.571 449.09" fill="none" stroke="#ff7790" stroke-width="5" stroke-opacity="0.84" marker-end="url(#arrow-alice-shared)"/>
+    <path d="M 813.571 449.09 Q 579.987 589.68 418.444 809.296" fill="none" stroke="#ff7790" stroke-width="5" stroke-opacity="0.84" marker-end="url(#arrow-alice-shared)"/>
+    <path d="M 418.444 809.296 Q 452.881 482.513 358.984 167.622" fill="none" stroke="#ff7790" stroke-width="5" stroke-opacity="0.84" marker-end="url(#arrow-alice-shared)"/>
+    <circle cx="358.984" cy="167.622" r="16" fill="none" stroke="#ff7790" stroke-width="4"/>
+  </g>
+</svg>

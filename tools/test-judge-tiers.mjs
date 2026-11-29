@@ -28,6 +28,7 @@ ok(Object.values(CHECK_TIERS).every((t) => TIER_ORDER.includes(t)), '每条都�
 ok(Object.keys(CHECK_LABELS).length === Object.keys(CHECK_TIERS).length, '每条判据都有中文标签（报告/文档用）');
 ok(CHECK_TIERS['scene.nonfinite'] === 'floor', '非有限值 = floor（现在就会红）');
 ok(CHECK_TIERS['background.missing'] === 'floor', '背景守门没铺底 = floor');
+ok(CHECK_TIERS['opening.contract'] === 'floor', '开头分镜或必需独立审查未通过 = floor');
 ok(CHECK_TIERS['beat.align'] === 'reflex', '卡点 = reflex（--strict 才当门）');
 ok(CHECK_TIERS['audio.loudness'] === 'finish', '响度 = finish（只报读数）');
 ok(CHECK_TIERS['waiver.unrecorded.background'] === 'reflex', '无痕豁免 = reflex（可豁免，但要有留痕）');

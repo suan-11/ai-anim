@@ -385,7 +385,18 @@ export function resolveBeat({ taskDir, script, bpm, audioSpec }) {
  */
 export function resolveTts({ explicit, script }) {
   const cmdline = explicit || script?.tts || process.env.ANIM_TTS;
-  if (cmdline) return { argv: parseCmdline(cmdline), words: true, from: '显式指定（--tts / ANIM_TTS / narration.mjs 的 TTS）' };
+  if (cmdline) {
+    let argv = parseCmdline(cmdline);
+    // 驱动写 `node tools/xxx.mjs` 时用当前进程的 node（PATH 上未必有 node —— 比如用绝对路径起的 anim）。
+    if (/^node(\.exe)?$/i.test(argv[0] ?? '')) argv = [process.execPath, ...argv.slice(1)];
+    // 相对路径按仓库根补全：say 不一定在仓库根跑（narration.mjs 里的 TTS 写的是仓库相对路径）。
+    // 写错的路径保持原样 —— spawn 报错里带着原路径，比替它改名更好找。
+    if (argv[1] && !path.isAbsolute(argv[1]) && !existsSync(path.resolve(argv[1]))) {
+      const rooted = path.join(HERE, '..', '..', argv[1]);
+      if (existsSync(rooted)) argv = [argv[0], rooted, ...argv.slice(2)];
+    }
+    return { argv, words: true, from: '显式指定（--tts / ANIM_TTS / narration.mjs 的 TTS）' };
+  }
 
   const pyDriver = path.join(HERE, '..', '..', 'tools', 'tts-edge.py');
   const py = resolvePython();

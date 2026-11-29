@@ -21,6 +21,8 @@ import { build } from "../../src/timeline.js";
 import { decodeDiffSeries, motionStats } from "../../tools/lib/diff-series.mjs";
 import { TIER_LEGEND, formatTriggered, summarizeCheckFindings } from "../../tools/lib/judge-tiers.mjs";
 import { auditExemptions, auditWaiverFile } from "../lib/waivers.mjs";
+import { checkOpeningGate } from '../lib/opening-gate.mjs';
+import { segmentCheckTimes } from '../lib/check-samples.mjs';
 /* ---------------- 镜头模板的依赖前置校验（BACKLOG 1-21 / docs/ENGINE.md §14.9）：纯函数区 */
 
 /**
@@ -1078,6 +1080,7 @@ async function cmdCheck(opts = {}) {
         finding('rhythm.events', detail);
         if (strict) errs.push(detail);
       }
+    }
       if (!info.only) {
         const structure = rhythmStructure(info.timeline, { strict });
         for (const line of structure.lines) log('  · ' + line);
@@ -1087,6 +1090,14 @@ async function cmdCheck(opts = {}) {
           if (strict) errs.push(`[${code}] ${message}`);
         }
       }
+    const openingGate = await checkOpeningGate(task, { renderer, timeline: info.only ? undefined : (remEval?.segments?.map(s => ({ ...s, start: s.startSec ?? s.startFrame / remEval.fps, end: s.endSec ?? s.endFrame / remEval.fps })) ?? info.timeline),
+      variant: opt('variant', ''), style: opt('style', ''), scale: renderer === 'remotion' ? 1 : info.scale,
+      fps: remEval?.fps ?? info.fps, noaudio: flag('noaudio'),
+      samples: remMeta?.eval === 'config-only' ? '1' : 'auto', requireOpening: flag('require-opening'), strict });
+    for (const line of openingGate.lines) log('  · ' + line);
+    if (openingGate.fail) {
+      finding('opening.contract', openingGate.lines[0]);
+      errs.push('[开头门] ' + openingGate.lines.join('；'));
     }
     // `--quick` 的判据要在这之前就知道（响度那一档、试渲染那一档都用它）。
     // ⚠ 它只是**冒烟**：每段只采 50% 一个点、只跑单子帧、响度只量前 60 秒 ——
@@ -1366,7 +1377,8 @@ async function cmdCheck(opts = {}) {
     let points = 0;
     for (const it of info.timeline) {
       const dur = it.end - it.start;
-      const at = (quick ? [0.5] : [0.15, 0.5, 0.85]).map((k) => it.start + dur * k);
+      const at = segmentCheckTimes(it, { duration: info.duration, fps: info.fps,
+        quick, opening: !info.only, events: openingGate.opening?.events ?? [] });
       const rows = [];
       for (const t of at) {
         // ⚠ 多子帧路径必须单独验一次：运动模糊整帧过曝 n 倍那个 bug 只存在于这条路，
@@ -1787,8 +1799,10 @@ async function cmdCheck(opts = {}) {
         const startSec = seg.startSec ?? (seg.startFrame / remEval.fps);
         const endSec = seg.endSec ?? (seg.endFrame / remEval.fps);
         const dur = Math.max(0, endSec - startSec);
-        for (const k of (quick ? [0.5] : [0.15, 0.5, 0.85])) {
-          const t = startSec + dur * k;
+        for (const t of segmentCheckTimes({ start: startSec, end: endSec }, {
+          duration: remEval.durationInFrames / remEval.fps, fps: remEval.fps,
+          quick, events: openingGate.opening?.events ?? [],
+        })) {
           const frame = Math.min(remEval.durationInFrames - 1, Math.round(t * remEval.fps));
           const refT = frame / remEval.fps;
           let legacyRgba = null;

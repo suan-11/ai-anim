@@ -19,6 +19,9 @@ import { engineSig as stampEngineSig, stampPath, taskSig as stampTaskSig, writeS
 import { analyzeShake, shakeSummary } from "../lib/shake.mjs";
 import { DRAFT_ENCODE_MS, DRAFT_SCALE, estimateTier, planTiers } from "../lib/tier-estimate.mjs";
 import { WebSocketServer } from "ws";
+import { assertOpeningForRender } from '../lib/opening-gate.mjs';
+import { openingContentSignature } from '../lib/opening.mjs';
+import { createRenderSourceGuard, legacyStreamOptions, legacyVideoFilter, parallelWorkerArgs, stageRenderOutput } from '../lib/render-output.mjs';
 /**
  * 页面推回来的每帧的帧头长度（字节）：`子帧数 | shake.dx | shake.dy`（三个 float32）。
  * **改这里必须同时改 `src/app.js` 的 `stream().step()`** —— 两边是同一个协议。
@@ -178,7 +181,8 @@ async function printEstimate({ task, info, from, to, fps, samples, shutter, labe
  *   ③ 过短的块（< 1.5s）并进前一块。
  * 于是「块数 ≈ 时长 / 目标时长」，且每块都是完整的镜头。
  */
-async function renderSegments({ task, info, out, from, to, fps, samples, shutter, audioFile, withAudio }) {
+async function renderSegments({ task, info, out, cacheOut = out, from, to, fps, samples, shutter, audioFile, withAudio, sourceGuard }) {
+  sourceGuard?.assertCurrent();
   const segStart = Date.now();
   // 目标块时长（秒）。默认 15：块间有固定开销（重连浏览器 + 下发推流参数），块越小越亏 ——
   // optifine 那次 `--segments 8` 在 254 秒的片子上切了 35 块，每块开头都要重连一次
@@ -191,7 +195,7 @@ async function renderSegments({ task, info, out, from, to, fps, samples, shutter
     const v = Number(opt('segments', '15'));
     return Number.isFinite(v) && v > 0 ? Math.max(0.5, v) : 15;
   })();
-  const segDir = path.join(path.dirname(out), `${path.basename(out, '.mp4')}.parts`);
+  const segDir = path.join(path.dirname(cacheOut), `${path.basename(cacheOut, '.mp4')}.parts`);
   mkdirSync(segDir, { recursive: true });
 
   const cuts = planSegmentCuts(info.timeline, from, to, target);
@@ -210,7 +214,7 @@ async function renderSegments({ task, info, out, from, to, fps, samples, shutter
    * 分块复用必须**先校验渲染参数 + 场景签名**（P1-1）。
    * 用户拍板：参数变了就全部重渲（不做混合）—— 因为混合出来的片子自己都不自洽。
    */
-  const man = segmentManifest(segDir, task, { fps, samples, shutter });
+  const man = segmentManifest(segDir, task, { fps, samples, shutter, scale: info.scale });
   const paramChanged = man.changed.filter((c) => !c.startsWith('tasks/') && !c.startsWith('首次'));
   /**
    * **块级增量重渲**（BACKLOG 1-45，2026-10-26）。
@@ -261,7 +265,8 @@ async function renderSegments({ task, info, out, from, to, fps, samples, shutter
   /** 这一批块的签名（收尾写进 params.json，下一次拿来比） */
   /** @type {Record<string, string>} */
   const blockSigs = {};
-  const globalReuse = !force && paramChanged.length === 0;
+  const globalReuse = !force && paramChanged.length === 0
+    && (!sourceGuard || man.prev?.renderSource === sourceGuard.expected);
 
   if (force) {
     log('  --force：忽略已存在的分块，全部重渲');
@@ -288,6 +293,7 @@ async function renderSegments({ task, info, out, from, to, fps, samples, shutter
   let nfScannedAll = 0;
   const scanNf = resolveScanNf();
   for (let i = 0; i < chunks.length; i++) {
+    sourceGuard?.assertCurrent();
     const c = chunks[i];
     const file = path.join(segDir, `part_${String(i).padStart(3, '0')}_${c.from.toFixed(2)}-${c.to.toFixed(2)}.mp4`);
     const expect = Math.max(1, Math.round((c.to - c.from) * fps));
@@ -319,6 +325,11 @@ async function renderSegments({ task, info, out, from, to, fps, samples, shutter
       // 块号一路带到诊断里：`atFrame` 是**块内**帧号，不带块号会被读成整片帧号
       chunk: `${i + 1}/${chunks.length}`,
     });
+    try { sourceGuard?.assertCurrent(); } catch (error) { rmSync(file, { force: true }); throw error; }
+    if (r.changedSources?.length) {
+      rmSync(file, { force: true });
+      throw new Error('分块渲染期间源文件发生过改动，本块已删除，未发布：' + r.changedSources.join('；'));
+    }
     if (r.frames < expect) {
       try { rmSync(file, { force: true }); } catch { /* ignore */ }
       const d = decideGateFailure({
@@ -354,15 +365,18 @@ async function renderSegments({ task, info, out, from, to, fps, samples, shutter
     }
     // 场景抛异常（P0-3）：帧数可能是齐的、ffprobe 也挑不出毛病，但画面里是错帧卡片。
     // 所以**先判异常再判产物**，并且把这一块删掉 —— 留着它只会让下一轮误以为已经渲好了。
-    if (r.renderErrors?.length) {
-      const errs = await collectRenderErrors();
+    let errs;
+    try { errs = await collectRenderErrors(); }
+    catch (error) { rmSync(file, { force: true }); throw error; }
+    if (errs.count || r.renderErrors?.length) {
       try { rmSync(file, { force: true }); } catch { /* ignore */ }
+      if (!errs.count) throw new Error('推流报告场景异常，本块不可用：' + r.renderErrors.map(e => `[${e.id}] t=${e.t}: ${e.message}`).join('；'));
       failOnRenderErrors(errs, `  第 ${i + 1} 块（${c.from.toFixed(2)}–${c.to.toFixed(2)}s）已删除；已渲好的其他块保留。`);
     }
     // 产物守门（P0-3）：**CLI 自己数的帧数不算证据**。曾经第 1 块进度跑到 330/330、
     // CLI 记的帧数也对，但 ffmpeg 没写 moov，产物根本打不开 —— 13 块全部 ✓，
     // 第 1 块是坏的。所以每一块都要让 ffprobe 去看实际写出来的文件。
-    const bad = await checkVideoFile(file, expect, { what: `第 ${i + 1} 块`, fps });
+    const bad = await checkVideoFile(file, expect, { what: `第 ${i + 1} 块`, fps, width: info.pw, height: info.ph });
     if (bad.length) {
       try { rmSync(file, { force: true }); } catch { /* ignore */ }
       die(gateFailureLines(
@@ -388,8 +402,10 @@ async function renderSegments({ task, info, out, from, to, fps, samples, shutter
   // concat 拼接（先转成统一的 ts 再拼，避免不同 moov 结构拼不上）
   // —— 先把本次的参数指纹落盘：**拼接之后**才写，是为了让"中途失败的分块"
   //    不会被下一次误认为"这批块是用当前参数渲的"。
+  sourceGuard?.assertCurrent();
   mkdirSync(segDir, { recursive: true });
   writeFileSync(man.file, JSON.stringify({
+    renderSource: sourceGuard?.expected ?? null,
     ...man.fp, at: new Date().toISOString(), chunks: chunks.length, frames: files.reduce((s, f) => s + f.expect, 0),
     // 每块的签名（BACKLOG 1-45）：下一次逐块比对，只重渲改到的那几块
     blocks: blockSigs,
@@ -400,8 +416,8 @@ async function renderSegments({ task, info, out, from, to, fps, samples, shutter
   // ⚠ `-copyts` 是必须的：每块的 mp4 都从 PTS=0 开始，靠 concat demuxer 按累计时长
   //   加偏移；不带它接缝处时间戳会错开（实测 avg_frame_rate 变成 60.08、duration 11.983）。
   //   见 `renderParallel()` 里那段长注释 —— 这条坑是在做 `--parallel` 时量出来的。
-  await runFfmpeg(['-y', '-loglevel', 'error', '-copyts', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', stitched,
-    '-movflags', '+faststart']);
+  await runFfmpeg(['-y', '-loglevel', 'error', '-copyts', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy',
+    '-movflags', '+faststart', stitched]);
 
   // 音轨：整段切一次，再和画面一起封装（比每块带音轨更稳）
   if (withAudio && audioFile) {
@@ -431,8 +447,8 @@ async function renderSegments({ task, info, out, from, to, fps, samples, shutter
 
   // 产物守门（P0-3）：拼接之后再验一次实际写出来的文件。每块都合格、拼起来却少了帧
   // （concat 的常见故障）——只有看**最终文件**才发现得了。frame 数由容器头给出，很快。
-  const stitchedBad = await checkVideoFile(stitched, frames, { what: '拼接结果', fps });
-  const finalBad = await checkVideoFile(out, frames, { what: path.relative(ROOT, out), fps });
+  const stitchedBad = await checkVideoFile(stitched, frames, { what: '拼接结果', fps, width: info.pw, height: info.ph });
+  const finalBad = await checkVideoFile(out, frames, { what: path.relative(ROOT, out), fps, width: info.pw, height: info.ph });
   const bad = [...stitchedBad, ...finalBad];
   if (bad.length) {
     try { rmSync(out, { force: true }); } catch { /* ignore */ }
@@ -446,6 +462,7 @@ async function renderSegments({ task, info, out, from, to, fps, samples, shutter
     ).join('\n'));
   }
 
+  sourceGuard?.assertCurrent();
   const st = statSync(out);
   log(`\n✓ ${path.relative(ROOT, out)}`);
   log(`  ${frames} 帧（${chunks.length} 块拼接，ffprobe 复核通过），用时 ${((Date.now() - segStart) / 1000).toFixed(1)}s`);
@@ -532,6 +549,9 @@ function planSegmentCuts(timeline, from, to, target) {
 
 async function cmdVideo(short = false) {
   const task = pickTask();
+  // Take this before opening Chrome: its loaded task must be the version approved later.
+  const sourceGuard = createRenderSourceGuard(() => openingContentSignature(ROOT, task, { renderer: 'legacy' }));
+  let publication = null;
   const from = Number(opt('from', '0'));
   /**
    * 草稿档（BACKLOG 1-44）：`--draft` = 半分辨率 + `samples 1`，两样都可以被显式选项覆盖。
@@ -578,7 +598,8 @@ async function cmdVideo(short = false) {
     const fps = Number(opt('fps', String(info.fps)));
     const samples = opt('samples', draft ? '1' : (short ? '8' : 'auto'));
     const shutter = Number(opt('shutter', '0.5'));
-    const out = path.resolve(ROOT, opt('out', opt('o', taskOut(task, short ? `shot_${from}-${to}.mp4` : `${task}.mp4`))));
+    const finalOut = path.resolve(ROOT, opt('out', opt('o', taskOut(task, short ? `shot_${from}-${to}.mp4` : `${task}.mp4`))));
+    let out = finalOut;
     mkdirSync(path.dirname(out), { recursive: true });
 
     const audioFile = tracks.packaging;
@@ -599,6 +620,14 @@ async function cmdVideo(short = false) {
     if (flag('dry-run')) {
       await printEstimate({ task, info, from, to, fps, samples, shutter, label: '时长' });
       return;
+    }
+    if (!short && !draft && from === 0 && to >= info.duration && (!info.only || info.selectionIsFull)) {
+      const approval = await assertOpeningForRender(task, { renderer: 'legacy', timeline: info.timeline, fps, noaudio: flag('noaudio'),
+        variant: opt('variant', ''), style: opt('style', ''), samples: String(samples), shutter, scale: info.scale,
+        tol: opt('tol', null) == null ? null : Number(opt('tol', null)), requireOpening: flag('require-opening'), strict: flag('strict') });
+      sourceGuard.bindOpening(approval);
+      publication = stageRenderOutput(finalOut, sourceGuard.assertCurrent);
+      out = publication.pending;
     }
 
     // --parallel N：切片并行渲染 + 自己拼（P2-1）
@@ -621,14 +650,18 @@ async function cmdVideo(short = false) {
           `  要用它们就分两次跑：先单进程 / --segments 出这一版，再单独跑 --parallel。`,
         );
       }
-      await renderParallel({ task, info, out, from, to, fps, samples, shutter, audioFile, withAudio });
+      await renderParallel({ task, info, out, cacheOut: finalOut, from, to, fps, samples, shutter, audioFile, withAudio, sourceGuard: publication ? sourceGuard : null });
+      publication?.publish();
+      if (publication) log(`✓ 成片已发布 ${path.relative(ROOT, finalOut)}`);
       return;
     }
 
     // --segments：分块渲染 + 拼接（已渲好的块自动复用）
     if (flag('segments') || opt('segments', null)) {
-      await renderSegments({ task, info, out, from, to, fps, samples, shutter, audioFile, withAudio });
+      await renderSegments({ task, info, out, cacheOut: finalOut, from, to, fps, samples, shutter, audioFile, withAudio, sourceGuard: publication ? sourceGuard : null });
       reportErrors(getSession().info);
+      publication?.publish();
+      if (publication) log(`✓ 成片已发布 ${path.relative(ROOT, finalOut)}`);
       return;
     }
 
@@ -640,10 +673,10 @@ async function cmdVideo(short = false) {
 
     // 场景抛异常 = 硬失败：**在帧数检查之前**判，而且产物一定要删掉
     // （帧数可能是齐的，ffprobe 也挑不出毛病 —— 但画面里是错帧卡片）。
-    if (r.renderErrors?.length) {
-      const summary = await collectRenderErrors();
+    const summary = await collectRenderErrors();
+    if (summary.count || r.renderErrors?.length) {
       const bySeg = new Map();
-      for (const e of r.renderErrors) {
+      for (const e of r.renderErrors ?? []) {
         const hit = bySeg.get(e.id);
         if (hit) hit.frames++;
         else bySeg.set(e.id, { id: e.id, frames: 1, firstT: e.t, message: e.message });
@@ -729,7 +762,7 @@ async function cmdVideo(short = false) {
 
     // 产物守门（P0-3）：CLI 自己数的帧数不算数，**让 ffprobe 去看真的写出来的文件**。
     // 半截流（没写 moov）在这个场景下打不开，会被当场抓住，而不是留给下一个会话去发现。
-    const bad = await checkVideoFile(out, total, { what: path.relative(ROOT, out), fps });
+    const bad = await checkVideoFile(out, total, { what: path.relative(ROOT, out), fps, width: info.pw, height: info.ph });
     if (bad.length) {
       try { rmSync(out, { force: true }); } catch { /* ignore */ }
       // ⚠ 「已知 / 未知」分开措辞（`docs/BACKLOG.md` 1-3）：这里以前只说"先按帧数差判断"，
@@ -744,6 +777,8 @@ async function cmdVideo(short = false) {
         },
       ).join('\n'));
     }
+    publication?.publish();
+    out = finalOut;
     log(`\n✓ ${path.relative(ROOT, out)}`);
     log(`  ${frames} 帧（ffprobe 复核 ${total} 帧），用时 ${(elapsed / 1000).toFixed(1)}s（${(frames / (elapsed / 1000)).toFixed(1)} fps 渲染速度）`);
     log(`  子帧分布 ${samplesHist}`);
@@ -812,7 +847,7 @@ async function cmdVideo(short = false) {
     // 中间产物占了多大，以及怎么清（P2-5：以前一个提示都没有，out/ 悄悄涨到几 GB）
     reportIntermediates(task, out);
     reportErrors(getSession().info);
-  } finally { await closeSession(); }
+  } finally { publication?.cleanup(); await closeSession(); }
 }
 
 /**
@@ -846,17 +881,12 @@ async function renderToFile({ info, out, from, to, fps, samples, shutter, withAu
     '-f', 'rawvideo', '-pix_fmt', 'nv12', '-s', `${pw}x${ph}`, '-r', String(fps), '-i', 'pipe:0',
   ];
   if (withAudio) args.push('-ss', String(from), '-i', audioFile);
-  // 像素已经是 BT.709 limited 的 YUV420：这里只做**翻转**（读回是自下而上）与（4K 时）缩放，
+  // 像素已经是 BT.709 limited 的物理尺寸 YUV420：这里只做**翻转**（读回自下而上），
   // 再打色彩标记 —— 不标记的话播放器会按 BT.601 解释而偏色。
   // ⚠ 不要再让它做 RGB→YUV 转换（原来的 `scale=out_color_matrix=bt709`）：那一步已经被搬到 GPU。
   //   `range=limited` 是**钉住**色彩标记用的：NV12 输入没有 range 元数据，
   //   不钉住的话编码器可能按"全范围"打标，播放时整片对比度就变了。
-  const vf = ['vflip'];
-  if (info.scale > 1) {
-    vf.push(`scale=${info.width}:${info.height}:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt709`);
-  }
-  vf.push('setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=limited');
-  args.push('-vf', vf.join(','));
+  args.push('-vf', legacyVideoFilter());
   // 编码器：默认仍是 libx264（质量最好），但允许换成硬件编码器 ——
   // 这台机器上「300 帧 1080p60 带颗粒」的实测（`ffmpeg -f null -`）：
   //   libx264 slow/crf16  25.4s（11.8 fps）· medium/crf18 11.4s · veryfast/crf18 4.5s
@@ -1308,13 +1338,12 @@ async function renderToFile({ info, out, from, to, fps, samples, shutter, withAu
     const api = /** @type {any} */ (window).__anim;
     if (!api || typeof api.stream !== 'function') return { err: '__anim.stream 不可用' };
     try { return { ok: api.stream(o) }; } catch (e) { return { err: String(e && e.message ? e.message : e) }; }
-  }, {
-    from, to, fps, ws: wsUrl,
-    samples: samples === 'auto' ? 'auto' : Number(samples), shutter, inflight: Number(opt('inflight', '4')),
+  }, legacyStreamOptions({
+    from, to, fps, ws: wsUrl, samples, shutter, tol: opt('tol', null), inflight: opt('inflight', '4'),
     // 非有限值扫描的频率交给页面（页面按帧号决定扫哪几帧，见 src/app.js 的 stream()）
     scanNf,
     breakdown: !!breakdown,
-  });
+  }));
   if (started.err) die(`无法启动推流：${started.err}`);
   log(`· 推流参数已下发 → ${wsUrl}（共 ${total} 帧）`);
 
@@ -1532,7 +1561,8 @@ function reportNonFinite(hits, opts = {}) {
  * 现在由 `planParallelConcurrency()`（scripts/lib/render-guard.mjs）按
  * `min(cpu-2, 内存/3GiB, 块数)` 夹在 [2..8]；`--parallel N` 的 N 主要决定切块粒度。
  */
-async function renderParallel({ task, info, out, from, to, fps, samples, shutter, audioFile, withAudio }) {
+async function renderParallel({ task, info, out, cacheOut = out, from, to, fps, samples, shutter, audioFile, withAudio, sourceGuard }) {
+  sourceGuard?.assertCurrent();
   const t0 = Date.now();
   // BACKLOG 1-24① 后半：并发度不再拍脑袋夹 [2..8]，按机器资源收窄 ——
   // 每个子进程一个无头 Chrome，超卖只会把内存/显存挤爆（资源性失败）。
@@ -1545,7 +1575,7 @@ async function renderParallel({ task, info, out, from, to, fps, samples, shutter
   });
   log(`并发度 ${n}（按 cpu-2 / 内存/3GiB / 块数 取小）`);
   const target = Math.max(1, (to - from) / n);
-  const dir = path.join(path.dirname(out), `${path.basename(out, '.mp4')}.par`);
+  const dir = path.join(path.dirname(cacheOut), `${path.basename(cacheOut, '.mp4')}.par`);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
 
@@ -1567,24 +1597,15 @@ async function renderParallel({ task, info, out, from, to, fps, samples, shutter
 
   /** 跑一个子进程；把输出写到日志文件，失败时把尾部打出来。 */
   const runOne = (i) => new Promise((resolve) => {
+    sourceGuard?.assertCurrent();
     const j = merged[i];
     const file = path.join(dir, `p${String(i).padStart(2, '0')}.mp4`);
     const logFile = path.join(dir, `p${String(i).padStart(2, '0')}.log`);
-    const args = [
-      path.join(ROOT, 'scripts', 'anim.mjs'), 'video', task,
-      '--from', String(j.from), '--to', String(j.to),
-      '--samples', String(samples), '--shutter', String(shutter),
-      '--noaudio', '--out', file,
-    ];
-    for (const k of ['vcodec', 'crf', 'cq', 'preset', 'x264', 'scale', 'tol', 'gpu']) {
-      const v = opt(k, null);
-      if (v != null) args.push(`--${k}`, String(v));
-    }
+    const args = parallelWorkerArgs({ root: ROOT, task, file, from: j.from, to: j.to, fps, samples, shutter, scale: info.scale,
+      value: k => opt(k, null), scanNf: resolveScanNf(), nfStop: flag('nf-stop') });
     // ⚠ `--scan-nf` 可能是不带数字的裸开关：`opt('scan-nf')` 会把下一个参数（比如 `--from`）
     //   当成频率传给子进程。这里走同一个解析函数，把**解析之后**的值传下去 ——
     //   与单进程那条路（`renderToFile` 里的 `resolveScanNf()`）口径一致，子进程各扫各的那一段。
-    args.push('--scan-nf', String(resolveScanNf()));
-    if (flag('nf-stop')) args.push('--nf-stop');
     const fd = openSync(logFile, 'w');
     // E-1：子进程与父进程渲的是同一个任务、同一把锁 —— 父进程已经持锁，
     // 子进程必须跳过（ANIM_RENDER_LOCK_SKIP=1），否则一开跑就自己 die 自己。
@@ -1618,6 +1639,7 @@ async function renderParallel({ task, info, out, from, to, fps, samples, shutter
     }
   }));
 
+  sourceGuard?.assertCurrent();
   const failed = results.filter((r) => !r || r.code !== 0);
   if (failed.length) {
     // ⚠ 措辞按「已知 / 未知」分开（`docs/BACKLOG.md` 1-3）：`--parallel` 这条路的失败**没有
@@ -1641,7 +1663,7 @@ async function renderParallel({ task, info, out, from, to, fps, samples, shutter
   // 逐段 ffprobe 守门
   for (const [i, r] of results.entries()) {
     const expect = Math.max(1, Math.round((r.to - r.from) * fps));
-    const bad = await checkVideoFile(r.file, expect, { what: `第 ${i + 1} 段`, fps });
+    const bad = await checkVideoFile(r.file, expect, { what: `第 ${i + 1} 段`, fps, width: info.pw, height: info.ph });
     if (bad.length) {
       die(gateFailureLines(
         { title: `第 ${i + 1} 段的产物验收不通过：`, problems: bad },
@@ -1669,7 +1691,7 @@ async function renderParallel({ task, info, out, from, to, fps, samples, shutter
   const stitched = path.join(dir, '_stitched.mp4');
   await runFfmpeg(['-y', '-loglevel', 'error', '-copyts', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', '-movflags', '+faststart', stitched]);
 
-  const sBad = await checkVideoFile(stitched, expectTotal, { what: '并行拼接结果', fps, count: true });
+  const sBad = await checkVideoFile(stitched, expectTotal, { what: '并行拼接结果', fps, count: true, width: info.pw, height: info.ph });
   if (sBad.length) {
     die(gateFailureLines(
       { title: '并行拼接后的产物不合格：', problems: sBad },
@@ -1691,7 +1713,7 @@ async function renderParallel({ task, info, out, from, to, fps, samples, shutter
   } else {
     await runFfmpeg(['-y', '-loglevel', 'error', '-i', stitched, '-c', 'copy', '-movflags', '+faststart', out]);
   }
-  const bad = await checkVideoFile(out, expectTotal, { what: path.relative(ROOT, out), fps });
+  const bad = await checkVideoFile(out, expectTotal, { what: path.relative(ROOT, out), fps, width: info.pw, height: info.ph });
   if (bad.length) {
     try { rmSync(out, { force: true }); } catch { /* ignore */ }
     die(gateFailureLines(
@@ -1699,6 +1721,7 @@ async function renderParallel({ task, info, out, from, to, fps, samples, shutter
       { phase: 'stitch', expected: expectTotal, note: '各段与拼接件本身都通过了守门，问题出在最后的封装（音轨）这一步' },
     ).join('\n'));
   }
+  sourceGuard?.assertCurrent();
   log(`\n✓ ${path.relative(ROOT, out)}`);
   log(`  ${expectTotal} 帧（${results.length} 段并行拼接，ffprobe 复核通过），用时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   log(`  中间产物在 ${path.relative(ROOT, dir)}（含每段的日志）—— 清理：node scripts/anim.mjs clean ${task}`);

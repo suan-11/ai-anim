@@ -8,6 +8,7 @@ import { closeSession, getSession, openSession } from "../lib/cli/session.mjs";
 import { printRhythmReport, readTaskRhythm } from "../lib/rhythm.mjs";
 import { attentionStep, attentionSummary, attentionVideoPath, collectAttention, writeAttentionReport } from "../lib/attention.mjs";
 import { evaluateComplexityRepetition } from "../lib/rhythm-complexity.mjs";
+import { attentionStrictExitCode } from "../lib/attention-rhythm.mjs";
 /* ------------------------------------------------------------------ 命令：rhythm（静/动分段，BACKLOG 1-38） */
 
 /**
@@ -45,12 +46,16 @@ async function cmdRhythm() {
       const att = report.rhythmScore;
       log(`复杂度 ${cr.complexity.score}/100（分散度 ${cr.complexity.meanDispersion.toFixed(2)} · 热点多样 ${cr.complexity.hotspotDiversity.toFixed(2)} · 信息密度 ${cr.complexity.meanInfoDensity.toFixed(1)}）`);
       log(`重复度 ${cr.repetition.score}/100（帧重复 ${cr.repetition.frameRepetition.toFixed(2)} · 序列循环 ${cr.repetition.sequenceRepetition.toFixed(2)}）`);
-      if (att && Number.isFinite(att.score)) log(`注意力曲线 ${att.score}/100（${att.status === 'observed' ? '波形通过' : '待复看'}）`);
+      log(attentionSummary(report));
       const dir = path.join(ROOT, taskOut(task, 'attention', only ? `only-${only.replace(/[^\w.-]+/g, '_')}` : ''));
       writeAttentionReport(dir, report, { videoPath: attentionVideoPath(ROOT, opt('video', undefined), only ? null : taskOut(task, `${task}.mp4`)) });
       const { writeFileSync } = await import('node:fs');
       writeFileSync(path.join(dir, 'complexity.json'), JSON.stringify({ schema:'anim.rhythm-complexity/1', task, ...cr, attention: att }, null, 2));
       log(`复杂度/重复度 → ${path.relative(ROOT, path.join(dir, 'complexity.json'))}`);
+      if (flag('strict') && attentionStrictExitCode(att)) {
+        warn('--strict：注意力代理波形待复看或未评。');
+        process.exitCode = 1;
+      }
     } finally { await closeSession(); }
     return;
   }
@@ -72,6 +77,10 @@ async function cmdRhythm() {
       writeAttentionReport(dir, report, { videoPath });
       log(attentionSummary(report));
       log(`注意力曲线 → ${path.relative(ROOT, path.join(dir, 'attention.html'))} · attention.json`);
+      if (flag('strict') && attentionStrictExitCode(report.rhythmScore)) {
+        warn('--strict：注意力代理波形待复看或未评。');
+        process.exitCode = 1;
+      }
     } finally { await closeSession(); }
     return;
   }

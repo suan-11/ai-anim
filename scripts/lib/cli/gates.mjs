@@ -321,17 +321,28 @@ function reportErrors(info) {
  * @returns {Promise<{ count: number, text: string[] }>}
  */
 async function collectRenderErrors(opts = {}) {
-  if (!getSession()) return { count: 0, text: [] };
+  return readRenderErrors(getSession()?.page, opts);
+}
+
+/** A lost page or missing API means unverified, never zero scene errors. */
+async function readRenderErrors(page, opts = {}) {
   try {
-    return await getSession().page.evaluate(
+    if (!page || typeof page.evaluate !== 'function') throw new Error('没有可读的渲染会话');
+    const result = await page.evaluate(
       (take) => {
         const api = /** @type {any} */ (window).__anim;
         return take ? api.takeRenderErrors() : api.renderErrors();
       },
       opts.take !== false,
     );
-  } catch {
-    return { count: 0, text: [] };
+    if (!result || !Number.isSafeInteger(result.count) || result.count < 0 ||
+      !Array.isArray(result.text) || result.text.some(t => typeof t !== 'string' || !t.trim()) ||
+      (result.count === 0) !== (result.text.length === 0)) throw new Error('场景异常接口返回格式不完整');
+    return result;
+  } catch (error) {
+    const failure = new Error('渲染异常状态未核验：' + firstLine(error));
+    failure.code = 'RENDER_ERRORS_UNAVAILABLE';
+    throw failure;
   }
 }
 
@@ -374,4 +385,4 @@ function knownCauseHeadline(kind) {
   return '这条不匹配任何已知的确定性根因，可能是瞬时的（磁盘满 / 内存耗尽 / 被外部中断 / GPU 掉线）。';
 }
 
-export { checkVerdictLine, collectRenderErrors, decideGateFailure, failOnRenderErrors, firstLine, focusReading, formatSkipped, gateFailureLines, knownCauseHeadline, pushSkipped, reportErrors };
+export { checkVerdictLine, collectRenderErrors, readRenderErrors, decideGateFailure, failOnRenderErrors, firstLine, focusReading, formatSkipped, gateFailureLines, knownCauseHeadline, pushSkipped, reportErrors };

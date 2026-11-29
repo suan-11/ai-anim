@@ -1,0 +1,68 @@
+{
+  "schema": "overnight/1",
+  "window": {
+    "from": "2026-11-28T22:20:00+08:00",
+    "to": "2026-11-29T07:30:00+08:00"
+  },
+  "rule": "同一时刻只允许一支 status=working。心跳超过 55 分钟没动 = 那一场死了，看门狗接手。",
+  "films": [
+    {
+      "n": 1,
+      "task": "dh-clock",
+      "topic": "Diffie–Hellman：模 17 时钟上只交换公开值，双方算出同一个共享值",
+      "style": "h-blue",
+      "assets": "D:/Download/待制作选题/diffie-hellman-clock-assets.zip",
+      "status": "draft-ok",
+      "phase": "done",
+      "attempts": 1,
+      "heartbeat": "2026-11-28T23:33:59+08:00",
+      "draftPath": "out/dh-clock/dh-clock.remotion.draft.mp4",
+      "notes": "7 段全手写；check 0 错；草稿 59.4s / 960x540 / 30fps / 含 RVC 旁白。评审两轮：r1 = 2.88/2.50/2.38，r2 = 3.13/3.25/2.88（仍不过 4.0）。已修的结构问题：轨迹改弦线、缓动名、close 毛刷环、读数面板、主数字升档。仍欠：面板底没压深（p95-p5 只有 0.03-0.09，深度维度卡在 3 分）；close 左右两环之间偏空。"
+    },
+    {
+      "n": 2,
+      "task": "shepard-loop",
+      "topic": "谢泼德音阶：声音一直在升，却永远升不到顶",
+      "style": "mg-aurora",
+      "assets": "D:/Download/待制作选题/shepard-loop-assets.zip",
+      "status": "draft-ok",
+      "phase": "done",
+      "attempts": 2,
+      "heartbeat": "2026-11-29T10:06:00+08:00",
+      "draftPath": "out/shepard-loop/shepard-loop.remotion.draft.mp4",
+      "notes": "6 段全手写，46.1s / 960x540 / 30fps，含 RVC 旁白 + 真实音频床。二轮改版：主图放大（轴 470→396、条长 600→764、条粗 26→36），四边框读数卡改成左侧一条信号竖线的「图注块」并把高度跟文字同步（消掉一屏两主角与板大招空）；steps 两条跑道补实心面、close 竖列加宽到 396。lint-craft 12 帧全过（p95-p5 0.26–0.46，原 0.13–0.24），check 0 错。仍欠：close 收尾两拍内仍偏静。"
+    },
+    {
+      "n": 3,
+      "task": "gacha-prob",
+      "topic": "抽卡：独立抽取 / 固定袋洗牌 / 线性 PRD 三种规则下的十连不中",
+      "style": "h-riso",
+      "assets": "D:/Download/待制作选题/gacha-probability-assets.zip",
+      "status": "rev-2",
+      "phase": "done",
+      "attempts": 1,
+      "heartbeat": "2026-11-29T04:38:39.252Z",
+      "draftPath": "out/gacha-prob/gacha-prob.remotion.draft.mp4",
+      "notes": "【2026-11-29 按用户反馈重做结构】原版四段用了三套起点口径（独立/新袋/重置后/随机起点），观众要在脑子里换三次尺子 —— 现在全片只用 README「本轮起点」一列：10.74% / 0% / 1.95%，随机起点那一列（2.28/0.61）整片删掉。新增：旁白编号「规则一二三」、右栏板下常驻三行记分板（逐段填行）、hook 明确发问「命中率两成，为什么全空」、iid 全片改百分数（不再出现 0.1074）。check 0 错，草稿 69.6s。"
+    },
+    {
+      "n": 4,
+      "task": "reuleaux",
+      "topic": "勒洛三角形：等宽曲线为什么能钻方孔、能当滚子",
+      "style": "paper",
+      "assets": "D:/Download/待制作选题/reuleaux-triangle-assets.zip",
+      "status": "draft-ok",
+      "phase": "done",
+      "attempts": 1,
+      "heartbeat": "2026-11-29T11:24:00+08:00",
+      "draftPath": "out/reuleaux/reuleaux.remotion.draft.mp4",
+      "notes": "6 段全手写，check 0 错；草稿 70.8s / 960x540 / 30fps / RVC 旁白 + 引擎字幕。第一场修字幕桥接与 close 空白页；第二场（11-29 上午）把三条欠账清完：① lint-craft 从「12 帧空格 56–72%」降到 **0 条、100/100**（主体 S 560→680/760、读数板 610×434、主体与料块加可见底色：朱红 0.11 / 石墨 0.22，18 帧空格 37–51%）；② 版面守门从 **6/6 段超限**（峰值 7 块）降到 **0/6**（峰值 5/6 块）——板内四行合成三行、宽高比合并、roll 板压成两行、去掉重复标注（A/B/C、板底 1.000、底部大字）；③ 独立审查者超时的根因是单次派 18 帧+24 张图，改成分段并行派单，两路各 3 分钟返回（前三段 3.25 / 后三段 3.17，均过 3.0 线）。改完又派第三路复评 width/drill/close：4.00 / 4.00 / 3.88（3.96），据此再改两处（close 主对最后入场、drill 插图补底稿并把专利号挪到方孔标注、读数板整列上移 26px 让插图离画面底边 58px）。并按报告改：close 三对平行线 1.4/1.85/2.3s 依次入场（原来 5.2s 才出现）、drill 闭环底稿从段首就在、width 卡尺段首出场 5.2s 才合拢、drill 去掉压在环上的重复小红字。仍欠：① 音频 -12.7 LUFS（目标 -14，超 1.3 LU；`anim mix --vo-only --target -14` 没生效，需查）；② 节奏 CoV 0.18（段长由旁白决定，要改得重录）；③ 卡点 3/5 切点离拍 63–222ms（没有音乐轨，拍点是从人声测的）。"
+    }
+  ],
+  "budget": {
+    "perFilmMinutes": 70,
+    "hardStop": "2026-11-29T06:50:00+08:00",
+    "reviewRounds": 1,
+    "reviewMinScoreToAccept": 3
+  }
+}

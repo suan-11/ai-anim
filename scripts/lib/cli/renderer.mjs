@@ -24,8 +24,8 @@ const OPTIONAL_VALUE_FLAGS = new Set(['--segments', '--scan-nf', '--sheet']);
 const CMD_ALLOWED_FLAGS = {
   still: new Set(['t', 'out', 'scale', 'samples']),
   shot: new Set(['from', 'to', 'out', 'scale', 'crf', 'samples', 'fps', 'vcodec', 'draft', 'noaudio']),
-  video: new Set(['from', 'to', 'out', 'scale', 'crf', 'samples', 'fps', 'vcodec', 'draft', 'noaudio', 'segments', 'force', 'dry-run']),
-  review: new Set(['round', 'samples', 'scale', 'attention', 'attention-step', 'video', 'shutter']),
+  video: new Set(['from', 'to', 'out', 'scale', 'crf', 'samples', 'fps', 'vcodec', 'draft', 'noaudio', 'segments', 'force', 'dry-run', 'require-opening', 'strict']),
+  review: new Set(['round', 'samples', 'scale', 'fps', 'noaudio', 'attention', 'attention-step', 'video', 'shutter', 'require-opening', 'strict']),
   verify: new Set(['file', 'out', 'from', 'times', 'samples', 'tol', 'scale', 'fps']),
 };
 

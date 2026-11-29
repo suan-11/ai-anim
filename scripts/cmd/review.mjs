@@ -15,6 +15,11 @@ import { writeContactSheet } from "../lib/cli/sheet.mjs";
 import { evaluateRegisteredTask } from "../lib/remotion-registry.mjs";
 import { readTaskRhythm, rhythmReportLines, rhythmStructure } from "../lib/rhythm.mjs";
 import { attentionStep, attentionSummary, attentionVideoPath, collectAttention, writeAttentionReport } from "../lib/attention.mjs";
+import { resolveAudioTracks } from '../lib/cli/audio.mjs';
+import { checkOpeningGate } from '../lib/opening-gate.mjs';
+import { captureOpening, invalidateOpeningEvidence, prepareOpeningEvidence } from '../lib/opening-evidence.mjs';
+import { OPENING_CRITERIA, openingContentSignature } from '../lib/opening.mjs';
+import { renderReviewStill } from '../lib/review-frame.mjs';
 
 /**
  * 找出下一轮 review 目录名（round-1, round-2, ...）。
@@ -47,10 +52,18 @@ async function cmdReview(opts = {}) {
   const samples = opt('samples', 'auto');
   const shutter = Number(opt('shutter', '0.5'));
   const scale = Number(opt('scale', '0')) || undefined;
+  const fpsOverride = opt('fps', null) == null ? null : Number(opt('fps', null));
+  if (fpsOverride !== null && (!Number.isFinite(fpsOverride) || fpsOverride <= 0)) die('--fps须为正有限数');
+  const tol = opt('tol', null) == null ? null : Number(opt('tol', null));
+  if (tol !== null && (!Number.isFinite(tol) || tol <= 0)) die('--tol须为正有限数');
+  if (renderer === 'remotion' && tol !== null) die('Remotion review暂不支持--tol，请使用--renderer legacy。');
+  const noaudio = flag('noaudio');
   const attentionInterval = flag('attention') ? attentionStep(opt('attention-step', undefined)) : null;
   const defaultAttVid = renderer === 'remotion' ? `${task}.remotion.mp4` : `${task}.mp4`;
   const videoPath = attentionInterval === null ? null
     : attentionVideoPath(ROOT, opt('video', undefined), only ? null : taskOut(task, defaultAttVid));
+  // Capture BEFORE evaluate/bundle/openSession, so a loaded old scene cannot bind to newer source.
+  const beforeSession = openingContentSignature(ROOT, task, { renderer });
 
   const reviewRoot = path.resolve(ROOT, taskOut(task, 'review'));
   const roundNum = nextRoundNum(reviewRoot, opt('round', null));
@@ -66,6 +79,31 @@ async function cmdReview(opts = {}) {
   let rhythmNotes = [];
   let attention = null;
   let renderErrorCount = 0;
+  let openingGate = null;
+  let openingEvidence = null;
+  const openingOptions = { renderer, variant: opt('variant', ''), style: opt('style', ''), noaudio, fps: fpsOverride, samples, shutter, scale, tol };
+  // Mark a new full review before loading/bundling. A failed load cannot reuse an older pass.
+  if (!only) prepareOpeningEvidence(outDir, { ...openingOptions, source: beforeSession });
+  const recordOpening = async (timeline, fps, duration, renderFrame, sampleMode, renderScale, runtimeErrors = []) => {
+    if (beforeSession !== openingContentSignature(ROOT, task, { renderer })) {
+      throw new Error('加载场景期间源码/素材已变化，请停止编辑后重跑review');
+    }
+    Object.assign(openingOptions, { samples: String(sampleMode), shutter, scale: renderScale, fps });
+    openingGate = await checkOpeningGate(task, { ...openingOptions, timeline: only ? undefined : timeline,
+      requireOpening: flag('require-opening'), strict: flag('strict'), phase: 'review' });
+    for (const line of openingGate.lines) log('  · ' + line);
+    if (openingGate.fail) process.exitCode = 1;
+    log('  · 采集原片开头0–3s与兑现处固定时间帧、连续短片');
+    openingEvidence = await captureOpening({ outDir, only, selectedTimeline: timeline, originalTimeline: only ? openingGate.context?.timeline : timeline,
+      duration, fps, source: openingGate.source, ...openingOptions, events: openingGate.opening?.events ?? [],
+      renderFrame, audio: resolveAudioTracks(task).packaging, samples: sampleMode, scale: renderScale, shutter,
+      tol: openingOptions.tol, errors: runtimeErrors });
+    if (openingEvidence.status === 'skipped') warn('  · 开头审查 skipped：' + openingEvidence.reason);
+    if (openingGate.contentSource !== openingContentSignature(ROOT, task, { renderer })) {
+      invalidateOpeningEvidence(outDir);
+      throw new Error('采集开头时源码/素材发生变化，请在停止改动后重跑review');
+    }
+  };
 
   if (renderer === 'remotion') {
     if (only || opt('variant', null) || opt('style', null)) {
@@ -73,6 +111,7 @@ async function cmdReview(opts = {}) {
     }
     const { meta } = getRegisteredTask(task);
     const evalRes = await evaluateRegisteredTask(task, meta);
+    if (fpsOverride !== null && fpsOverride !== evalRes.fps) die('Remotion review暂不支持覆盖帧率；请使用--renderer legacy或任务原帧率。');
     const timeline = evalRes.segments.map((s) => ({
       id: s.id,
       start: s.startSec ?? (s.startFrame / evalRes.fps),
@@ -91,8 +130,8 @@ async function cmdReview(opts = {}) {
     const taskRhythm = readTaskRhythm(task);
     if (taskRhythm) {
       rhythmNotes = rhythmReportLines(taskRhythm);
-      rhythmNotes.push(...rhythmStructure(timeline).lines);
     }
+    rhythmNotes.push(...rhythmStructure(timeline, { strict: flag('strict') }).lines);
 
     const remScale = scale || 1;
     const defaultSamples = meta.samples ?? (meta.eval === 'config-only' ? 1 : 'auto');
@@ -108,6 +147,8 @@ async function cmdReview(opts = {}) {
       inputProps,
     });
     try {
+      await recordOpening(timeline, evalRes.fps, evalRes.durationInFrames / evalRes.fps,
+        (frame, output) => remSession.renderFrame({ frame, scale: remScale, output }), remSamples, remScale);
       // 1) 每段 0.15 / 0.50 / 0.85 三帧
       for (let i = 0; i < timeline.length; i++) {
         const s = timeline[i];
@@ -172,6 +213,9 @@ async function cmdReview(opts = {}) {
       } else {
         log('  · cuts：无内部切点，已跳过');
       }
+    } catch (error) {
+      invalidateOpeningEvidence(outDir);
+      throw error;
     } finally {
       await remSession.close();
       rmSync(tmpDir, { recursive: true, force: true });
@@ -195,8 +239,8 @@ async function cmdReview(opts = {}) {
       const info = getSession().info;
       if (info.rhythm) {
         rhythmNotes = rhythmReportLines(info.rhythm);
-        if (!only) rhythmNotes.push(...rhythmStructure(info.timeline).lines);
       }
+      if (!only) rhythmNotes.push(...rhythmStructure(info.timeline, { strict: flag('strict') }).lines);
       const timeline = info.timeline ?? [];
       if (!timeline.length) {
         warn('时间线为空，无法生成评审包');
@@ -204,6 +248,11 @@ async function cmdReview(opts = {}) {
       }
 
       log(`生成评审包：${task} · round-${roundNum}（${timeline.length} 段，samples=${samples}）→ ${path.relative(ROOT, outDir)}`);
+      const reviewFps = fpsOverride ?? info.fps;
+      await recordOpening(timeline, reviewFps, info.duration, async (frame, output) => {
+        const r = await renderReviewStill(getSession().page, frame / reviewFps, { samples, shutter, tol });
+        writeFileSync(output, Buffer.from(String(r.png).split(',')[1], 'base64'));
+      }, samples, info.scale, reportErrors(info));
 
       // 1) 每段 0.15 / 0.50 / 0.85 三帧
       for (let i = 0; i < timeline.length; i++) {
@@ -216,10 +265,7 @@ async function cmdReview(opts = {}) {
 
         for (const frac of [0.15, 0.5, 0.85]) {
           const t = start + dur * frac;
-          const r = await getSession().page.evaluate(
-            ([tVal, samp, shut]) => /** @type {any} */ (window).__anim.still(tVal, { samples: samp === 'auto' ? 'auto' : Number(samp), shutter: shut }),
-            [t, samples, shutter],
-          );
+          const r = await renderReviewStill(getSession().page, t, { samples, shutter, tol });
           const tag = String(Math.round(frac * 100)).padStart(2, '0');
           const fname = `${String(i + 1).padStart(2, '0')}_${safeId}_p${tag}.png`;
           const fpath = path.join(framesDir, fname);
@@ -268,10 +314,15 @@ async function cmdReview(opts = {}) {
       const rerr = await collectRenderErrors({ take: false });
       renderErrorCount = rerr.count;
       if (rerr.count) {
+        invalidateOpeningEvidence(outDir);
+        openingEvidence = { status: 'failed', reason: '渲染存在场景异常，开头证据不计通过' };
         warn(`\n⚠ 刚渲染的帧里有场景异常：${rerr.count} 帧`);
         for (const line of rerr.text.slice(0, 6)) warn('  · ' + line);
         process.exitCode = 1;
       }
+    } catch (error) {
+      invalidateOpeningEvidence(outDir);
+      throw error;
     } finally {
       await closeSession();
     }
@@ -315,11 +366,32 @@ async function cmdReview(opts = {}) {
   lines.push(`- **范围**：${only ? `--only ${only}` : '全片'}（${segRows.length} 段 · samples=${samples}）`);
   lines.push(`- **渲染异常帧**：${renderErrorCount}`);
   lines.push(`- **事件密度**：${densityNote}`);
+  for (const note of openingGate?.lines ?? []) lines.push('- ' + note);
   for (const note of rhythmNotes) lines.push(`- ${note}`);
   if (attentionInterval !== null) {
     lines.push(attention && !renderErrorCount
       ? `- 注意力曲线 · ${attentionSummary(attention)} · [曲线与热图](attention/attention.html) · [JSON](attention/attention.json)`
       : '- 注意力曲线未生成（场景装载或渲染异常）');
+  }
+  lines.push('');
+  lines.push('## 开头0–3秒独立审查（须看连续短片）');
+  lines.push('');
+  if (openingEvidence?.manifest) {
+    lines.push(`- 连续短片：[opening/opening.mp4](opening/opening.mp4)（导出帧率${openingEvidence.manifest.fps}fps；${openingEvidence.manifest.clip.audio ? '含任务音轨' : '无音轨'}）`);
+    const payoff = openingEvidence.manifest.payoff;
+    lines.push(`- 兑现短片：[opening/payoff.mp4](opening/payoff.mp4)（原片${payoff.from.toFixed(3)}–${payoff.to.toFixed(3)}s；声明兑现${payoff.time.toFixed(3)}s）。真实观看后填写review.payoff的watched、原片秒数at与画面依据。`);
+    for (const f of payoff.frames) lines.push(`  - 兑现t=${f.t.toFixed(3)}s：[PNG](opening/${f.file})`);
+    lines.push('- 证据：[evidence.json](opening/evidence.json)；填写本轮 [review.json](opening/review.json)，不要改证据签名。');
+    lines.push('- 固定帧及声明事件前后帧：');
+    for (const f of openingEvidence.manifest.frames) lines.push(`  - t=${f.t.toFixed(3)}s：[PNG](opening/${f.file})`);
+    lines.push('');
+    lines.push('| 开头专项 | 最迟出现 | 通过条件 |');
+    lines.push('|---|---:|---|');
+    for (const criterion of Object.values(OPENING_CRITERIA)) lines.push(`| ${criterion.label} | ${criterion.deadline}s | ≥4分，附秒数与具体画面依据 |`);
+    lines.push('');
+    lines.push('先只看首秒，再连续看0–3s与兑现短片（有音轨时核听声音）；不是要求首秒揭晓答案。禁止用闪白、乱抖、夸张假数字替代主体变化；实际兑现必须回答开头同一个问题。未填写/未看任一短片/签名过期都不算通过。');
+  } else {
+    lines.push('- ' + (openingEvidence?.reason ?? '未采集开头证据'));
   }
   lines.push('');
   lines.push('## 一、图片路径表（审查者必须用 Read 逐张看图）');
@@ -368,7 +440,8 @@ async function cmdReview(opts = {}) {
   lines.push('| 段名 (role) | 1.隐喻 | 2.填充 | 3.层级 | 4.深度 | 5.运动 | 6.连续 | 7.风格 | 8.高光 | 均分 | 过线? | 4-5分点名依据 |');
   lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---:|---|');
   for (const s of segRows) {
-    lines.push(`| ${s.id} | | | | | | | | | | | |`);
+    const role = openingGate?.brief?.segments?.find(b => b.id === s.id)?.role ?? '未声明';
+    lines.push(`| ${s.id} (${role}) | | | | | | | | | | | |`);
   }
 
   lines.push('');
@@ -378,6 +451,7 @@ async function cmdReview(opts = {}) {
   lines.push('');
   lines.push('```text');
   lines.push('你是这支动画片子的独立画面审查者。你的任务是挑毛病，不是夸赞，也不要修改任何代码或文件。');
+  lines.push('例外：可填写本轮opening/review.json；须真实看过opening.mp4、payoff.mp4与固定帧，按docs/OPENING.md给开头四项评分并确认实际兑现。未亲看对应短片不得把watched或payoff.watched设为true；4项均≥4、每项有秒数和画面依据，且payoff有原片时间与具体兑现依据才能pass。');
   lines.push('');
   lines.push('请依次阅读以下文件（使用文件读取工具真实查看每张 PNG 图像，严禁凭空猜测）：');
   lines.push(`1. 评分标准：${path.join(ROOT, 'docs', 'CRAFT-RUBRIC.md').replace(/\\/g, '/')}`);
@@ -400,6 +474,12 @@ async function cmdReview(opts = {}) {
   lines.push('- 严格按 docs/CRAFT-RUBRIC.md 第三节的格式输出：① 成对比较 ② 逐段评分表 ③ 按时间码排序的几何级修改清单。');
   lines.push('```');
 
+  // Opening capture finishes before the rest of the package; later frames/lints must not
+  // leave apparently usable evidence from an earlier source revision.
+  if (beforeSession !== openingContentSignature(ROOT, task, { renderer })) {
+    invalidateOpeningEvidence(outDir);
+    throw new Error('生成评审包期间源码/素材发生变化，请停止编辑后重跑review');
+  }
   writeFileSync(idxPath, lines.join('\n') + '\n', 'utf8');
   log(`\n✓ 评审包已生成：${path.relative(ROOT, idxPath)}`);
   log('  下一步：派独立审查者按 index.md 里的模板看图打分。');

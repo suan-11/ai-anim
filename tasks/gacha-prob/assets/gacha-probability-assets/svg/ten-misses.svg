@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="558" viewBox="0 0 1024 558">
+  <g font-family="Microsoft YaHei, PingFang SC, sans-serif">
+  <text x="72" y="51" fill="#eef7ff" font-size="32" font-weight="700">十连不中的概率</text>
+  <text x="968" y="48" fill="#b7c9d9" font-size="18" text-anchor="end">长期命中率 20%</text>
+  <line x1="74" y1="85" x2="98" y2="85" stroke="#60d9ff" stroke-width="4" stroke-linecap="round"/>
+  <text x="108" y="91" fill="#b7c9d9" font-size="18">独立抽卡</text>
+  <line x1="219" y1="85" x2="243" y2="85" stroke="#ffd477" stroke-width="4" stroke-linecap="round"/>
+  <text x="253" y="91" fill="#b7c9d9" font-size="18">固定袋</text>
+  <line x1="364" y1="85" x2="388" y2="85" stroke="#91f7b5" stroke-width="4" stroke-linecap="round"/>
+  <text x="398" y="91" fill="#b7c9d9" font-size="18">线性 PRD</text>
+  <line x1="82" y1="464" x2="966" y2="464" stroke="#77889a" stroke-opacity="0.42"/>
+  <text x="66" y="469" fill="#b7c9d9" font-size="16" text-anchor="end">0%</text>
+  <line x1="82" y1="378.5" x2="966" y2="378.5" stroke="#77889a" stroke-opacity="0.42"/>
+  <text x="66" y="383.5" fill="#b7c9d9" font-size="16" text-anchor="end">3%</text>
+  <line x1="82" y1="293" x2="966" y2="293" stroke="#77889a" stroke-opacity="0.42"/>
+  <text x="66" y="298" fill="#b7c9d9" font-size="16" text-anchor="end">6%</text>
+  <line x1="82" y1="207.5" x2="966" y2="207.5" stroke="#77889a" stroke-opacity="0.42"/>
+  <text x="66" y="212.5" fill="#b7c9d9" font-size="16" text-anchor="end">9%</text>
+  <line x1="82" y1="122" x2="966" y2="122" stroke="#77889a" stroke-opacity="0.42"/>
+  <text x="66" y="127" fill="#b7c9d9" font-size="16" text-anchor="end">12%</text>
+  <rect x="178" y="157.984" width="52" height="306.016" fill="#60d9ff"/>
+  <text x="204" y="146.984" fill="#60d9ff" font-size="20" text-anchor="middle">10.74%</text>
+  <text x="303" y="453" fill="#ffd477" font-size="20" text-anchor="middle">0.00%</text>
+  <rect x="376" y="408.452" width="52" height="55.548" fill="#91f7b5"/>
+  <text x="402" y="397.452" fill="#91f7b5" font-size="20" text-anchor="middle">1.95%</text>
+  <text x="303" y="507" fill="#b7c9d9" font-size="21" text-anchor="middle">从新袋或重置起算</text>
+  <rect x="621" y="157.984" width="52" height="306.016" fill="#60d9ff"/>
+  <text x="647" y="146.984" fill="#60d9ff" font-size="20" text-anchor="middle">10.74%</text>
+  <rect x="720" y="398.978" width="52" height="65.022" fill="#ffd477"/>
+  <text x="746" y="387.978" fill="#ffd477" font-size="20" text-anchor="middle">2.28%</text>
+  <rect x="819" y="446.666" width="52" height="17.334" fill="#91f7b5"/>
+  <text x="845" y="435.666" fill="#91f7b5" font-size="20" text-anchor="middle">0.61%</text>
+  <text x="746" y="507" fill="#b7c9d9" font-size="21" text-anchor="middle">从长期序列随机起算</text>
+  </g>
+</svg>

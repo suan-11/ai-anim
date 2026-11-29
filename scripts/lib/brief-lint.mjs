@@ -32,13 +32,15 @@ export function findBannedAdjectives(text) {
 /**
  * 校验一份 `brief` 对象（纯函数）。
  * @param {any} brief
+ * @param {{timeline?: any[]|null, cues?: {id:string, segment:string, at:number}[]|null, requireOpening?: boolean}} [context]
  * @returns {{
  *   errors: { code: string, seg: string|null, msg: string }[],
  *   warnings: { code: string, seg: string|null, msg: string }[],
+ *   opening?: {status:string,events:{kind:string,segment:string,localTime:number,time:number|null,what:string}[]},
  *   stats: { totalSegs: number, customSegs: number, templateSegs: number, templateRatio: number, roles: Record<string, number> },
  * }}
  */
-export function lintBrief(brief) {
+export function lintBrief(brief, context = {}) {
   /** @type {{ code: string, seg: string|null, msg: string }[]} */
   const errors = [];
   /** @type {{ code: string, seg: string|null, msg: string }[]} */
@@ -200,6 +202,9 @@ export function lintBrief(brief) {
   // 跨段检查
   if (!roles.hook) err('BRIEF-NO-HOOK', null, 'segments 中至少要有一段 role="hook"');
   if (!roles.close) err('BRIEF-NO-CLOSE', null, 'segments 中至少要有一段 role="close"');
+  const timing = lintBriefTiming(brief, context);
+  errors.push(...timing.errors);
+  warnings.push(...timing.warnings);
 
   const templateRatio = segs.length ? templateSegs / segs.length : 0;
   if (templateRatio > MAX_TEMPLATE_RATIO) {
@@ -214,6 +219,7 @@ export function lintBrief(brief) {
   return {
     errors,
     warnings,
+    opening: timing.opening,
     stats: {
       totalSegs: segs.length,
       customSegs,
@@ -222,4 +228,135 @@ export function lintBrief(brief) {
       roles,
     },
   };
+}
+
+/**
+ * 时间只接受段内有限秒数或精确 cue-id，不从自由文本里猜数字。
+ * 缺上下文与验证通过分开：写分镜时可以尚未生成配音；交付 requireOpening 会关闭这个缺口。
+ */
+function lintBriefTiming(brief, context) {
+  const errors = [], warnings = [];
+  const err = (code, seg, msg) => errors.push({ code, seg, msg });
+  const warn = (code, seg, msg) => warnings.push({ code, seg, msg });
+  const unverified = context.requireOpening ? err : warn;
+  const segs = brief.segments.filter((s) => s && typeof s === 'object');
+  const ids = new Set();
+  for (const s of segs) {
+    if (ids.has(s.id)) err('BRIEF-ID-DUP', s.id, `分段 id "${s.id}" 重复，cue 与画面不能唯一对应`);
+    ids.add(s.id);
+    if (s.at != null && (typeof s.at !== 'number' || !Number.isFinite(s.at) || s.at < 0)) {
+      err('BRIEF-TIME', s.id, 'at 必须是非负有限的整片秒数');
+    }
+    if (s.dur != null && (typeof s.dur !== 'number' || !Number.isFinite(s.dur) || s.dur <= 0)) {
+      err('BRIEF-TIME', s.id, 'dur 必须是正的有限秒数');
+    }
+  }
+  const hook = segs.find((s) => s.role === 'hook');
+  if (hook && segs[0] !== hook) err('BRIEF-HOOK-FIRST', hook.id, '开场 hook 必须是 segments 第一段，后置钩子不能代替开头');
+  if (hook?.at != null && hook.at !== 0) err('BRIEF-HOOK-START', hook.id, '开场 hook 的 at 必须为 0，不能在片头之后才开始');
+  for (let i = 1; i < segs.length; i++) {
+    if (Number.isFinite(segs[i].at) && Number.isFinite(segs[i - 1].at) && segs[i].at < segs[i - 1].at) {
+      err('BRIEF-TIMELINE-ORDER', segs[i].id, 'segments 的 at 必须按实际播放顺序递增');
+    }
+  }
+
+  const suppliedTimeline = Array.isArray(context.timeline) && context.timeline.length > 0;
+  const rows = suppliedTimeline ? context.timeline : segs;
+  const timeline = new Map();
+  let lastStart = -Infinity;
+  for (const s of rows) {
+    if (!s || typeof s !== 'object') { err('BRIEF-TIME', null, '实际时间线分段必须是对象'); continue; }
+    const start = s.start ?? s.startSec ?? s.at;
+    const end = s.end ?? s.endSec ?? (Number.isFinite(start) && Number.isFinite(s.dur) ? start + s.dur : undefined);
+    if (suppliedTimeline && (!Number.isFinite(start) || start < 0 || !Number.isFinite(end) || end <= start)) {
+      err('BRIEF-TIME', s.id, '已解析时间线必须给出有效的 start/end 秒区间');
+    }
+    if (suppliedTimeline && timeline.has(s.id)) err('BRIEF-ID-DUP', s.id, '实际时间线包含重复 id，无法唯一绑定分镜');
+    if (Number.isFinite(start) && start < lastStart) err('BRIEF-TIMELINE-ORDER', s.id, '实际时间线未按 start 排序');
+    if (Number.isFinite(start)) lastStart = start;
+    timeline.set(s.id, { start, duration: Number.isFinite(end) && Number.isFinite(start) ? end - start : s.dur });
+  }
+  if (suppliedTimeline) {
+    const first = context.timeline[0] ?? {};
+    if (hook && (first.id !== hook.id || (first.start ?? first.startSec) !== 0)) {
+      err('BRIEF-HOOK-START', hook.id, '实际播放时间线必须由 hook 在 0 秒开始，不能有前置标题或空档');
+    }
+    const actualOrder = context.timeline.map((s) => s?.id).filter((id) => ids.has(id));
+    const expectedOrder = segs.map((s) => s.id).filter((id) => timeline.has(id));
+    if (actualOrder.some((id, i) => id !== expectedOrder[i])) err('BRIEF-TIMELINE-ORDER', null, '分镜段顺序与实际播放时间线不一致');
+    for (const s of segs) if (!timeline.has(s.id)) err('BRIEF-SEGMENT-MISSING', s.id, '分镜段在实际播放时间线中不存在');
+  }
+
+  const cuesKnown = Array.isArray(context.cues);
+  const cues = cuesKnown ? context.cues : [];
+  const unresolvedBounds = new Set();
+  function resolveAt(at, segment, label) {
+    let local = null;
+    if (typeof at === 'number') {
+      if (!Number.isFinite(at) || at < 0) { err('BRIEF-TIME', segment, `${label}.at 必须是非负有限秒数`); return null; }
+      local = at;
+    } else if (!isBlankStr(at)) {
+      if (!cuesKnown) { unverified('BRIEF-CUE-UNVERIFIED', segment, `${label}.at="${at}" 尚无 cue 表可验证（先生成配音时间表，或先用段内秒数）`); return null; }
+      const matches = cues.filter((c) => c.id === at && c.segment === segment);
+      if (!matches.length) {
+        const elsewhere = cues.some((c) => c.id === at);
+        err(elsewhere ? 'BRIEF-CUE-SEGMENT' : 'BRIEF-CUE-UNKNOWN', segment, elsewhere ? `${label}.at="${at}" 属于其他段` : `${label}.at 引用不存在的 cue "${at}"`);
+        return null;
+      }
+      if (matches.length !== 1) { err('BRIEF-CUE-AMBIGUOUS', segment, `${label}.at="${at}" 在当前段不唯一`); return null; }
+      local = matches[0].at;
+      if (typeof local !== 'number' || !Number.isFinite(local) || local < 0) { err('BRIEF-TIME', segment, `${label} 对应 cue 的段内时刻无效`); return null; }
+    } else return null;
+    const row = timeline.get(segment);
+    if (Number.isFinite(row?.duration)) {
+      if (local >= row.duration) { err('BRIEF-TIME-RANGE', segment, `${label}.at=${local}s 超出本段 [0, ${row.duration})s`); return null; }
+    } else if (!unresolvedBounds.has(segment)) {
+      unresolvedBounds.add(segment);
+      unverified('BRIEF-TIME-UNVERIFIED', segment, '尚无已解析时间线或 dur，未验证本段事件是否落在镜头内');
+    }
+    return { localTime: local, time: Number.isFinite(row?.start) ? row.start + local : (segment === hook?.id ? local : null) };
+  }
+  for (const s of segs) {
+    if (s.peak && !isBlankPeakAt(s.peak.at)) resolveAt(s.peak.at, s.id, 'peak');
+  }
+
+  const opening = { status: 'missing', events: [] };
+  const op = brief.opening;
+  if (op == null) {
+    (context.requireOpening ? err : warn)('BRIEF-OPENING-MISSING', hook?.id ?? null, '缺少 opening 首秒冲击/前三秒悬念/兑现位置契约；旧分镜保留兼容，不能据此宣称开头过线');
+    return { errors, warnings, opening };
+  }
+  if (!op || typeof op !== 'object' || Array.isArray(op) || op.version !== 1) {
+    err('BRIEF-OPENING', hook?.id ?? null, 'opening 必须是 version: 1 的对象');
+    opening.status = 'invalid';
+    return { errors, warnings, opening };
+  }
+  let unresolved = false;
+  for (const [kind, deadline] of [['anomaly', 1], ['impact', 1], ['question', 3], ['promise', 3]]) {
+    const ev = op[kind];
+    if (!ev || typeof ev !== 'object' || Array.isArray(ev) || isBlankPeakAt(ev.at) || isBlankStr(ev.what)) {
+      err('BRIEF-OPENING', hook?.id ?? null, `opening.${kind} 必须写 { at, what }（具体可见变化/观众问题/继续观看的收益）`);
+      continue;
+    }
+    const resolved = resolveAt(ev.at, hook?.id, `opening.${kind}`);
+    if (!resolved) { unresolved = true; continue; }
+    if (resolved.time > deadline || (deadline === 3 && resolved.time >= 3)) err('BRIEF-OPENING-LATE', hook?.id ?? null, `opening.${kind} 在 ${resolved.time}s，必须在整片前 ${deadline}s 内建立（前三秒证据范围为[0,3)，不含3秒端点）`);
+    opening.events.push({ kind, segment: hook?.id, ...resolved, what: ev.what });
+  }
+  const pay = op.payoff;
+  if (!pay || typeof pay !== 'object' || isBlankStr(pay.segment) || !ids.has(pay.segment) || isBlankPeakAt(pay.at) || isBlankStr(pay.what)) {
+    err('BRIEF-OPENING-PAYOFF', hook?.id ?? null, 'opening.payoff 必须写 { segment, at, what }，segment 要指向存在的分镜段');
+  } else {
+    const resolved = resolveAt(pay.at, pay.segment, 'opening.payoff');
+    if (!resolved) unresolved = true;
+    else {
+      opening.events.push({ kind: 'payoff', segment: pay.segment, ...resolved, what: pay.what });
+      const setup = opening.events.filter((e) => ['question', 'promise'].includes(e.kind));
+      if (resolved.time != null && setup.some((e) => e.time != null && resolved.time <= e.time)) {
+        err('BRIEF-OPENING-PAYOFF', pay.segment, 'payoff 必须发生在问题与观看承诺建立之后，不能先揭完答案再制造悬念');
+      }
+    }
+  }
+  opening.status = errors.length ? 'invalid' : (unresolved || unresolvedBounds.size || !suppliedTimeline ? 'unverified' : 'declared');
+  return { errors, warnings, opening };
 }

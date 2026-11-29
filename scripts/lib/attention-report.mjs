@@ -26,7 +26,7 @@ td,th{padding:8px 10px;border-bottom:1px solid #354050;white-space:nowrap}th{col
 @media(max-width:630px){.details{grid-template-columns:1fr}#curve{height:185px}}
 </style>
 <main>
-<header><h1>注意力曲线</h1><p id="meta"></p><p>播放时，曲线游标和热图跟随画面。点击曲线或拖动时间轴可查看指定帧。</p></header>
+<header><h1>注意力曲线</h1><p id="meta"></p><p>播放时，曲线游标和热图跟随画面。点击曲线或拖动时间轴可查看指定帧。</p><p>读数是像素显著性的工程代理值，不代表叙事吸引力或真实观众留存率；开头仍需独立审查。</p></header>
 <section class="panel" aria-label="注意力随时间变化">
 <div class="chart-header"><div class="legend" id="legend"></div>
 <label>曲线 <select id="metric"><option value="saliency">显著性占比</option><option value="position">热点位置</option></select></label></div>
@@ -204,10 +204,12 @@ function showRhythmScore() {
   }
   const { score, variance, bias, hook, body, waves } = rhythmScore;
   get('rhythmSummary').textContent = score + '/100 · 加权方差 ' + variance.toFixed(4)
-    + ' · 水平偏差 ' + pct(bias) + ' · ' + (rhythmScore.status === 'observed' ? '波形通过' : '待复看');
+    + ' · 水平偏差 ' + pct(bias) + ' · ' + (rhythmScore.status === 'observed' ? '代理波形达线' : '待复看')
+    + (rhythmScore.issues?.length ? ' · ' + rhythmScore.issues.map((issue) => labels[issue] ?? issue).join('、') : '');
   get('hookSummary').textContent = '前 3 秒 · ' + (hook.status === 'unmeasured' ? '未评'
-    : (hook.status === 'observed' ? '出现视觉钩子候选' : '视觉钩子待复看')
+    : (hook.status === 'observed' ? '首秒起势与后续维持达线' : '开头信号待复看')
       + ' · 峰 ' + hook.peakTime.toFixed(2) + 's · 窗间起伏 ' + pct(hook.change))
+    + (hook.issues?.length ? ' · ' + hook.issues.map((issue) => labels[issue] ?? issue).join('、') : '')
     + ' · 后续起伏 ' + (body === 'observed' ? '达线' : '待复看');
   get('rhythmWaves').hidden = !waves.length;
   for (const wave of waves) {

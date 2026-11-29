@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="260" viewBox="0 0 1120 260">
+  <g font-family="Consolas, Microsoft YaHei, PingFang SC, sans-serif">
+    <text x="80" y="43" fill="#e8f6ff" font-size="32" font-weight="700">指数轴 · 幂循环周期 16</text>
+    <path d="M 400 158 Q 720 15 1040 158" fill="none" stroke="#ffdc86" stroke-width="3"/>
+    <text x="720" y="71" fill="#ffdc86" text-anchor="middle" font-size="23">+16</text>
+    <line x1="80" y1="158" x2="1040" y2="158" stroke="#627c93" stroke-width="3"/>
+    <line x1="80" y1="158" x2="80" y2="179" stroke="#b7c8d8" stroke-width="2"/>
+    <text x="80" y="207" fill="#b7c8d8" text-anchor="middle" font-size="27">0</text>
+    <line x1="120" y1="158" x2="120" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="160" y1="158" x2="160" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="200" y1="158" x2="200" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="240" y1="158" x2="240" y2="179" stroke="#ff7790" stroke-width="2"/>
+    <text x="240" y="207" fill="#ff7790" text-anchor="middle" font-size="27">4</text>
+    <line x1="280" y1="158" x2="280" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="320" y1="158" x2="320" y2="179" stroke="#73c8ff" stroke-width="2"/>
+    <text x="320" y="207" fill="#73c8ff" text-anchor="middle" font-size="27">6</text>
+    <line x1="360" y1="158" x2="360" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="400" y1="158" x2="400" y2="179" stroke="#ffdc86" stroke-width="2"/>
+    <text x="400" y="207" fill="#ffdc86" text-anchor="middle" font-size="27">8</text>
+    <line x1="440" y1="158" x2="440" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="480" y1="158" x2="480" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="520" y1="158" x2="520" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="560" y1="158" x2="560" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="600" y1="158" x2="600" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="640" y1="158" x2="640" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="680" y1="158" x2="680" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="720" y1="158" x2="720" y2="179" stroke="#b7c8d8" stroke-width="2"/>
+    <text x="720" y="207" fill="#b7c8d8" text-anchor="middle" font-size="27">16</text>
+    <line x1="760" y1="158" x2="760" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="800" y1="158" x2="800" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="840" y1="158" x2="840" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="880" y1="158" x2="880" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="920" y1="158" x2="920" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="960" y1="158" x2="960" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="1000" y1="158" x2="1000" y2="168" stroke="#627c93" stroke-width="2"/>
+    <line x1="1040" y1="158" x2="1040" y2="179" stroke="#ffdc86" stroke-width="2"/>
+    <text x="1040" y="207" fill="#ffdc86" text-anchor="middle" font-size="27">24</text>
+  </g>
+</svg>

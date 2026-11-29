@@ -14,6 +14,26 @@ const taskDirs = existsSync(path.join(root, 'tasks'))
 
 export default defineConfig({
   root,
+  plugins: [
+    {
+      /**
+       * Windows 盘符路径修复：Vite 5 会把 `import.meta.glob('/tasks/*')` 展开成
+       * `../../../d:/ai-anim/tasks/...`。这个说明符再按相对路径解析会变成 `D:/d:/...`，
+       * 页面启动直接超时（而 Remotion 的 still/video 不经过这里，所以只有 check 会踩）。
+       * 只接管「以 ../ 开头、后面是盘符绝对路径」的说明符；文件真实存在才返回。
+       */
+      name: 'windows-drive-glob-fix',
+      enforce: 'pre',
+      resolveId(source) {
+        const m = /^(?:\.\.\/)+([A-Za-z]:\/.*)$/.exec(source);
+        if (!m) return null;
+        const [filePart, ...query] = m[1].split('?');
+        const file = path.normalize(filePart);
+        if (!existsSync(file)) return null;
+        return query.length ? `${file}?${query.join('?')}` : file;
+      },
+    },
+  ],
   // Chrome 需要在真正的 http:// 源上跑（file:// 会挡住模块与 fetch）
   server: {
     host: '127.0.0.1',

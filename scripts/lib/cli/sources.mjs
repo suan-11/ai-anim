@@ -21,14 +21,16 @@ import { isGlobalSource } from "../engine-graph.mjs";
  *
  * @returns {{ params: Record<string, any>, scene: string, text: string }}
  */
-function renderFingerprint(task, { fps, samples, shutter }) {
+function renderFingerprint(task, { fps, samples, shutter, scale }) {
   const vcodec = opt('vcodec', 'libx264');
   const isNvenc = vcodec.endsWith('_nvenc');
   const params = {
     fps: Number(fps),
     samples: String(samples),
     shutter: Number(shutter),
-    scale: Number(opt('scale', '0')) || 'task',
+    scale: Number(scale) || Number(opt('scale', '0')) || 'task',
+    style: String(opt('style', '')),
+    variant: String(opt('variant', '')),
     vcodec,
     crf: vcodec.startsWith('libx264') ? String(opt('crf', '16')) : null,
     cq: isNvenc ? String(opt('cq', '19')) : null,
@@ -37,6 +39,7 @@ function renderFingerprint(task, { fps, samples, shutter }) {
     tol: opt('tol', null),
   };
   const text = `fps=${params.fps} samples=${params.samples} shutter=${params.shutter} scale=${params.scale} `
+    + `style=${params.style} variant=${params.variant} tol=${params.tol} `
     + `vcodec=${params.vcodec} crf=${params.crf} cq=${params.cq} preset=${params.preset} x264=${params.x264}`;
   return { params, scene: sceneSignature(task), text };
 }
