@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="558" viewBox="0 0 1024 558">
+  <g font-family="Microsoft YaHei, PingFang SC, sans-serif">
+  <text x="72" y="51" fill="#eef7ff" font-size="32" font-weight="700">连续抽取全部未中的概率</text>
+  <text x="968" y="48" fill="#b7c9d9" font-size="18" text-anchor="end">长期命中率 20%</text>
+  <line x1="74" y1="85" x2="98" y2="85" stroke="#60d9ff" stroke-width="4" stroke-linecap="round"/>
+  <text x="108" y="91" fill="#b7c9d9" font-size="18">独立抽卡</text>
+  <line x1="219" y1="85" x2="243" y2="85" stroke="#ffd477" stroke-width="4" stroke-linecap="round"/>
+  <text x="253" y="91" fill="#b7c9d9" font-size="18">固定袋</text>
+  <line x1="364" y1="85" x2="388" y2="85" stroke="#91f7b5" stroke-width="4" stroke-linecap="round"/>
+  <text x="398" y="91" fill="#b7c9d9" font-size="18">线性 PRD</text>
+  <line x1="82" y1="464" x2="966" y2="464" stroke="#77889a" stroke-opacity="0.42"/>
+  <text x="66" y="469" fill="#b7c9d9" font-size="16" text-anchor="end">0%</text>
+  <line x1="82" y1="378.5" x2="966" y2="378.5" stroke="#77889a" stroke-opacity="0.42"/>
+  <text x="66" y="383.5" fill="#b7c9d9" font-size="16" text-anchor="end">25%</text>
+  <line x1="82" y1="293" x2="966" y2="293" stroke="#77889a" stroke-opacity="0.42"/>
+  <text x="66" y="298" fill="#b7c9d9" font-size="16" text-anchor="end">50%</text>
+  <line x1="82" y1="207.5" x2="966" y2="207.5" stroke="#77889a" stroke-opacity="0.42"/>
+  <text x="66" y="212.5" fill="#b7c9d9" font-size="16" text-anchor="end">75%</text>
+  <line x1="82" y1="122" x2="966" y2="122" stroke="#77889a" stroke-opacity="0.42"/>
+  <text x="66" y="127" fill="#b7c9d9" font-size="16" text-anchor="end">100%</text>
+  <line x1="573.111" y1="122" x2="573.111" y2="464" stroke="#879db0" stroke-dasharray="5 7"/>
+  <path d="M 82 122 L 131.111 190.4 L 180.222 245.12 L 229.333 288.896 L 278.444 323.917 L 327.556 351.933 L 376.667 374.347 L 425.778 392.277 L 474.889 406.622 L 524 418.098 L 573.111 427.278 L 622.222 434.622 L 671.333 440.498 L 720.444 445.198 L 769.556 448.959 L 818.667 451.967 L 867.778 454.374 L 916.889 456.299 L 966 457.839" stroke="#60d9ff" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="573.111" cy="427.278" r="5" fill="#60d9ff"/>
+  <path d="M 82 122 L 131.111 190.4 L 180.222 251.2 L 229.333 304.4 L 278.444 350 L 327.556 388 L 376.667 418.4 L 425.778 441.2 L 474.889 456.4 L 524 464 L 573.111 464 L 622.222 464 L 671.333 464 L 720.444 464 L 769.556 464 L 818.667 464 L 867.778 464 L 916.889 464 L 966 464" stroke="#ffd477" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="573.111" cy="464" r="5" fill="#ffd477"/>
+  <path d="M 82 122 L 131.111 141.051 L 180.222 177.03 L 229.333 224.986 L 278.444 278.242 L 327.556 329.98 L 376.667 374.772 L 425.778 409.565 L 474.889 433.823 L 524 448.952 L 573.111 457.334 L 622.222 461.419 L 671.333 463.144 L 720.444 463.764 L 769.556 463.948 L 818.667 463.991 L 867.778 463.999 L 916.889 464 L 966 464" stroke="#91f7b5" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="573.111" cy="457.334" r="5" fill="#91f7b5"/>
+  <text x="82" y="493" fill="#b7c9d9" font-size="17" text-anchor="middle">0</text>
+  <text x="229.333" y="493" fill="#b7c9d9" font-size="17" text-anchor="middle">3</text>
+  <text x="376.667" y="493" fill="#b7c9d9" font-size="17" text-anchor="middle">6</text>
+  <text x="524" y="493" fill="#b7c9d9" font-size="17" text-anchor="middle">9</text>
+  <text x="573.111" y="493" fill="#eef7ff" font-size="17" text-anchor="middle">10</text>
+  <text x="671.333" y="493" fill="#b7c9d9" font-size="17" text-anchor="middle">12</text>
+  <text x="818.667" y="493" fill="#b7c9d9" font-size="17" text-anchor="middle">15</text>
+  <text x="966" y="493" fill="#b7c9d9" font-size="17" text-anchor="middle">18</text>
+  <text x="524" y="528" fill="#b7c9d9" font-size="18" text-anchor="middle">连续抽数（固定袋从开袋起算，PRD 从重置起算）</text>
+  </g>
+</svg>

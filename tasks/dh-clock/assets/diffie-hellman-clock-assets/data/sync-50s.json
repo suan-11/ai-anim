@@ -1,0 +1,45 @@
+{
+  "durationSeconds": 50,
+  "scenes": [
+    {
+      "id": "parameters",
+      "startSeconds": 0,
+      "endSeconds": 6
+    },
+    {
+      "id": "alice-public",
+      "startSeconds": 6,
+      "endSeconds": 13
+    },
+    {
+      "id": "bob-public",
+      "startSeconds": 13,
+      "endSeconds": 19
+    },
+    {
+      "id": "public-values-and-toy-log",
+      "startSeconds": 19,
+      "endSeconds": 26
+    },
+    {
+      "id": "alice-shared",
+      "startSeconds": 26,
+      "endSeconds": 33
+    },
+    {
+      "id": "bob-shared",
+      "startSeconds": 33,
+      "endSeconds": 40
+    },
+    {
+      "id": "match-16",
+      "startSeconds": 40,
+      "endSeconds": 45
+    },
+    {
+      "id": "shared-secret",
+      "startSeconds": 45,
+      "endSeconds": 50
+    }
+  ]
+}

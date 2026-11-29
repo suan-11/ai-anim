@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 960 960">
+  <g font-family="Consolas, Microsoft YaHei, PingFang SC, sans-serif">
+    <circle cx="358.984" cy="167.622" r="27" fill="none" stroke="#ffdc86" stroke-width="4"/>
+    <circle cx="358.984" cy="167.622" r="16" fill="none" stroke="#ffdc86" stroke-width="3"/>
+    <text x="480" y="460" fill="#ffdc86" text-anchor="middle" font-size="156" font-weight="700">16</text>
+    <text x="480" y="527" fill="#ffdc86" text-anchor="middle" font-size="35">共享值</text>
+  </g>
+</svg>

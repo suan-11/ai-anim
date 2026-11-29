@@ -1,0 +1,21 @@
+{
+  "publicParameters": {
+    "p": 17,
+    "g": 3,
+    "order": 16
+  },
+  "publicValues": {
+    "aliceToBob": 13,
+    "bobToAlice": 15
+  },
+  "localOnly": {
+    "aliceExponent": 4,
+    "bobExponent": 6
+  },
+  "sharedValues": {
+    "alice": 16,
+    "bob": 16
+  },
+  "exponentProduct": 24,
+  "reducedExponent": 8
+}

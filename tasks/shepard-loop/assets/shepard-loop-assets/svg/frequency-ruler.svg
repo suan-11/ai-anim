@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="548" viewBox="0 0 192 548">
+  <g font-family="Microsoft YaHei, PingFang SC, sans-serif">
+    <text x="116" y="82" fill="#b7c9d9" font-size="20" text-anchor="end">Hz</text>
+    <line x1="132" y1="466" x2="175" y2="466" stroke="#71879b" stroke-opacity="0.46"/>
+    <text x="116" y="473" fill="#b7c9d9" font-size="20" text-anchor="end">27.5</text>
+    <line x1="132" y1="420" x2="175" y2="420" stroke="#71879b" stroke-opacity="0.46"/>
+    <text x="116" y="427" fill="#b7c9d9" font-size="20" text-anchor="end">55</text>
+    <line x1="132" y1="374" x2="175" y2="374" stroke="#71879b" stroke-opacity="0.46"/>
+    <text x="116" y="381" fill="#b7c9d9" font-size="20" text-anchor="end">110</text>
+    <line x1="132" y1="328" x2="175" y2="328" stroke="#71879b" stroke-opacity="0.46"/>
+    <text x="116" y="335" fill="#b7c9d9" font-size="20" text-anchor="end">220</text>
+    <line x1="132" y1="282" x2="175" y2="282" stroke="#71879b" stroke-opacity="0.46"/>
+    <text x="116" y="289" fill="#b7c9d9" font-size="20" text-anchor="end">440</text>
+    <line x1="132" y1="236" x2="175" y2="236" stroke="#71879b" stroke-opacity="0.46"/>
+    <text x="116" y="243" fill="#b7c9d9" font-size="20" text-anchor="end">880</text>
+    <line x1="132" y1="190" x2="175" y2="190" stroke="#71879b" stroke-opacity="0.46"/>
+    <text x="116" y="197" fill="#b7c9d9" font-size="20" text-anchor="end">1760</text>
+    <line x1="132" y1="144" x2="175" y2="144" stroke="#71879b" stroke-opacity="0.46"/>
+    <text x="116" y="151" fill="#b7c9d9" font-size="20" text-anchor="end">3520</text>
+    <line x1="132" y1="98" x2="175" y2="98" stroke="#71879b" stroke-opacity="0.46"/>
+    <text x="116" y="105" fill="#b7c9d9" font-size="20" text-anchor="end">7040</text>
+    <line x1="132" y1="466" x2="132" y2="98" stroke="#b7c9d9"/>
+  </g>
+</svg>

@@ -110,6 +110,10 @@ async function openSession(o) {
       '--disable-backgrounding-occluded-windows',
       '--hide-scrollbars',
       '--mute-audio',
+      // 本机 WorkBuddy 注入了 HTTP(S)_PROXY，Chrome 会把它当成系统代理；
+      // 私有 Vite 在 127.0.0.1 上，走代理会连页面都收不到（page.goto 直接 60s 超时）。
+      // Node 侧 fetch 遵守 NO_PROXY，所以只有在 Chrome 这一层补。
+      '--no-proxy-server',
       // 让无头 Chrome 也拿到真 GPU（否则 WebGL 可能退化成软件渲染）
       '--enable-unsafe-swiftshader',
       // ⚠ `--force_high_performance_gpu`：**默认不加**，用 `--gpu high` 显式开。

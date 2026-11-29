@@ -37,7 +37,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeChannels, encodeMp3, writeWav16 } from '../scripts/lib/media.mjs';
-import { alignWords, buildLineResult, runSay, solveTiming } from '../scripts/lib/say.mjs';
+import { alignWords, buildLineResult, resolveTts, runSay, solveTiming } from '../scripts/lib/say.mjs';
 import { resolveNarration } from '../scripts/lib/narration-anchors.mjs';
 import { runMix } from '../scripts/lib/mix.mjs';
 
@@ -925,6 +925,22 @@ tryThrow('on 锚到后面的句子（往回绕的环）→ 抛',
 tryThrow('reveal 没写 line → 抛（它没有默认句）',
   [mkScene([wline('一。', W([['一', 0, 0.1]]))], { reveal: { at: { word: '一' } } })],
   /reveal 没写 line/);
+
+/* ── resolveTts 对显式驱动的两条补全（2026-11-28）──
+ * 本机选装的 RVC 音色驱动（tools/tts-dsvoice.mjs，gitignore 的本地层）需要它们，但这两条
+ * 对**任何** `node tools/xxx.mjs` 形式的驱动都生效：① node 用当前进程的（PATH 上未必有 node）；
+ * ② 相对路径按仓库根补全（say 不一定在仓库根跑）。夹具用 tracked 的 stub-tts，不依赖本地层。 */
+{
+  const r = resolveTts({ explicit: 'node tools/stub-tts.mjs', script: null });
+  check('resolveTts：`node …` 的 argv[0] 换成当前进程的 node（PATH 上未必有 node）', r.argv[0] === process.execPath, r.argv.join(' '));
+  const prevCwd = process.cwd();
+  let r2 = null;
+  try { process.chdir(os.tmpdir()); r2 = resolveTts({ explicit: 'node tools/stub-tts.mjs', script: null }); }
+  finally { process.chdir(prevCwd); }
+  check('resolveTts：不在仓库根跑时，仓库相对路径按仓库根补成绝对', !!r2 && path.isAbsolute(r2.argv[1]) && /stub-tts\.mjs$/.test(r2.argv[1]), r2?.argv[1] ?? '（没跑）');
+  const r3 = resolveTts({ explicit: 'node tools/不存在的.mjs', script: null });
+  check('resolveTts：两边都不存在的路径保持原样（spawn 报错里带原路径才好找）', r3.argv[1] === 'tools/不存在的.mjs', r3.argv.join(' '));
+}
 
 /* ── 收尾 ── */
 // ⚠ **失败必须在这里汇总一遍**（2026-10-30 加）：CI 上第一次红的时候，日志只剩「通过 110/112」

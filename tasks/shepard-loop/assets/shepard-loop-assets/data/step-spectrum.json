@@ -1,0 +1,662 @@
+{
+  "sampleRate": 48000,
+  "duration": 35,
+  "octaveSeconds": 7,
+  "notesPerOctave": 12,
+  "lowHz": 27.5,
+  "octaves": 8,
+  "crossfadeSeconds": 0.036,
+  "gain": 0.28,
+  "beatSeconds": 0.5833333333333334,
+  "amplitudeUnit": "relative linear oscillator gain before global output gain",
+  "steps": [
+    {
+      "pitchClass": 0,
+      "onsetSeconds": 0,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0,
+          "frequencyHz": 27.5,
+          "amplitude": 0
+        },
+        {
+          "band": 1,
+          "octave": 1,
+          "frequencyHz": 55,
+          "amplitude": 0.021446609406726238
+        },
+        {
+          "band": 2,
+          "octave": 2,
+          "frequencyHz": 110,
+          "amplitude": 0.2499999999999999
+        },
+        {
+          "band": 3,
+          "octave": 3,
+          "frequencyHz": 220,
+          "amplitude": 0.7285533905932737
+        },
+        {
+          "band": 4,
+          "octave": 4,
+          "frequencyHz": 440,
+          "amplitude": 1
+        },
+        {
+          "band": 5,
+          "octave": 5,
+          "frequencyHz": 880,
+          "amplitude": 0.7285533905932737
+        },
+        {
+          "band": 6,
+          "octave": 6,
+          "frequencyHz": 1760,
+          "amplitude": 0.2500000000000001
+        },
+        {
+          "band": 7,
+          "octave": 7,
+          "frequencyHz": 3520,
+          "amplitude": 0.021446609406726262
+        }
+      ]
+    },
+    {
+      "pitchClass": 1,
+      "onsetSeconds": 0.5833333333333334,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0.08333333333333333,
+          "frequencyHz": 29.13523509488062,
+          "amplitude": 0.0000011460524245480235
+        },
+        {
+          "band": 1,
+          "octave": 1.0833333333333333,
+          "frequencyHz": 58.27047018976124,
+          "amplitude": 0.029011318422459093
+        },
+        {
+          "band": 2,
+          "octave": 2.0833333333333335,
+          "frequencyHz": 116.54094037952248,
+          "amplitude": 0.28377095694334525
+        },
+        {
+          "band": 3,
+          "octave": 3.0833333333333335,
+          "frequencyHz": 233.08188075904496,
+          "amplitude": 0.767235677766995
+        },
+        {
+          "band": 4,
+          "octave": 4.083333333333333,
+          "frequencyHz": 466.1637615180898,
+          "amplitude": 0.9978600692910282
+        },
+        {
+          "band": 5,
+          "octave": 5.083333333333333,
+          "frequencyHz": 932.3275230361796,
+          "amplitude": 0.6883571335225281
+        },
+        {
+          "band": 6,
+          "octave": 6.083333333333333,
+          "frequencyHz": 1864.6550460723593,
+          "amplitude": 0.21836782771320254
+        },
+        {
+          "band": 7,
+          "octave": 7.083333333333333,
+          "frequencyHz": 3729.3100921447185,
+          "amplitude": 0.015395870288017807
+        }
+      ]
+    },
+    {
+      "pitchClass": 2,
+      "onsetSeconds": 1.1666666666666667,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0.16666666666666666,
+          "frequencyHz": 30.867706328507758,
+          "amplitude": 0.00001829759922833027
+        },
+        {
+          "band": 1,
+          "octave": 1.1666666666666667,
+          "frequencyHz": 61.735412657015516,
+          "amplitude": 0.038266904857824593
+        },
+        {
+          "band": 2,
+          "octave": 2.1666666666666665,
+          "frequencyHz": 123.470825314031,
+          "amplitude": 0.319522367823892
+        },
+        {
+          "band": 3,
+          "octave": 3.1666666666666665,
+          "frequencyHz": 246.941650628062,
+          "amplitude": 0.8040290507834325
+        },
+        {
+          "band": 4,
+          "octave": 4.166666666666667,
+          "frequencyHz": 493.88330125612424,
+          "amplitude": 0.9914631589730386
+        },
+        {
+          "band": 5,
+          "octave": 5.166666666666667,
+          "frequencyHz": 987.7666025122485,
+          "amplitude": 0.6470283338665455
+        },
+        {
+          "band": 6,
+          "octave": 6.166666666666667,
+          "frequencyHz": 1975.533205024497,
+          "amplitude": 0.18899617560384077
+        },
+        {
+          "band": 7,
+          "octave": 7.166666666666667,
+          "frequencyHz": 3951.066410048994,
+          "amplitude": 0.010675710492197536
+        }
+      ]
+    },
+    {
+      "pitchClass": 3,
+      "onsetSeconds": 1.75,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0.25,
+          "frequencyHz": 32.70319566257483,
+          "amplitude": 0.00009230136229561996
+        },
+        {
+          "band": 1,
+          "octave": 1.25,
+          "frequencyHz": 65.40639132514966,
+          "amplitude": 0.04937945444456267
+        },
+        {
+          "band": 2,
+          "octave": 2.25,
+          "frequencyHz": 130.8127826502993,
+          "amplitude": 0.3570602194441531
+        },
+        {
+          "band": 3,
+          "octave": 3.25,
+          "frequencyHz": 261.6255653005986,
+          "amplitude": 0.8385702351969091
+        },
+        {
+          "band": 4,
+          "octave": 4.25,
+          "frequencyHz": 523.2511306011972,
+          "amplitude": 0.9808775817655263
+        },
+        {
+          "band": 5,
+          "octave": 5.25,
+          "frequencyHz": 1046.5022612023945,
+          "amplitude": 0.604949687464165
+        },
+        {
+          "band": 6,
+          "octave": 6.25,
+          "frequencyHz": 2093.004522404789,
+          "amplitude": 0.161969897428025
+        },
+        {
+          "band": 7,
+          "octave": 7.25,
+          "frequencyHz": 4186.009044809578,
+          "amplitude": 0.007100622894363606
+        }
+      ]
+    },
+    {
+      "pitchClass": 4,
+      "onsetSeconds": 2.3333333333333335,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0.3333333333333333,
+          "frequencyHz": 34.64782887210901,
+          "amplitude": 0.0002902623285206873
+        },
+        {
+          "band": 1,
+          "octave": 1.3333333333333333,
+          "frequencyHz": 69.29565774421802,
+          "amplitude": 0.06249999999999997
+        },
+        {
+          "band": 2,
+          "octave": 2.3333333333333335,
+          "frequencyHz": 138.59131548843604,
+          "amplitude": 0.3961563470782055
+        },
+        {
+          "band": 3,
+          "octave": 3.3333333333333335,
+          "frequencyHz": 277.1826309768721,
+          "amplitude": 0.8705127018922195
+        },
+        {
+          "band": 4,
+          "octave": 4.333333333333333,
+          "frequencyHz": 554.3652619537442,
+          "amplitude": 0.9662160886175893
+        },
+        {
+          "band": 5,
+          "octave": 5.333333333333333,
+          "frequencyHz": 1108.7305239074883,
+          "amplitude": 0.5625000000000002
+        },
+        {
+          "band": 6,
+          "octave": 6.333333333333333,
+          "frequencyHz": 2217.4610478149766,
+          "amplitude": 0.137337301975685
+        },
+        {
+          "band": 7,
+          "octave": 7.333333333333333,
+          "frequencyHz": 4434.922095629953,
+          "amplitude": 0.004487298107780695
+        }
+      ]
+    },
+    {
+      "pitchClass": 5,
+      "onsetSeconds": 2.916666666666667,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0.4166666666666667,
+          "frequencyHz": 36.70809598967595,
+          "amplitude": 0.0007041027888515634
+        },
+        {
+          "band": 1,
+          "octave": 1.4166666666666667,
+          "frequencyHz": 73.4161919793519,
+          "amplitude": 0.07776047626440927
+        },
+        {
+          "band": 2,
+          "octave": 2.4166666666666665,
+          "frequencyHz": 146.83238395870376,
+          "amplitude": 0.43655056511517626
+        },
+        {
+          "band": 3,
+          "octave": 3.4166666666666665,
+          "frequencyHz": 293.6647679174075,
+          "amplitude": 0.8995315493924342
+        },
+        {
+          "band": 4,
+          "octave": 4.416666666666667,
+          "frequencyHz": 587.3295358348153,
+          "amplitude": 0.9476342322839572
+        },
+        {
+          "band": 5,
+          "octave": 5.416666666666667,
+          "frequencyHz": 1174.6590716696305,
+          "amplitude": 0.5200491664834106
+        },
+        {
+          "band": 6,
+          "octave": 6.416666666666667,
+          "frequencyHz": 2349.318143339261,
+          "amplitude": 0.11511109981201481
+        },
+        {
+          "band": 7,
+          "octave": 7.416666666666667,
+          "frequencyHz": 4698.636286678522,
+          "amplitude": 0.002658807859745931
+        }
+      ]
+    },
+    {
+      "pitchClass": 6,
+      "onsetSeconds": 3.5,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0.5,
+          "frequencyHz": 38.890872965260115,
+          "amplitude": 0.0014485813926750622
+        },
+        {
+          "band": 1,
+          "octave": 1.5,
+          "frequencyHz": 77.78174593052023,
+          "amplitude": 0.09526993616913665
+        },
+        {
+          "band": 2,
+          "octave": 2.5,
+          "frequencyHz": 155.56349186104046,
+          "amplitude": 0.4779533685342265
+        },
+        {
+          "band": 3,
+          "octave": 3.5,
+          "frequencyHz": 311.1269837220809,
+          "amplitude": 0.9253281139039617
+        },
+        {
+          "band": 4,
+          "octave": 4.5,
+          "frequencyHz": 622.2539674441618,
+          "amplitude": 0.9253281139039617
+        },
+        {
+          "band": 5,
+          "octave": 5.5,
+          "frequencyHz": 1244.5079348883237,
+          "amplitude": 0.47795336853422665
+        },
+        {
+          "band": 6,
+          "octave": 6.5,
+          "frequencyHz": 2489.0158697766474,
+          "amplitude": 0.09526993616913665
+        },
+        {
+          "band": 7,
+          "octave": 7.5,
+          "frequencyHz": 4978.031739553295,
+          "amplitude": 0.0014485813926750726
+        }
+      ]
+    },
+    {
+      "pitchClass": 7,
+      "onsetSeconds": 4.083333333333334,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0.5833333333333334,
+          "frequencyHz": 41.20344461410874,
+          "amplitude": 0.002658807859745929
+        },
+        {
+          "band": 1,
+          "octave": 1.5833333333333335,
+          "frequencyHz": 82.4068892282175,
+          "amplitude": 0.11511109981201481
+        },
+        {
+          "band": 2,
+          "octave": 2.5833333333333335,
+          "frequencyHz": 164.813778456435,
+          "amplitude": 0.5200491664834106
+        },
+        {
+          "band": 3,
+          "octave": 3.5833333333333335,
+          "frequencyHz": 329.62755691287,
+          "amplitude": 0.9476342322839572
+        },
+        {
+          "band": 4,
+          "octave": 4.583333333333333,
+          "frequencyHz": 659.2551138257397,
+          "amplitude": 0.8995315493924342
+        },
+        {
+          "band": 5,
+          "octave": 5.583333333333333,
+          "frequencyHz": 1318.5102276514795,
+          "amplitude": 0.4365505651151764
+        },
+        {
+          "band": 6,
+          "octave": 6.583333333333333,
+          "frequencyHz": 2637.020455302959,
+          "amplitude": 0.07776047626440934
+        },
+        {
+          "band": 7,
+          "octave": 7.583333333333333,
+          "frequencyHz": 5274.040910605918,
+          "amplitude": 0.0007041027888515663
+        }
+      ]
+    },
+    {
+      "pitchClass": 8,
+      "onsetSeconds": 4.666666666666667,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0.6666666666666666,
+          "frequencyHz": 43.653528929125486,
+          "amplitude": 0.004487298107780675
+        },
+        {
+          "band": 1,
+          "octave": 1.6666666666666665,
+          "frequencyHz": 87.30705785825097,
+          "amplitude": 0.13733730197568472
+        },
+        {
+          "band": 2,
+          "octave": 2.6666666666666665,
+          "frequencyHz": 174.61411571650194,
+          "amplitude": 0.5624999999999999
+        },
+        {
+          "band": 3,
+          "octave": 3.6666666666666665,
+          "frequencyHz": 349.2282314330039,
+          "amplitude": 0.9662160886175889
+        },
+        {
+          "band": 4,
+          "octave": 4.666666666666667,
+          "frequencyHz": 698.4564628660079,
+          "amplitude": 0.8705127018922195
+        },
+        {
+          "band": 5,
+          "octave": 5.666666666666667,
+          "frequencyHz": 1396.9129257320158,
+          "amplitude": 0.3961563470782055
+        },
+        {
+          "band": 6,
+          "octave": 6.666666666666667,
+          "frequencyHz": 2793.8258514640315,
+          "amplitude": 0.06249999999999997
+        },
+        {
+          "band": 7,
+          "octave": 7.666666666666667,
+          "frequencyHz": 5587.651702928063,
+          "amplitude": 0.0002902623285206873
+        }
+      ]
+    },
+    {
+      "pitchClass": 9,
+      "onsetSeconds": 5.25,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0.75,
+          "frequencyHz": 46.2493028389543,
+          "amplitude": 0.007100622894363598
+        },
+        {
+          "band": 1,
+          "octave": 1.75,
+          "frequencyHz": 92.4986056779086,
+          "amplitude": 0.161969897428025
+        },
+        {
+          "band": 2,
+          "octave": 2.75,
+          "frequencyHz": 184.9972113558172,
+          "amplitude": 0.6049496874641647
+        },
+        {
+          "band": 3,
+          "octave": 3.75,
+          "frequencyHz": 369.9944227116344,
+          "amplitude": 0.9808775817655259
+        },
+        {
+          "band": 4,
+          "octave": 4.75,
+          "frequencyHz": 739.9888454232688,
+          "amplitude": 0.8385702351969091
+        },
+        {
+          "band": 5,
+          "octave": 5.75,
+          "frequencyHz": 1479.9776908465376,
+          "amplitude": 0.3570602194441535
+        },
+        {
+          "band": 6,
+          "octave": 6.75,
+          "frequencyHz": 2959.955381693075,
+          "amplitude": 0.04937945444456275
+        },
+        {
+          "band": 7,
+          "octave": 7.75,
+          "frequencyHz": 5919.91076338615,
+          "amplitude": 0.0000923013622956208
+        }
+      ]
+    },
+    {
+      "pitchClass": 10,
+      "onsetSeconds": 5.833333333333334,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0.8333333333333334,
+          "frequencyHz": 48.99942949771866,
+          "amplitude": 0.010675710492197513
+        },
+        {
+          "band": 1,
+          "octave": 1.8333333333333335,
+          "frequencyHz": 97.99885899543733,
+          "amplitude": 0.18899617560384063
+        },
+        {
+          "band": 2,
+          "octave": 2.8333333333333335,
+          "frequencyHz": 195.99771799087466,
+          "amplitude": 0.6470283338665455
+        },
+        {
+          "band": 3,
+          "octave": 3.8333333333333335,
+          "frequencyHz": 391.9954359817493,
+          "amplitude": 0.9914631589730386
+        },
+        {
+          "band": 4,
+          "octave": 4.833333333333333,
+          "frequencyHz": 783.9908719634984,
+          "amplitude": 0.8040290507834327
+        },
+        {
+          "band": 5,
+          "octave": 5.833333333333333,
+          "frequencyHz": 1567.9817439269968,
+          "amplitude": 0.31952236782389226
+        },
+        {
+          "band": 6,
+          "octave": 6.833333333333333,
+          "frequencyHz": 3135.9634878539937,
+          "amplitude": 0.038266904857824593
+        },
+        {
+          "band": 7,
+          "octave": 7.833333333333333,
+          "frequencyHz": 6271.926975707987,
+          "amplitude": 0.000018297599228330328
+        }
+      ]
+    },
+    {
+      "pitchClass": 11,
+      "onsetSeconds": 6.416666666666667,
+      "settledPartials": [
+        {
+          "band": 0,
+          "octave": 0.9166666666666666,
+          "frequencyHz": 51.91308719749314,
+          "amplitude": 0.01539587028801775
+        },
+        {
+          "band": 1,
+          "octave": 1.9166666666666665,
+          "frequencyHz": 103.82617439498628,
+          "amplitude": 0.21836782771320212
+        },
+        {
+          "band": 2,
+          "octave": 2.9166666666666665,
+          "frequencyHz": 207.65234878997256,
+          "amplitude": 0.6883571335225279
+        },
+        {
+          "band": 3,
+          "octave": 3.9166666666666665,
+          "frequencyHz": 415.3046975799451,
+          "amplitude": 0.9978600692910282
+        },
+        {
+          "band": 4,
+          "octave": 4.916666666666667,
+          "frequencyHz": 830.6093951598904,
+          "amplitude": 0.7672356777669953
+        },
+        {
+          "band": 5,
+          "octave": 5.916666666666667,
+          "frequencyHz": 1661.2187903197807,
+          "amplitude": 0.2837709569433449
+        },
+        {
+          "band": 6,
+          "octave": 6.916666666666667,
+          "frequencyHz": 3322.4375806395615,
+          "amplitude": 0.029011318422459083
+        },
+        {
+          "band": 7,
+          "octave": 7.916666666666667,
+          "frequencyHz": 6644.875161279123,
+          "amplitude": 0.0000011460524245480048
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "probabilityUnit": "fraction",
+  "target": "target hit",
+  "rates": [
+    {
+      "targetRate": 0.05,
+      "iid": {
+        "miss5": 0.7737809374999998,
+        "miss10": 0.5987369392383787
+      },
+      "prd": {
+        "c": 0.003801658303553143,
+        "meanWait": 19.999999999999993,
+        "guaranteedAttempt": 264,
+        "maxConsecutiveMisses": 263,
+        "firstHitChance": 0.003801658303553143,
+        "tenthHitChanceGivenNineMisses": 0.03801658303553143,
+        "miss5AfterReset": 0.944191291711238,
+        "miss10AfterReset": 0.8090212510053969,
+        "miss10AtRandomStart": 0.529930805113983
+      }
+    },
+    {
+      "targetRate": 0.1,
+      "iid": {
+        "miss5": 0.5904900000000001,
+        "miss10": 0.3486784401000001
+      },
+      "prd": {
+        "c": 0.014745844781072675,
+        "meanWait": 10,
+        "guaranteedAttempt": 68,
+        "maxConsecutiveMisses": 67,
+        "firstHitChance": 0.014745844781072675,
+        "tenthHitChanceGivenNineMisses": 0.14745844781072676,
+        "miss5AfterReset": 0.7965861686271475,
+        "miss10AfterReset": 0.4246687740584471,
+        "miss10AtRandomStart": 0.20383408252017068
+      }
+    },
+    {
+      "targetRate": 0.2,
+      "iid": {
+        "miss5": 0.3276800000000001,
+        "miss10": 0.10737418240000006
+      },
+      "prd": {
+        "c": 0.05570404294978186,
+        "meanWait": 5,
+        "guaranteedAttempt": 18,
+        "maxConsecutiveMisses": 17,
+        "firstHitChance": 0.05570404294978186,
+        "tenthHitChanceGivenNineMisses": 0.5570404294978186,
+        "miss5AfterReset": 0.39187264432754254,
+        "miss10AfterReset": 0.019490520950219904,
+        "miss10AtRandomStart": 0.006082188554174981
+      }
+    }
+  ],
+  "fixedBagAt20Pct": {
+    "size": 10,
+    "hits": 2,
+    "maxConsecutiveMissesAcrossBags": 16,
+    "miss5FromFreshBag": 0.22222222222222224,
+    "miss10FromFreshBag": 0,
+    "miss10AtRandomStart": 0.02281481481481482
+  }
+}

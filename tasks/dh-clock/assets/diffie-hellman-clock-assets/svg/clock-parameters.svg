@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 960 960">
+  <g font-family="Consolas, Microsoft YaHei, PingFang SC, sans-serif">
+    <circle cx="601.016" cy="167.622" r="18" fill="none" stroke="#e8f6ff" stroke-width="4"/>
+    <circle cx="779.88" cy="330.678" r="15" fill="none" stroke="#b7c8d8" stroke-width="3" stroke-dasharray="5 5"/>
+    <text x="480" y="458" fill="#e8f6ff" text-anchor="middle" font-size="52">p = 17</text>
+    <text x="480" y="525" fill="#b7c8d8" text-anchor="middle" font-size="43">g = 3</text>
+  </g>
+</svg>

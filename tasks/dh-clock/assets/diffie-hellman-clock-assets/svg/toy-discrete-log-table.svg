@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="256" viewBox="0 0 1160 256">
+  <g font-family="Consolas, Microsoft YaHei, PingFang SC, sans-serif">
+    <text x="64" y="48" fill="#e8f6ff" font-size="33" font-weight="700">模 17 玩具例：枚举指数即可反查</text>
+    <text x="64" y="140" fill="#b7c8d8" font-size="23">指数 n</text>
+    <text x="64" y="198" fill="#b7c8d8" font-size="23">余数</text>
+    <line x1="62" y1="158" x2="1105" y2="158" stroke="#627c93"/>
+    <text x="219" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">0</text>
+    <text x="219" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">1</text>
+    <text x="273" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">1</text>
+    <text x="273" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">3</text>
+    <text x="327" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">2</text>
+    <text x="327" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">9</text>
+    <text x="381" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">3</text>
+    <text x="381" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">10</text>
+    <text x="435" y="140" fill="#ff7790" text-anchor="middle" font-size="26">4</text>
+    <text x="435" y="198" fill="#ff7790" text-anchor="middle" font-size="26">13</text>
+    <text x="489" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">5</text>
+    <text x="489" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">5</text>
+    <text x="543" y="140" fill="#73c8ff" text-anchor="middle" font-size="26">6</text>
+    <text x="543" y="198" fill="#73c8ff" text-anchor="middle" font-size="26">15</text>
+    <text x="597" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">7</text>
+    <text x="597" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">11</text>
+    <text x="651" y="140" fill="#ffdc86" text-anchor="middle" font-size="26">8</text>
+    <text x="651" y="198" fill="#ffdc86" text-anchor="middle" font-size="26">16</text>
+    <text x="705" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">9</text>
+    <text x="705" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">14</text>
+    <text x="759" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">10</text>
+    <text x="759" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">8</text>
+    <text x="813" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">11</text>
+    <text x="813" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">7</text>
+    <text x="867" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">12</text>
+    <text x="867" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">4</text>
+    <text x="921" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">13</text>
+    <text x="921" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">12</text>
+    <text x="975" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">14</text>
+    <text x="975" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">2</text>
+    <text x="1029" y="140" fill="#e8f6ff" text-anchor="middle" font-size="26">15</text>
+    <text x="1029" y="198" fill="#e8f6ff" text-anchor="middle" font-size="26">6</text>
+    <text x="1083" y="140" fill="#ffdc86" text-anchor="middle" font-size="26">16</text>
+    <text x="1083" y="198" fill="#ffdc86" text-anchor="middle" font-size="26">1</text>
+  </g>
+</svg>

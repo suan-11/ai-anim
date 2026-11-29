@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="270" viewBox="0 0 800 270">
+  <g font-family="Consolas, Microsoft YaHei, PingFang SC, sans-serif">
+    <text x="400" y="49" fill="#b7c8d8" text-anchor="middle" font-size="24">公开信道</text>
+    <path d="M 185 93 H 609 M 589 80 L 609 93 L 589 106" fill="none" stroke="#ff7790" stroke-width="3"/>
+    <path d="M 615 223 H 191 M 211 210 L 191 223 L 211 236" fill="none" stroke="#73c8ff" stroke-width="3"/>
+    <rect x="76" y="110" width="218" height="98" rx="14" fill="none" stroke="#ff7790" stroke-width="2"/>
+    <rect x="506" y="110" width="218" height="98" rx="14" fill="none" stroke="#73c8ff" stroke-width="2"/>
+    <text x="185" y="172" fill="#ff7790" text-anchor="middle" font-size="46">A = 13</text>
+    <text x="615" y="172" fill="#73c8ff" text-anchor="middle" font-size="46">B = 15</text>
+  </g>
+</svg>

@@ -530,6 +530,9 @@ function estW(s, size = 64, tracking = 0) {
 
 /** `css()` 出来的 'rgba(r,g,b,a)' —— 透明度藏在颜色里，不解析它就会把"已经淡到 0"的字算成还在画 */
 function alphaOfColor(c) {
+  // 与 TextKit.write 一致：color 也可是按字素簇取色的字符串数组（labelRow 用它一次绘制多段色）。
+  // 版面可见性取整行最大 alpha；旧版遇到数组直接返回 1，会把整行透明文字误算成可见。
+  if (Array.isArray(c)) return c.reduce((max, color) => Math.max(max, alphaOfColor(color)), 0);
   if (typeof c !== 'string') return 1;
   const m = /rgba?\(([^)]*)\)/.exec(c);
   if (!m) return 1;
@@ -607,8 +610,11 @@ class FakeTextKit {
     rec.stats.texts++;
     rec.stats.glyphs += glyphs;
     finiteList('type.write 坐标', [x, y, size], rec.problems);
-    if (opts.color !== undefined && typeof opts.color !== 'string') {
-      rec.problems.push(`type.write 的颜色不是字符串（先用 css(P.x) 包一下）：「${short(str)}」→ ${JSON.stringify(opts.color)}`);
+    const validColor = opts.color === undefined
+      || typeof opts.color === 'string'
+      || (Array.isArray(opts.color) && opts.color.length > 0 && opts.color.every((c) => typeof c === 'string'));
+    if (!validColor) {
+      rec.problems.push(`type.write 的颜色必须是 css 字符串或非空字符串数组：「${short(str)}」→ ${JSON.stringify(opts.color)}`);
     }
     this.__box(str, x, y, opts, glyphs, alphaMax * alphaOfColor(opts.color));
     return this;
