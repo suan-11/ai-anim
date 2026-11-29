@@ -13,6 +13,20 @@ node_modules/
 .npm-cache/
 dist/
 .vite/
+# ── RVC 音色层（选装，只留本地，不随仓库分发）──
+#   引擎的 TTS 驱动契约（anim say 的 --tts / ANIM_TTS / narration.mjs 的 TTS）是通用的，
+#   这层只是其中一个本地驱动：链路 = edge-tts（词级时间戳）→ RVC 换音色。
+#   装环境：node tools/rvc-setup.mjs --voice-zip <音色包.zip>；用法与坑：tools/rvc/README.md。
+#   搬新机器：把下面这些路径连同 assets/rvc 一起拷走（或在新机器上重跑 setup 重建）。
+#   .venv-rvc = torch 一套 ~6 GB；assets/rvc = ContentVec / RMVPE 基础资源（~370 MB）+ 导入的音色权重
+.venv-rvc/
+assets/rvc/
+tools/rvc/
+tools/rvc-setup.mjs
+tools/tts-dsvoice.mjs
+tools/tts-dsvoice.py
+tools/test-rvc-driver.mjs
+tasks/_dsvoice-lab/
 
 # ── 渲染产物（单帧、短片、成片、分块、回归日志全在 out/ 下） ──
 out/
@@ -100,3 +114,8 @@ Thumbs.db
 # public/fonts/*.woff2
 # public/fonts/*.ttf
 __pycache__/
+
+# MV 素材：参考/翻唱音源不进仓库（版权）
+tasks/*/audio/track.m4a
+tasks/*/audio/track.mp3
+tasks/*/audio/*-cover.*

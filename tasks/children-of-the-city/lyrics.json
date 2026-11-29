@@ -1,0 +1,285 @@
+{
+ "schema": "anim.lyrics/2",
+ "song": "Children of the City",
+ "artist": "Mili",
+ "bpm": 119.0,
+ "duration": 233.95,
+ "source": "LRC 由用户逐句打点（句末）换算句首，首句与间奏后四处按用户报数修正",
+ "lines": [
+  {
+   "id": "l01",
+   "t": 18.0,
+   "text": "Sleep for a total of eight hundred hours per day"
+  },
+  {
+   "id": "l02",
+   "t": 22.27,
+   "text": "And then drink a liter of milk"
+  },
+  {
+   "id": "l03",
+   "t": 23.99,
+   "text": "Warm-up before you go play"
+  },
+  {
+   "id": "l04",
+   "t": 25.75,
+   "text": "Only eat, or write"
+  },
+  {
+   "id": "l05",
+   "t": 27.23,
+   "text": "Or pull the trigger with your right hand"
+  },
+  {
+   "id": "l06",
+   "t": 29.7,
+   "text": "Only thing that's left"
+  },
+  {
+   "id": "l07",
+   "t": 31.29,
+   "text": "Is to work on following commands"
+  },
+  {
+   "id": "l08",
+   "t": 33.96,
+   "text": "By the time you realize"
+  },
+  {
+   "id": "l09",
+   "t": 35.66,
+   "text": "You'll be restrained to a desk"
+  },
+  {
+   "id": "l10",
+   "t": 37.56,
+   "text": "And with your dreams on the floor, you comply"
+  },
+  {
+   "id": "l11",
+   "t": 40.32,
+   "text": "Eyes chained to the test"
+  },
+  {
+   "id": "l12",
+   "t": 41.59,
+   "text": "In thirty minutes, find a groom or bride"
+  },
+  {
+   "id": "l13",
+   "t": 44.43,
+   "text": "Bonus if brunette"
+  },
+  {
+   "id": "l14",
+   "t": 45.69,
+   "text": "In ninety hours, spill their insides"
+  },
+  {
+   "id": "l15",
+   "t": 48.11,
+   "text": "Paint your room picturesque"
+  },
+  {
+   "id": "l16",
+   "t": 53.14,
+   "text": "Now it's time for another vendetta"
+  },
+  {
+   "id": "l17",
+   "t": 56.32,
+   "text": "Going through the shelves"
+  },
+  {
+   "id": "l18",
+   "t": 60.08,
+   "text": "Picking out my pre-written persona"
+  },
+  {
+   "id": "l19",
+   "t": 65.0,
+   "text": "Children of the city sees only the neon stars"
+  },
+  {
+   "id": "l20",
+   "t": 72.45,
+   "text": "Reflected upon the murky gutter sky"
+  },
+  {
+   "id": "l21",
+   "t": 76.25,
+   "text": "Don't ask me why"
+  },
+  {
+   "id": "l22",
+   "t": 79.0,
+   "text": "I desperately wish to be included in the city's night"
+  },
+  {
+   "id": "l23",
+   "t": 93.75,
+   "text": "In four hundred thousand meters, turn right"
+  },
+  {
+   "id": "l24",
+   "t": 98.56,
+   "text": "Pick up a knife and stab a familiar warm body"
+  },
+  {
+   "id": "l25",
+   "t": 102.98,
+   "text": "Learned to fight before I knew love or bitterness of coffee"
+  },
+  {
+   "id": "l26",
+   "t": 107.0,
+   "text": "Snippy scissors cut down the strings"
+  },
+  {
+   "id": "l27",
+   "t": 109.18,
+   "text": "I set myself free"
+  },
+  {
+   "id": "l28",
+   "t": 110.91,
+   "text": "Only to figure out everything I chose was by proxy"
+  },
+  {
+   "id": "l29",
+   "t": 115.19,
+   "text": "As we suckled upon the nine millimeter pacifier"
+  },
+  {
+   "id": "l30",
+   "t": 119.05,
+   "text": "Swallowing the fact that other than to expand"
+  },
+  {
+   "id": "l31",
+   "t": 121.93,
+   "text": "We had no purpose"
+  },
+  {
+   "id": "l32",
+   "t": 123.3,
+   "text": "As my ever-burning will to stay afloat backfires"
+  },
+  {
+   "id": "l33",
+   "t": 127.47,
+   "text": "I now know I must be comfortable being"
+  },
+  {
+   "id": "l34",
+   "t": 129.62,
+   "text": "Who I considered worthless"
+  },
+  {
+   "id": "l35",
+   "t": 131.41,
+   "text": "Follow the city's ribbon"
+  },
+  {
+   "id": "l36",
+   "t": 136.95,
+   "text": "To a heart nobody seems to listen"
+  },
+  {
+   "id": "l37",
+   "t": 140.13,
+   "text": "It takes my heart being broken and broken again"
+  },
+  {
+   "id": "l38",
+   "t": 143.32,
+   "text": "To know that I am the reason why"
+  },
+  {
+   "id": "l39",
+   "t": 146.05,
+   "text": "The sufferings never end"
+  },
+  {
+   "id": "l40",
+   "t": 147.81,
+   "text": "Now it's time for another vendetta"
+  },
+  {
+   "id": "l41",
+   "t": 152.79,
+   "text": "Going through the shelves"
+  },
+  {
+   "id": "l42",
+   "t": 156.67,
+   "text": "Picking out my prewritten persona"
+  },
+  {
+   "id": "l43",
+   "t": 165.21,
+   "text": "Children of the city sees only the neon stars"
+  },
+  {
+   "id": "l44",
+   "t": 169.02,
+   "text": "Reflected upon the murky gutter sky"
+  },
+  {
+   "id": "l45",
+   "t": 173.23,
+   "text": "Don't ask me why"
+  },
+  {
+   "id": "l46",
+   "t": 175.24,
+   "text": "I desperately wish to be noticed by the city's eye"
+  },
+  {
+   "id": "l47",
+   "t": 190.0,
+   "text": "Do not go home until you finish reading the value of e"
+  },
+  {
+   "id": "l48",
+   "t": 195.65,
+   "text": "2.71 8281"
+  },
+  {
+   "id": "l49",
+   "t": 199.96,
+   "text": "8284 5904"
+  },
+  {
+   "id": "l50",
+   "t": 203.97,
+   "text": "5235 3602"
+  },
+  {
+   "id": "l51",
+   "t": 208.04,
+   "text": "8747 1352"
+  },
+  {
+   "id": "l52",
+   "t": 211.98,
+   "text": "6624 9775"
+  },
+  {
+   "id": "l53",
+   "t": 215.97,
+   "text": "7247 0936"
+  },
+  {
+   "id": "l54",
+   "t": 219.97,
+   "text": "9995 9574"
+  },
+  {
+   "id": "l55",
+   "t": 224.0,
+   "text": "9669 6762"
+  }
+ ]
+}
