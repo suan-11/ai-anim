@@ -85,14 +85,25 @@ function onsets(file) {
   return out;
 }
 
+// 谱面网格先读出来：有它就不必"从起音重建"，起音少也不再是退出的理由
+const apPath = track.replace(/\.[^.]+$/, '.analysis.json');
+let scored = null;
+if (existsSync(apPath)) {
+  try {
+    const a = JSON.parse(readFileSync(apPath, 'utf8'));
+    if (a && a.grid && a.grid.provenance === 'score' && Array.isArray(a.beats) && a.beats.length > 1) scored = a;
+  } catch { /* 读不出来就退回重建 */ }
+}
+
 const ons = onsets(track);
-if (ons.length < 8) { console.error('起音太少（' + ons.length + '），这条轨大概没有明显节拍'); process.exit(2); }
+if (ons.length < 8 && !scored) { console.error('起音太少（' + ons.length + '），这条轨大概没有明显节拍'); process.exit(2); }
 
 // 一拍 = 间隔中位数；相位 = 各起音对 T 的余数的圆周平均
 const d = [];
 for (let i = 1; i < ons.length; i++) { const g = ons[i] - ons[i - 1]; if (g > 0.25 && g < 2.6) d.push(g); }
 d.sort((a, b) => a - b);
-const rawT = d[Math.floor(d.length / 2)];
+// 起音太少时（谱面网格兜底），拍长取谱面的 60/bpm —— 后面的拟合会因为样本不足原地返回它
+const rawT = d.length ? d[Math.floor(d.length / 2)] : 60 / (scored?.grid?.bpm || 120);
 /**
  * 拍长候选：中位数本身 + 它的 1/2、2 倍。
  * 选谁，看**格点吻合率**：把起音按候选拍长折到网格上，数落在 20ms 内的比例，取最高。
@@ -152,14 +163,33 @@ const timing = JSON.parse(readFileSync(timingPath, 'utf8'));
 const cuts = timing.scenes.map((s) => ({ id: s.id, at: s.start })).filter((c) => c.at > 1e-6);
 const tolMs = Number(opt('tol', 30));
 
+/**
+ * **谱面网格优先**（`analysis.json` 里 `grid.provenance === 'score'`）。
+ *
+ * 为什么：从起音重建网格是为了对付"只有成品音频"的情况（估计误差实测能到 4%）。
+ * 谱子是我们自己写的，每个音的起音时刻精确到采样点，拍长就是 `60 / bpm` ——
+ * 再用 FFT 估一遍，只会把"写准的"判成"没对齐"（尤其是 16 分音符密集、踩镲盖过底鼓的段落）。
+ * 所以有谱面网格就**直接用**，把重建出来的 BPM 当旁证报出来。
+ */
+/** 在升序数组里找最近值。 */
+function nearest(list, t) {
+  let lo = 0, hi = list.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (list[m] < t) lo = m + 1; else hi = m; }
+  const b = list[lo];
+  const a = lo > 0 ? list[lo - 1] : b;
+  return Math.abs(a - t) <= Math.abs(b - t) ? a : b;
+}
+
+const beatSec = scored ? (scored.grid.beatSec || 60 / scored.bpm) : T;
 const rows = cuts.map((c) => {
-  const k = Math.round((c.at - phase) / T);
-  const grid = phase + k * T;
+  const grid = scored ? nearest(scored.beats, c.at) : phase + Math.round((c.at - phase) / T) * T;
   let off = c.at - grid;
-  if (off > T / 2) off -= T;
-  if (off < -T / 2) off += T;
-  return { id: c.id, at: c.at, grid, offMs: off * 1000, beats: off / T, ok: Math.abs(off * 1000) <= tolMs };
+  if (off > beatSec / 2) off -= beatSec;
+  if (off < -beatSec / 2) off += beatSec;
+  const beats = off / beatSec;
+  return { id: c.id, at: c.at, grid, offMs: off * 1000, beats, ok: Math.abs(off * 1000) <= tolMs };
 });
+const gridBpm = scored ? Number(scored.bpm) : bpm;
 const ok = rows.filter((r) => r.ok).length;
 // 检测器自身有恒定帧偏置（10ms 帧 + 低通群延迟）：把它扣掉再看残差，才是在量"切点准不准"
 const offs = rows.map((r) => r.offMs).sort((a, b) => a - b);
@@ -169,15 +199,20 @@ const maxRes = residuals.length ? Math.max(...residuals) : 0;
 
 // 与 analysis.json 的估计对比（不信任它，但要报出来：它偏了就是偏了）
 let est = null;
-const ap = track.replace(/\.[^.]+$/, '.analysis.json');
-if (existsSync(ap)) { try { const a = JSON.parse(readFileSync(ap, 'utf8')); est = { bpm: a.bpm, first: a.beats?.[0] }; } catch { /* ignore */ } }
+if (existsSync(apPath)) { try { const a = JSON.parse(readFileSync(apPath, 'utf8')); est = { bpm: a.bpm, first: a.beats?.[0] }; } catch { /* ignore */ } }
 
 if (flag('json')) {
-  console.log(JSON.stringify({ track: path.relative(ROOT, track), bpm, beat: T, phase, tolMs, ok, total: rows.length, rows, estimate: est,
+  console.log(JSON.stringify({ track: path.relative(ROOT, track), bpm: gridBpm, beat: beatSec, phase, tolMs, ok, total: rows.length, rows, estimate: est,
+    source: scored ? 'score' : 'onsets', ...(scored ? { surfaceBpm: bpm } : {}),
     ...(gridOnly ? { gridOnly: true } : {}) }, null, 2));
 } else {
-  console.log((gridOnly ? 'BPM 参考网格 —— ' : '卡点检测 —— ') + path.relative(ROOT, track));
-  console.log('  实测 ' + bpm.toFixed(2) + ' BPM（一拍 ' + T.toFixed(4) + 's，首拍 ' + phase.toFixed(3) + 's，起音 ' + ons.length + ' 个）');
+  console.log((gridOnly ? 'BPM 参考网格 —— ' : scored ? '卡点检测（谱面网格）—— ' : '卡点检测 —— ') + path.relative(ROOT, track));
+  if (scored) {
+    console.log('  谱面网格 ' + gridBpm.toFixed(2) + ' BPM（一拍 ' + beatSec.toFixed(4) + 's，' + scored.beats.length + ' 拍）'
+      + '  ·  起音重建 ' + bpm.toFixed(2) + ' BPM（旁证，不用它判）');
+  } else {
+    console.log('  实测 ' + bpm.toFixed(2) + ' BPM（一拍 ' + T.toFixed(4) + 's，首拍 ' + phase.toFixed(3) + 's，起音 ' + ons.length + ' 个）');
+  }
   if (est) {
     const drift = Math.abs(est.bpm - bpm) / bpm * 100;
     const note = drift > 1 ? '  ⚠ 估计值偏 ' + drift.toFixed(1) + '%，别拿它当尺子' : '';

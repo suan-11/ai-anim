@@ -41,6 +41,12 @@
  *   node scripts/anim.mjs video <task> --draft            草稿档：半分辨率（960×540）+ samples=1，
  *                                                         只用来审节奏与信息密度（**不是成片**；定稿去掉）
  *   node scripts/anim.mjs analyze <task>                  分析音频（拍子/小节/段落/包络）
+ *   node scripts/anim.mjs music <task> [--timing] [--stems] [--font f.sf2] [--name music]
+ *                                                        读 tasks/<任务>/music.score.mjs（谱面）→ 渲染 audio/<名字>.wav
+ *                                                        → 写 audio/<名字>.analysis.json（拍子/小节/打击/段落
+ *                                                        **从谱面取**，不是 FFT 估的：grid.provenance=score）
+ *                                                        --timing 再从 narration.json 折出 audio/timing.json
+ *                                                        （mix 的闪避与 lint-beat-align 都要它）；见 docs/MUSIC.md
  *
  * 【口播/旁白】（docs/NARRATION.md；这两条都不渲染画面，改旁白/换音色不用动场景代码）
  *   node scripts/anim.mjs say <task> [--voice X] [--rate X] [--script 文件] [--bpm N]
@@ -241,6 +247,7 @@ import { run as cmdSay } from "./cmd/say.mjs";
 import { run as cmdCues } from "./cmd/cues.mjs";
 import { run as cmdMix } from "./cmd/mix.mjs";
 import { run as cmdAnalyze } from "./cmd/analyze.mjs";
+import { run as cmdMusic } from "./cmd/music.mjs";
 import { run as help } from "./cmd/help.mjs";
 
 const argv = process.argv.slice(2);
@@ -312,6 +319,7 @@ const commands = {
   cues: cmdCues,
   mix: cmdMix,
   analyze: cmdAnalyze,
+  music: cmdMusic,
   help,
 };
 

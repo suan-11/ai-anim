@@ -78,11 +78,19 @@ function walkSourceTree(dir, accept, out = []) {
 /**
  * 模块图内文件的 mtime 快照（`路径 -> mtimeMs`）。渲染前后各取一次，
  * 用来把"渲染期间改了文件"从"静默断流"变成一句点名的话（P2-2）。
+ *
+ * **给了 `task` 就只盯这一支**（`tasks/<task>` + `src/` + vite 配置）。为什么：
+ * 别的任务的场景文件**不在**这支片子的模块图里 —— 写它们不会让本页 HMR 重载，
+ * 也就不会把本片渲成两个版本。可旧的全局快照把 `tasks/**` 全算进来，于是
+ * 「另一个会话在改 `city-blue`」会让我们这支从没碰过的片子被删产物（2026-11-30 实测，
+ * engine-pure-time 渲到第 4 块就因此失败）。不传参数 = 全仓（会话级守门用这个）。
+ * @param {string} [task]
  * @returns {Map<string, number>}
  */
-function sourceMtimes() {
+function sourceMtimes(task) {
   const map = new Map();
-  for (const dir of [path.join(ROOT, 'tasks'), path.join(ROOT, 'src')]) {
+  const taskDirs = task ? [path.join(ROOT, 'tasks', task)] : [path.join(ROOT, 'tasks')];
+  for (const dir of [...taskDirs, path.join(ROOT, 'src')]) {
     for (const p of walkSourceTree(dir, MTIME_EXT)) {
       try { map.set(p, statSync(p).mtimeMs); } catch { /* ignore */ }
     }

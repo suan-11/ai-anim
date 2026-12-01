@@ -320,7 +320,7 @@ async function renderSegments({ task, info, out, cacheOut = out, from, to, fps, 
     }
     log(`  [${i + 1}/${chunks.length}] ${c.from.toFixed(2)}–${c.to.toFixed(2)}s  ${expect} 帧 …`);
     const r = await renderToFile({
-      info, out: file, from: c.from, to: c.to, fps, samples, shutter,
+      task, info, out: file, from: c.from, to: c.to, fps, samples, shutter,
       withAudio: false, audioFile: null, quiet: true,
       // 块号一路带到诊断里：`atFrame` 是**块内**帧号，不带块号会被读成整片帧号
       chunk: `${i + 1}/${chunks.length}`,
@@ -666,7 +666,7 @@ async function cmdVideo(short = false) {
     }
 
     const r = await renderToFile({
-      info, out, from, to, fps, samples, shutter, withAudio, audioFile,
+      task, info, out, from, to, fps, samples, shutter, withAudio, audioFile,
       breakdown: flag('breakdown'),
     });
     const { code, frames, samplesHist, elapsed } = r;
@@ -871,7 +871,7 @@ function reportIntermediates(task, out) {
 }
 
 /** 用给定的浏览器会话逐帧渲染，并通过 WebSocket 推给 ffmpeg。 */
-async function renderToFile({ info, out, from, to, fps, samples, shutter, withAudio, audioFile, quiet, chunk, breakdown }) {
+async function renderToFile({ task, info, out, from, to, fps, samples, shutter, withAudio, audioFile, quiet, chunk, breakdown }) {
   const pw = info.pw, ph = info.ph;
   const args = [
     '-y', '-loglevel', 'error',
@@ -1028,11 +1028,12 @@ async function renderToFile({ info, out, from, to, fps, samples, shutter, withAu
    * 但 mp4 只有前若干帧」（2880 帧被截成 152 帧）。帧数守门能抓到结果，但要等它
    * 跑完，而且报错信息指向"断流"而不是"你改了文件"。
    *
-   * 所以这里在渲染开始时把**模块图内**文件的 mtime 记下来，收尾时再比一次：
+   * 所以这里在渲染开始时把**本片模块图内**文件的 mtime 记下来（本任务目录 + `src/`，
+   * 不是全仓的 `tasks/**` —— 别的任务的场景不进本页模块图），收尾时再比一次：
    * 变了就**明说是哪个文件变了**。`docs/`、音频、`*.md` 不在模块图里，因此不会触发这条 ——
    * ⚠ 但这**不等于**"渲染期间可以写它们"：它们照样可能让 Vite 崩（见 AGENTS.md §7 / docs/history/STATUS-rounds-7-10.md §14.5）。
    */
-  const watchStart = flag('no-hmr-guard') ? null : sourceMtimes();
+  const watchStart = flag('no-hmr-guard') ? null : sourceMtimes(task);
   const total = Math.max(1, Math.round((to - from) * fps));
   let lastSent = 0;
   let client = null;
@@ -1380,7 +1381,7 @@ async function renderToFile({ info, out, from, to, fps, samples, shutter, withAu
     log(`· 原始帧已另存 ${path.relative(ROOT, rawFile)}（${rawChunks.length} 帧 × ${(pw * ph * 3) >> 1} 字节 NV12，给对照实验用）`);
   }
   // 渲染期间改了模块图内的文件？→ 点名报出来（P2-2）
-  const cookedSources = changedSources(watchStart, watchStart ? sourceMtimes() : null);
+  const cookedSources = changedSources(watchStart, watchStart ? sourceMtimes(task) : null);
   if (cookedSources.length) {
     warn(`\n⚠ 渲染期间这些源文件被改动了（会触发 HMR 重载 → 推帧可能提前结束）：`);
     for (const f of cookedSources.slice(0, 10)) warn(`  · ${f}`);
