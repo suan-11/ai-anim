@@ -82,6 +82,25 @@ async function cmdMix() {
    * 作者看到的是 20 行 node 内部帧，找不到"是我把 streaming 拼错了"。
    * 判据仍只有 lib 那一份（这里只换呈现，不重写判据）。
    */
+  /**
+   * 闪避深度 / 音乐床增益：默认值（−13 dB / ×0.78）是给"信息密集的口播片"调的，
+   * 稀疏的器乐床（本项目的 engine-* 三支）压 −13 dB 会让人声一进来音乐就"没了"，
+   * 说完又弹回来 —— 那是泵浦感，不是让路。逐片覆盖：
+   *   --duck-depth -8    人声出现时音乐只压 8 dB（写 dB，负数）
+   *   --bed-gain 0.9     音乐床总增益（0..1，1 = 不额外衰减）
+   */
+  const duckDepthDb = opt('duck-depth') !== undefined ? Number(opt('duck-depth')) : undefined;
+  if (opt('duck-depth') !== undefined && !(Number.isFinite(duckDepthDb) && duckDepthDb < 0)) {
+    die(`--duck-depth 要一个负数（dB），例如 -8；现在给的是 "${opt('duck-depth')}"。`);
+  }
+  const bedGain = opt('bed-gain') !== undefined ? Number(opt('bed-gain')) : undefined;
+  if (opt('bed-gain') !== undefined && !(Number.isFinite(bedGain) && bedGain > 0 && bedGain <= 1)) {
+    die(`--bed-gain 要 0..1 之间的数，例如 0.9；现在给的是 "${opt('bed-gain')}"。`);
+  }
+  const duck = {
+    ...(duckDepthDb !== undefined ? { depth: 1 - Math.pow(10, duckDepthDb / 20) } : {}),
+    ...(bedGain !== undefined ? { bedGain } : {}),
+  };
   try {
     return runMix(task, {
       taskDir: path.join(ROOT, 'tasks', task),
@@ -93,6 +112,7 @@ async function cmdMix() {
       lra,
       // 多语言/多变体：不给它，--table ja 会去读 zh 的 timing 并**覆盖 zh 的混音**（实测踩过）
       table: opt('table'),
+      duck: Object.keys(duck).length ? duck : undefined,
       sfx: await resolveSfxOpt(task),
     });
   } catch (e) {

@@ -145,6 +145,21 @@ async function analyzeTaskAudio(task) {
   if (!audioFile) return { file: null, skipped: 'no-audio', message: '任务没有配 audio，没有可分析的轨' };
   const base = audioFile.replace(/\.[^.]+$/, '');
   const target = path.join(ROOT, 'tasks', task, 'audio', path.basename(base) + '.analysis.json');
+  /**
+   * **谱面网格不许被 FFT 覆盖**：`anim music` 写的 analysis 带 `grid.provenance='score'`，
+   * 那是"写出来的拍子"；用 `analyze` 重算会把网格换回估计值（实测合成床能偏 4%），
+   * 卡点就悄悄歪了、还不报错。要重算必须显式 `ANIM_ANALYZE_FORCE=1`。
+   */
+  if (existsSync(target) && !process.env.ANIM_ANALYZE_FORCE) {
+    try {
+      const prev = JSON.parse(readFileSync(target, 'utf8'));
+      if (prev?.grid?.provenance === 'score') {
+        log(`· ${path.relative(ROOT, target)} 是谱面网格（grid.provenance=score），跳过重算 ——`
+          + ' 要覆盖它请删掉该文件，或设 ANIM_ANALYZE_FORCE=1');
+        return { file: target, skipped: 'score-grid', message: '谱面网格，未重算' };
+      }
+    } catch { /* 读不出来就照旧重算 */ }
+  }
   const wav = path.join(ROOT, 'out', task, `${path.basename(base)}.mono22k.wav`);
   mkdirSync(path.dirname(wav), { recursive: true });
   log(`· 分析源：${path.relative(ROOT, audioFile)}`);

@@ -17,6 +17,9 @@
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { sourceMtimes } from '../scripts/lib/cli/sources.mjs';
+import { ROOT } from '../scripts/lib/cli/paths.mjs';
+import { readdirSync } from 'node:fs';
 import {
   PARALLEL_CONFLICT_FLAGS, conflictingParallelFlags,
   planParallelConcurrency, planParallelChunks,
@@ -216,6 +219,25 @@ ok(renderLockRel('demo') === 'out/demo/.render-lock', '报错里的锁路径固�
   ok(readRenderLock(lockOf(task)).corrupt === true, '删掉后再读 = corrupt（不抛）');
   clearRenderLock(lockOf(task)); // 幂等
   ok(true, 'clearRenderLock 幂等（文件已不在也不抛）');
+}
+
+/* --------------------------------- ④ 渲染守门只盯"这一支"（2026-11-30） */
+
+section('sourceMtimes(task)：别的任务被改，不该让本片产物作废');
+{
+  const tasks = readdirSync(path.join(ROOT, 'tasks'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  const mine = tasks.find((t) => existsSync(path.join(ROOT, 'tasks', t))) ?? null;
+  const other = tasks.find((t) => t !== mine) ?? null;
+  const all = sourceMtimes();
+  ok(all.size > 0, '不传参数 = 全仓快照（会话级守门仍用它）');
+  if (mine) {
+    const one = sourceMtimes(mine);
+    const mineKeys = [...one.keys()];
+    ok(mineKeys.some((p) => p.includes(path.join('tasks', mine))), '带 task：含本任务的场景文件');
+    ok(mineKeys.some((p) => p.includes(path.join('src', 'core')) || p.includes(path.join('src', 'kit'))), '带 task：含共享引擎 src/');
+    ok(mineKeys.every((p) => !p.includes(path.join('tasks', other ?? '__none__'))), '带 task：不含别的任务的场景文件');
+    ok(one.size < all.size, '带 task 的快照比全仓小（不是把全仓又扫了一遍）');
+  }
 }
 
 /* ---------------------------------------------------------------- 收尾 */

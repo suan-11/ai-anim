@@ -1081,6 +1081,54 @@ render(ctx) {
 
 ---
 
+## 7.5 视频 plate：把一段视频当图层（`src/kit/video.js`）
+
+**引擎不播 `<video>`** —— 播放是墙钟驱动的、seek 是异步的，两者都和「每一帧是 `f.t` 的纯函数」不相容（§1）。
+但**视频可以变成帧序列**：导出前用 ffmpeg 把 mp4 摊成 `frame_0001.png…` + `frames.json`，
+引擎按 `i = floor(t * fps)` 取第 i 张。于是它和静态素材一样是常数，只是随时间换一张。
+
+```js
+import { loadVideoPlate, drawVideoPlate } from '../../../src/kit/video.js';
+
+async setup(ctx) {                                   // ⚠ 只能在 setup（render 里不许 IO）
+  this.video = await loadVideoPlate(ctx, 'comfy-desert-reel-saltflat-dawn-video');
+}
+render(ctx) {
+  const { f, W, H } = ctx;
+  drawVideoPlate(ctx, this.video, [0, 0, W, H], f.lt + this.inPoint, { fit: 'cover' });
+}
+```
+
+| 导出 | 说明 |
+|---|---|
+| `loadVideoPlate(ctx, id)` | 读 manifest `kind: 'video'` 那条，加载**全部**帧为纹理；缺 `frames.json` → 占位框 + `ctx.warnings`，不崩 |
+| `drawVideoPlate(ctx, plate, rect, t, opts)` | `t` = 相对 plate 入点的秒数；`i = floor(t*fps)` 再 clamp 到 `[0, count-1]`（播到尾巴会停在最后一帧） |
+| `videoFrameAt(plate, t)` | 只算帧号，不画（要做逐帧处理时用） |
+| `videoPlateDuration(plate)` | `count / fps` |
+
+`opts`：`fit: 'cover'` 等比裁切（默认**拉伸**铺满 rect）、`opacity` / `mode` / `tint` 同 `comp.draw`。
+
+**manifest 里 `path` 是目录**，目录内是帧序列：
+
+```json
+{ "id": "comfy-desert-reel-saltflat-dawn-video",
+  "path": "comfy/desert-reel/frames/saltflat-dawn", "kind": "video",
+  "license": "AI 生成（本地 SDXL + MiniMax H3，无第三方版权）", "source": "tools/pipeline/batch.mjs" }
+```
+
+**抽帧**：`node tools/video-frames.mjs <in.mp4> <outDir> [--fps 24] [--width 960] [--force]`，
+或整条管线 `node tools/pipeline/batch.mjs run <job> --stage frames`（含 reel / 任务 / manifest 的 writeback）。
+
+三条**写错不报错**的：
+
+* **帧序列是生成物**：`.gitignore` 挡住 `assets/comfy/<job>/frames/`。换机器 / 清过工作区的任务要重抽，
+  否则场景会安静地退回占位框（只在 `check` 的 warnings 里露一句）。
+* **显存 = 帧数 × 分辨率 × 4B**：864×480 的 5s（124 帧）≈ 206MB；抽帧时用 `--width` 压小（plate 反正会被放大）。
+* **帧率不匹配不用管**：源 24fps、成片 60fps 时同一张会被连续取 2–3 次（看起来就是 24fps 素材），
+  运动模糊会自动混到相邻帧 —— 这就是为什么 `i` 用 `t` 算而不是"每帧 +1"。
+
+---
+
 ## 8. 后处理参数全表
 
 `DEFAULT_POST`（`src/core/post.js`）—— 场景 `render` 返回值与 `cut(..., { post })` 都是它的子集。

@@ -447,8 +447,15 @@ export default makeThreeShot('cube', {
 ## 6. 有音乐时
 
 ```sh
-node scripts/anim.mjs analyze <任务名>     # 生成 audio/<文件名>.analysis.json（拍子/小节/段落/包络）
+node scripts/anim.mjs analyze <任务名>            # 成品曲：生成 audio/<文件名>.analysis.json（拍子靠估计）
+node scripts/anim.mjs music <任务名> [--timing]    # 自己写谱：渲染 audio/music.wav + 精确拍网格（不用估）
 ```
+
+**要"给这支片子配乐"时不要去找成品曲**：写 `tasks/<任务>/music.score.mjs`（120 BPM，时刻用
+`at(小节, 拍)` 算），跑 `anim music <任务> --timing`，再 `anim mix <任务> --duck-depth -8` 出混音。
+谱面网格带 `grid.provenance=score`，卡点判据直接用它（不重建），所以切点必须在拍上。
+**只写 `audio.music` 不给 `audio.mix` 会让成片里的旁白整个消失且不报错** —— 格式、混音参数、
+三个坑见 [`docs/MUSIC.md`](docs/MUSIC.md)。
 
 之后画面就能真的踩拍子（全表见 `docs/ENGINE.md` §10.2–§10.3）：
 
@@ -562,6 +569,8 @@ node scripts/anim.mjs perf <任务> --from 20 --to 24 --gpu high   # 先量再�
 
 **⚠ 渲染期间一个文件都别写**：CLI 起私有 Vite，改文件 ⇒ HMR 重载 ⇒ WebSocket 断流，报 `net::ERR_CONNECTION_REFUSED`。
 唯一被实测挡住的是 `out/**`（并发子代理先落 `out/_staging/`）。长片子用 `--segments` —— 也顺带规避「单进程推流中途卡死」。
+产物守门**只盯本任务的 `tasks/<任务>` 与 `src/`**（别的任务的场景不进本页模块图）：别人在改 `tasks/city-blue` 不会删你的成片；
+但改 `src/` 或本任务目录照样会当场删产物，渲染前先 `git status --porcelain tasks/<任务> src | head`。
 
 **编码器不可用会自动兜底**：默认 `libx264`，出片前探一次（Windows 的 LGPL 构建没有它），自动退 `h264_mf` / `libopenh264`
 并警告；要原配方就装 GPL 构建或用 `--vcodec` / `ANIM_VCODEC`。**4K / 竖屏都不用改场景**：`--scale 2`、`width: 1080, height: 1920`；
@@ -618,6 +627,7 @@ node scripts/anim.mjs check <任务>
 | 风格包 | `src/style/`（见 `docs/STYLE.md`） |
 | 出片 CLI | `scripts/anim.mjs`；Node 侧工具在 `scripts/lib/`（**不进浏览器**） |
 | 量具与离线回归 | `tools/`（`regress-all.mjs` 一条跑完；日志在 `out/_regress/`） |
+| **AI 素材 / 批量视频**（本地 ComfyUI + MiniMax H3） | `tools/pipeline/batch.mjs`；MCP 封装在 `tools/mcp/comfyui/`、`tools/mcp/aianim/` |
 | 一支片子 | `tasks/<任务>/`：`task.config.mjs` + 可选 `scenes/` + `audio/` +（有旁白时）`narration.mjs` |
 | 渲染产物 | `out/<任务>/`；**并发子代理的产出先落 `out/_staging/`**（渲染期只有 `out/**` 可写） |
 
@@ -644,6 +654,7 @@ node scripts/anim.mjs check <任务>
 | `docs/FILM-HTML.md` | **单文件播放器**（`anim film-html` → 一个 HTML，双击就播）+ OpenFilm 对照 |
 | `docs/SFX.md` | 音效层：从 SoundDino 取（授权/配额/记账）、`anim` 侧的接入缺口 |
 | `docs/THREE.md` | 第 3 种 3D：Three.js 镜头 |
+| `tools/pipeline/README.md` | **提示词 → SDXL 静帧 + H3 视频 → reel + ai-anim 任务**（引擎播**帧序列**不播 mp4，见 `docs/ENGINE.md` §7.5；`mode: 'i2v'` 才连戏） |
 | `docs/DIAGNOSIS.md` | 输出词 → 含义 → 修法（**看到不认识的诊断词就查**） |
 | `docs/PERF.md` | 渲染性能实测与验收口径 |
 | `docs/HANDOVER.md` | **交接页**：现状 / 这轮做了什么 / 怎么验证 / 环境坑 / 欠账（新接手先读这个） |

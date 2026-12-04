@@ -1,0 +1,330 @@
+{
+ "schema": "anim.lyrics/2",
+ "song": "City Blue",
+ "artist": "Mili",
+ "bpm": 204.0,
+ "duration": 189.376,
+ "source": "LRC 由用户逐句打点（句末）换算句首，首句与间奏后四处按用户报数修正",
+ "lines": [
+  {
+   "id": "l01",
+   "t": 2.6,
+   "text": "To the right"
+  },
+  {
+   "id": "l02",
+   "t": 3.82,
+   "text": "To the left"
+  },
+  {
+   "id": "l03",
+   "t": 6.48,
+   "text": "Count to three"
+  },
+  {
+   "id": "l04",
+   "t": 8.63,
+   "text": "Eyes on me"
+  },
+  {
+   "id": "l05",
+   "t": 10.74,
+   "text": "Raise it high"
+  },
+  {
+   "id": "l06",
+   "t": 13.45,
+   "text": "Wave goodbye"
+  },
+  {
+   "id": "l07",
+   "t": 15.61,
+   "text": "To the city"
+  },
+  {
+   "id": "l08",
+   "t": 17.92,
+   "text": "Are you ready?"
+  },
+  {
+   "id": "l09",
+   "t": 20.24,
+   "text": "\"What a genius\""
+  },
+  {
+   "id": "l10",
+   "t": 21.69,
+   "text": "\"Someday you'll be on top\""
+  },
+  {
+   "id": "l11",
+   "t": 24.03,
+   "text": "\"Of a corporate ladder\""
+  },
+  {
+   "id": "l12",
+   "t": 26.48,
+   "text": "Excitedly, mommy said"
+  },
+  {
+   "id": "l13",
+   "t": 28.93,
+   "text": "She might have exaggerated"
+  },
+  {
+   "id": "l14",
+   "t": 31.85,
+   "text": "Cause I'm falling behind"
+  },
+  {
+   "id": "l15",
+   "t": 33.78,
+   "text": "Oversensitive heart"
+  },
+  {
+   "id": "l16",
+   "t": 36.17,
+   "text": "Under a white shirt"
+  },
+  {
+   "id": "l17",
+   "t": 37.76,
+   "text": "There must be some hidden talent"
+  },
+  {
+   "id": "l18",
+   "t": 41.07,
+   "text": "In this strange imaginative mind"
+  },
+  {
+   "id": "l19",
+   "t": 43.37,
+   "text": "Enlighten me, enlighten me"
+  },
+  {
+   "id": "l20",
+   "t": 45.63,
+   "text": "I reached out to your spine"
+  },
+  {
+   "id": "l21",
+   "t": 47.59,
+   "text": "There must be a fiction meant for me"
+  },
+  {
+   "id": "l22",
+   "t": 50.3,
+   "text": "Pages in hand, a neverending dream"
+  },
+  {
+   "id": "l23",
+   "t": 53.85,
+   "text": "I stepped on to the train"
+  },
+  {
+   "id": "l24",
+   "t": 56.57,
+   "text": "Surprised by mommy's tears"
+  },
+  {
+   "id": "l25",
+   "t": 59.46,
+   "text": "With you"
+  },
+  {
+   "id": "l26",
+   "t": 60.54,
+   "text": "I am now ready to prove"
+  },
+  {
+   "id": "l27",
+   "t": 62.75,
+   "text": "Life is worth it for me too"
+  },
+  {
+   "id": "l28",
+   "t": 65.23,
+   "text": "Though the city may be cruel"
+  },
+  {
+   "id": "l29",
+   "t": 68.18,
+   "text": "The truth is"
+  },
+  {
+   "id": "l30",
+   "t": 70.21,
+   "text": "I wanna be with you"
+  },
+  {
+   "id": "l31",
+   "t": 72.3,
+   "text": "Yet I am lost in deep deep blue"
+  },
+  {
+   "id": "l32",
+   "t": 74.75,
+   "text": "On the wrong side of the moon"
+  },
+  {
+   "id": "l33",
+   "t": 77.5,
+   "text": "City blue"
+  },
+  {
+   "id": "l34",
+   "t": 78.85,
+   "text": "\"Why so serious?\""
+  },
+  {
+   "id": "l35",
+   "t": 80.54,
+   "text": "I refused to laugh at my reflection in the mirror"
+  },
+  {
+   "id": "l36",
+   "t": 85.47,
+   "text": "So they smashed us into pieces"
+  },
+  {
+   "id": "l37",
+   "t": 87.88,
+   "text": "Shivering in the wind"
+  },
+  {
+   "id": "l38",
+   "t": 89.88,
+   "text": "I set my books on fire"
+  },
+  {
+   "id": "l39",
+   "t": 92.51,
+   "text": "Cause literacy ain't the currency of the city"
+  },
+  {
+   "id": "l40",
+   "t": 106.38,
+   "text": "Again and again in my head"
+  },
+  {
+   "id": "l41",
+   "t": 109.46,
+   "text": "Wondering, wondering what happens in the end"
+  },
+  {
+   "id": "l42",
+   "t": 113.7,
+   "text": "In that burned chapter"
+  },
+  {
+   "id": "l43",
+   "t": 114.96,
+   "text": "Just let me finish the story"
+  },
+  {
+   "id": "l44",
+   "t": 116.56,
+   "text": "And shed some lonely tears"
+  },
+  {
+   "id": "l45",
+   "t": 118.56,
+   "text": "It's you"
+  },
+  {
+   "id": "l46",
+   "t": 119.65,
+   "text": "Always regulating my mood"
+  },
+  {
+   "id": "l47",
+   "t": 121.73,
+   "text": "I am addicted to you"
+  },
+  {
+   "id": "l48",
+   "t": 124.17,
+   "text": "I am addicted to you"
+  },
+  {
+   "id": "l49",
+   "t": 126.93,
+   "text": "The truth is"
+  },
+  {
+   "id": "l50",
+   "t": 129.05,
+   "text": "I wanna be fearless"
+  },
+  {
+   "id": "l51",
+   "t": 131.22,
+   "text": "Not afraid to say I love you"
+  },
+  {
+   "id": "l52",
+   "t": 133.89,
+   "text": "Not ashamed of dreams I pursued"
+  },
+  {
+   "id": "l53",
+   "t": 136.52,
+   "text": "(Not ashamed, I'm not ashamed of you)"
+  },
+  {
+   "id": "l54",
+   "t": 138.09,
+   "text": "With you"
+  },
+  {
+   "id": "l55",
+   "t": 139.05,
+   "text": "I am now ready to prove"
+  },
+  {
+   "id": "l56",
+   "t": 140.54,
+   "text": "Life is worth it for me too"
+  },
+  {
+   "id": "l57",
+   "t": 142.98,
+   "text": "Though the city may be cruel"
+  },
+  {
+   "id": "l58",
+   "t": 146.15,
+   "text": "(Oh it's cruel, I know it's cruel)"
+  },
+  {
+   "id": "l59",
+   "t": 146.98,
+   "text": "The truth is"
+  },
+  {
+   "id": "l60",
+   "t": 148.16,
+   "text": "I wanna be with you"
+  },
+  {
+   "id": "l61",
+   "t": 149.86,
+   "text": "Let us dive in deep deep blue"
+  },
+  {
+   "id": "l62",
+   "t": 152.15,
+   "text": "Stay on the wrong side of the moon"
+  },
+  {
+   "id": "l63",
+   "t": 154.92,
+   "text": "(Tututilila)"
+  },
+  {
+   "id": "l64",
+   "t": 155.71,
+   "text": "City blue"
+  }
+ ]
+}

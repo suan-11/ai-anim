@@ -25,6 +25,8 @@
     "new": "node scripts/anim.mjs new"
   },
   "dependencies": {
+    "dsh-any-audio": "^0.5.2",
+    "spessasynth_core": "^4.4.13",
     "three": "^0.186.1",
     "ws": "^8.18.0"
   },
