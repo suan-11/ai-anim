@@ -31,6 +31,12 @@ tasks/_dsvoice-lab/
 # ── 渲染产物（单帧、短片、成片、分块、回归日志全在 out/ 下） ──
 out/
 
+# ComfyUI 批量管线的**逐镜** mp4：由 `node tools/pipeline/batch.mjs run <job>` 重建
+# （H3 一段 5s ≈ 4 分钟），静帧 png 与拼好的 reel.mp4 才是要留的东西。
+# ComfyUI 本机地址/产物根：batch.mjs 顶部 COMFYUI / COMFYUI_OUTPUT。
+assets/comfy/*/*.mp4
+!assets/comfy/*/reel.mp4
+
 # ── 会话 / 工具临时目录 ──────────────────────────────────────
 .dsh-vision-toolkit/
 .dsh-ops/
