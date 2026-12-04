@@ -1,10 +1,11 @@
 // 三镜一条高原公路：黎明盐湖 → 正午公路 → 黄昏风暴。
 // 同一批 prompt 出 SDXL 静帧（ai-anim 可用的 plate）与 H3 视频（拼成 reel）。
+// mode: 'i2v' —— 每段视频从**自己那张静帧**起步，天空/地貌才对得上（t2v 三镜各自成片会像三个地方）。
 export default {
   name: 'desert-reel',
   task: '_desert-reel',
   image: { width: 1344, height: 768, steps: 26, cfg: 6.5, negative: 'text, watermark, people, blurry, low contrast' },
-  video: { seconds: 5, steps: 4, megapixels: 0.4, aspect: '16:9 (Widescreen)' },
+  video: { mode: 'i2v', seconds: 5, steps: 4, megapixels: 0.4, aspect: '16:9 (Widescreen)' },
   clips: [
     {
       id: 'saltflat-dawn', seed: 91001,

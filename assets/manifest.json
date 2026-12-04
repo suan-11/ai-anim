@@ -35,6 +35,27 @@
       "kind": "plate",
       "license": "AI 生成（本地 SDXL + MiniMax H3，无第三方版权）",
       "source": "tools/pipeline/batch.mjs，job desert-reel，seed 91003"
+    },
+    {
+      "id": "comfy-desert-reel-saltflat-dawn-video",
+      "path": "comfy/desert-reel/frames/saltflat-dawn",
+      "kind": "video",
+      "license": "AI 生成（本地 SDXL + MiniMax H3，无第三方版权）",
+      "source": "tools/pipeline/batch.mjs，job desert-reel，124 帧 @24fps 960×534"
+    },
+    {
+      "id": "comfy-desert-reel-road-noon-video",
+      "path": "comfy/desert-reel/frames/road-noon",
+      "kind": "video",
+      "license": "AI 生成（本地 SDXL + MiniMax H3，无第三方版权）",
+      "source": "tools/pipeline/batch.mjs，job desert-reel，124 帧 @24fps 960×534"
+    },
+    {
+      "id": "comfy-desert-reel-storm-dusk-video",
+      "path": "comfy/desert-reel/frames/storm-dusk",
+      "kind": "video",
+      "license": "AI 生成（本地 SDXL + MiniMax H3，无第三方版权）",
+      "source": "tools/pipeline/batch.mjs，job desert-reel，124 帧 @24fps 960×534"
     }
   ]
 }

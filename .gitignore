@@ -36,6 +36,9 @@ out/
 # ComfyUI 本机地址/产物根：batch.mjs 顶部 COMFYUI / COMFYUI_OUTPUT。
 assets/comfy/*/*.mp4
 !assets/comfy/*/reel.mp4
+# 引擎的视频 plate 是**帧序列**（src/kit/video.js）：一条 5s 镜头 124 张 PNG。
+# 由 batch.mjs --stage frames（或 node tools/video-frames.mjs <mp4> <dir>）重建，不进仓库。
+assets/comfy/*/frames/
 
 # ── 会话 / 工具临时目录 ──────────────────────────────────────
 .dsh-vision-toolkit/

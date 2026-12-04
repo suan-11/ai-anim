@@ -9,8 +9,8 @@ export default {
   width: 1920, height: 1080, fps: 60, scale: 1,
   style: 'flat',
   timeline: seq([
-    cut(c0, { dur: 5 }),
-    cut(c1, { dur: 5 }),
-    cut(c2, { dur: 5 }),
+    cut(c0, { dur: 5.17 }),
+    cut(c1, { dur: 5.17 }),
+    cut(c2, { dur: 5.17 }),
   ]),
 };

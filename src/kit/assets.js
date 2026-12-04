@@ -38,8 +38,8 @@ export async function loadManifest(ctx) {
   return j;
 }
 
-/** 把一个 Image 传成纹理（与 tasks 里手写的那套一致：sRGB + CLAMP） */
-function imageToTex(ctx, im) {
+/** 把一个 Image 传成纹理（与 tasks 里手写的那套一致：sRGB + CLAMP）。`video.js` 也用它。 */
+export function imageToTex(ctx, im) {
   const g = ctx.gl.ctx;
   const tex = g.createTexture();
   g.bindTexture(g.TEXTURE_2D, tex);
@@ -89,18 +89,10 @@ export async function loadAsset(ctx, id) {
  * @param {any} ctx @param {any} asset loadAsset 的返回值
  */
 export function drawAsset(ctx, asset, rect, opts = {}) {
-  const { gl, comp, lines, P } = ctx;
+  const { gl, comp } = ctx;
   const [x, y, w, h] = rect;
   if (!asset) {
-    // 占位：虚线框 + 交叉线（一眼看出「这里该有素材但没加载到」）
-    const col = [P.signal[0], P.signal[1], P.signal[2], 0.5];
-    const step = 14;
-    for (let i = 0; i < w; i += step) lines.seg(x + i, y, Math.min(x + i + step / 2, x + w), y, 1.4, col);
-    for (let i = 0; i < w; i += step) lines.seg(x + i, y + h, Math.min(x + i + step / 2, x + w), y + h, 1.4, col);
-    for (let i = 0; i < h; i += step) lines.seg(x, y + i, x, Math.min(y + i + step / 2, y + h), 1.4, col);
-    for (let i = 0; i < h; i += step) lines.seg(x + w, y + i, x + w, Math.min(y + i + step / 2, y + h), 1.4, col);
-    lines.seg(x, y, x + w, y + h, 1.2, col);
-    lines.seg(x + w, y, x, y + h, 1.2, col);
+    drawAssetPlaceholder(ctx, rect);
     return false;
   }
   const sc = Math.min(w / asset.w, h / asset.h);
@@ -110,6 +102,24 @@ export function drawAsset(ctx, asset, rect, opts = {}) {
     opacity: opts.opacity ?? 1,
   });
   return true;
+}
+
+/**
+ * 缺素材时的占位：虚线框 + 交叉线（一眼看出「这里该有素材但没加载到」）。
+ * 抽出来是为了让 `src/kit/video.js` 的视频 plate 用同一套占位语言，而不是各画各的。
+ * @param {any} ctx @param {number[]} rect [x, y, w, h]
+ */
+export function drawAssetPlaceholder(ctx, rect) {
+  const { lines, P } = ctx;
+  const [x, y, w, h] = rect;
+  const col = [P.signal[0], P.signal[1], P.signal[2], 0.5];
+  const step = 14;
+  for (let i = 0; i < w; i += step) lines.seg(x + i, y, Math.min(x + i + step / 2, x + w), y, 1.4, col);
+  for (let i = 0; i < w; i += step) lines.seg(x + i, y + h, Math.min(x + i + step / 2, x + w), y + h, 1.4, col);
+  for (let i = 0; i < h; i += step) lines.seg(x, y + i, x, Math.min(y + i + step / 2, y + h), 1.4, col);
+  for (let i = 0; i < h; i += step) lines.seg(x + w, y + i, x + w, Math.min(y + i + step / 2, y + h), 1.4, col);
+  lines.seg(x, y, x + w, y + h, 1.2, col);
+  lines.seg(x + w, y, x, y + h, 1.2, col);
 }
 
 function warn(ctx, msg) {

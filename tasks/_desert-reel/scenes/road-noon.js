@@ -1,29 +1,24 @@
 import { css } from '../../../src/core/util.js';
 import { loadAsset } from '../../../src/kit/assets.js';
+import { loadVideoPlate, drawVideoPlate } from '../../../src/kit/video.js';
 
-// 由 tools/pipeline/batch.mjs 生成：整帧贴 ComfyUI 出的静帧 + Ken Burns 缓推。
-// 每一帧都只是 f.t / f.p 的纯函数 —— 缓推由进度解出来，没有任何累积状态。
+// 由 tools/pipeline/batch.mjs 生成：整帧播 ComfyUI 视频的帧序列（按 t 取帧，任意 seek 都对）。
+// 每一帧都只是 f.t / f.p / f.lt 的纯函数 —— 没有任何累积状态。
 export default {
   id: 'desert-reel-road-noon',
 
   async setup(ctx) {
-    this.bg = await loadAsset(ctx, 'comfy-desert-reel-road-noon');
+    this.video = await loadVideoPlate(ctx, 'comfy-desert-reel-road-noon-video');
+    if (!this.video) this.bg = await loadAsset(ctx, 'comfy-desert-reel-road-noon');   // 帧序列没抽就退回静帧
   },
 
   render(ctx) {
     const { f, gl, P, text, type, comp, W, H } = ctx;
     gl.clear(ctx.out, [0, 0, 0]);
-    const bg = this.bg;
-    if (bg) {
-      const z = 1 + 0.06 * f.p;
-      const ar = W / H;
-      let uw = Math.min(bg.w, bg.h * ar), uh = uw / ar;
-      uw /= z; uh /= z;
-      const cx = 0.5 + 0.03 * f.p;
-      const du = uw / bg.w, dv = uh / bg.h;
-      const u0 = Math.min(Math.max(cx - du / 2, 0), 1 - du);
-      const v0 = Math.min(Math.max(0.5 - dv / 2, 0), 1 - dv);
-      comp.draw(gl, bg, ctx.out, { rect: [0, 0, W, H], uvRect: [u0, v0, du, dv] });
+    if (this.video) {
+      drawVideoPlate(ctx, this.video, [0, 0, W, H], f.lt, { fit: 'cover' });
+    } else if (this.bg) {
+      comp.draw(gl, this.bg, ctx.out, { rect: [0, 0, W, H] });
     }
     // 底部平滑暗带（2D 图层的 createLinearGradient，只吃常量，不读时间/IO）
     text.clear();
