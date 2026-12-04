@@ -11,7 +11,7 @@
   "mcpServers": {
     "aianim": {
       "command": "node",
-      "args": ["C:/Users/bqj10/Desktop/ai-anim/tools/mcp/aianim/server.mjs"]
+      "args": ["<仓库绝对路径>/tools/mcp/aianim/server.mjs"]
     }
   }
 }

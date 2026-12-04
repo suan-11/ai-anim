@@ -21,9 +21,9 @@ const ROOT = path.resolve(HERE, '..', '..');
 const FIXTURES = path.join(ROOT, 'tools', 'mcp', 'comfyui', 'fixtures');
 const OUT_ROOT = path.join(ROOT, 'assets', 'comfy');
 const MANIFEST = path.join(ROOT, 'assets', 'manifest.json');
-const COMFY = process.env.COMFYUI_URL ?? 'http://127.0.0.1:8188';
-const COMFY_OUT = process.env.COMFYUI_OUTPUT ?? 'C:\\AI\\ComfyUI\\output';
-const COMFY_IN = process.env.COMFYUI_INPUT ?? 'C:\\AI\\ComfyUI\\input';
+const COMFY = (process.env.COMFYUI_URL?.trim() || 'http://127.0.0.1:8188').replace(/\/+$/, '');
+const COMFY_OUT = process.env.COMFYUI_OUTPUT?.trim() || 'C:\\AI\\ComfyUI\\output';
+const COMFY_IN = process.env.COMFYUI_INPUT?.trim() || 'C:\\AI\\ComfyUI\\input';
 
 /** H3 的权重名必须和磁盘一致 —— workflow 里存的是另一批文件名，这就是要改写的原因 */
 const H3_WEIGHTS = {
@@ -31,7 +31,7 @@ const H3_WEIGHTS = {
   lora: 'minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors',
 };
 
-/** 抽帧工具（引擎不播 mp4，视频必须先摊成 PNG 序列，见 docs/ENGINE-VIDEO.md） */
+/** 抽帧工具（引擎不播 mp4，视频必须先摊成 PNG 序列，见 docs/ENGINE.md §7.5） */
 const FRAMES_TOOL = path.join(ROOT, 'tools', 'video-frames.mjs');
 
 const IMAGE_TIMEOUT = 900e3;

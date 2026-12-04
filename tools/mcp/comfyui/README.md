@@ -2,7 +2,7 @@
 
 用 Node.js 24 启动本机 ComfyUI 的 MCP stdio 服务。客户端将 `command` 设为 `node`，将 `args` 设为只含 `tools/mcp/comfyui/server.mjs` 绝对路径的数组。每行传输一条 JSON-RPC 2.0 消息，协议版本为 `2024-11-05`。工具结果位于 `result.content[0].text`，其内容为 JSON 字符串。
 
-服务连接 `http://127.0.0.1:8188`，从 `C:\AI\ComfyUI\user\default\workflows` 读取工作流，从 `C:\AI\ComfyUI\output` 读取生成文件的大小。
+服务默认连接 `http://127.0.0.1:8188`，从 `C:\AI\ComfyUI\user\default\workflows` 读取工作流，从 `C:\AI\ComfyUI\output` 读取生成文件的大小；可通过环境变量 `COMFYUI_URL`、`COMFYUI_WORKFLOWS`、`COMFYUI_OUTPUT` 分别覆盖默认地址、工作流目录与输出目录。
 
 | 工具 | 用法 |
 | --- | --- |
