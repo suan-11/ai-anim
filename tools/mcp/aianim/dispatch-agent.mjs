@@ -25,9 +25,11 @@ async function run() {
     const format = path.join(cwd, 'plan-schema.json');
     const output = path.join(cwd, 'plan.json');
     await writeFile(format, JSON.stringify(schema));
-    const child = spawn('codex', ['exec', '--ignore-user-config', '--ephemeral', '--skip-git-repo-check',
+    const cmd = process.env.ANIM_DISPATCHER_CMD || 'codex';
+    const child = spawn(cmd, ['exec', '--ignore-user-config', '--ephemeral', '--skip-git-repo-check',
       '--sandbox', 'read-only', '--output-schema', format, '-o', output, '-'],
-      { cwd, windowsHide: true, stdio: ['pipe', 'ignore', 'inherit'] });
+      { cwd, windowsHide: true, shell: process.platform === 'win32' && !/\.(exe|com)$/i.test(cmd),
+        stdio: ['pipe', 'ignore', 'inherit'] });
     child.stdin.on('error', () => {});
     child.stdin.end('你是独立制作调度者。只输出结构化分工计划，由宿主执行。禁止使用工具、代做或代报。'
       + '用户只要求查看时返回空 operations。按授权阶段拆单，每单一个执行人和可验证交付。'

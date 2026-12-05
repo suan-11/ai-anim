@@ -117,7 +117,7 @@ export function bench(id) {
     },
     overlay(ctx) {
       const {text,gl,comp,f}=ctx,c=text.ctx;text.clear();c.save();
-      c.font='500 14px "Microsoft YaHei", sans-serif';c.fillStyle='#c5d3ca';c.fillText('沙盘实验示意',32,ctx.H-24);
+      c.font='500 14px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';c.fillStyle='#c5d3ca';c.fillText('沙盘实验示意',32,ctx.H-24);
       if(f.t>=11&&f.t<13.3)c.fillText('延时',ctx.W-62,ctx.H-24);
       const a=ease(f.t,3.6,4.02)*(1-ease(f.t,5.56,5.96));
       if(a>0&&(author.name||this.logo)){
@@ -136,7 +136,7 @@ export function bench(id) {
           }
           c.beginPath();c.moveTo(16,-6);c.lineTo(25,0);c.lineTo(16,6);c.fill();
         }
-        if(author.name){c.font='600 23px "Microsoft YaHei", sans-serif';c.fillStyle='#fff2d0';c.fillText(author.name,start,8,ctx.W*.29-start);}
+        if(author.name){c.font='600 23px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';c.fillStyle='#fff2d0';c.fillText(author.name,start,8,ctx.W*.29-start);}
       }
       c.restore();text.upload();comp.draw(gl,text,ctx.out,{premult:false});
     },post:{zoom:1,shake:[0,0],ca:0,halation:0,bloom:0,grain:0,vignette:.10},

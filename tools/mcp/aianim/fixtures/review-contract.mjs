@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { ffmpegCmd } from '../../../../scripts/lib/cli/media.mjs';
 
 const base = await mkdtemp(path.join(tmpdir(), 'anim-review-test-'));
 const server = path.resolve(import.meta.dirname, '../server.mjs');
@@ -53,7 +54,8 @@ try {
   await mkdir(task, { recursive: true });
   await writeFile(path.join(task, 'brief.mjs'), 'hidden brief');
   await writeFile(path.join(task, 'FACTS.md'), 'hidden facts');
-  execFileSync('ffmpeg', ['-v','error','-f','lavfi','-i','color=s=64x64:r=4:d=1','-f','lavfi','-i',
+  const [ffmpeg, ...ffArgs] = ffmpegCmd();
+  execFileSync(ffmpeg, [...ffArgs, '-v','error','-f','lavfi','-i','color=s=64x64:r=4:d=1','-f','lavfi','-i',
     'sine=duration=1','-c:v','mpeg4','-c:a','aac','-shortest',candidate], { windowsHide: true });
   for (const [id,runtime,mediaHarness,audio,mode] of [
     ['a','alpha','media-a',true,'pass'], ['b','beta','media-b',true,'revise'],

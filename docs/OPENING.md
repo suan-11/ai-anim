@@ -56,7 +56,7 @@ node scripts/anim.mjs review <任务>
 
 ## 4. 独立开头评分
 
-按 [外部独立评审](INDEPENDENT-REVIEW.md) 另启外部 Agent CLI，用独立媒体 harness 看实际文件。先做盲看并封存。随后单独看首秒、描述主体与异常，再连续看0–3秒及声明兑现处的短片；声音启用时要实际核听。四项均从3分起评：
+单 CLI 审查者按 [CRAFT-RUBRIC.md](CRAFT-RUBRIC.md) 的模型对等规则（`Model: "inherit"`）分工；多 CLI 具备独立媒体 harness 时按 [外部独立评审](INDEPENDENT-REVIEW.md) 另启外部 Agent CLI 先做盲看并封存。随后单独看首秒、描述主体与异常，再连续看0–3秒及声明兑现处的短片；声音启用时要实际核听。四项均从3分起评：
 
 | ratings键 | 4分的证据 | 3分或以下的典型情况 |
 |---|---|---|
@@ -67,9 +67,9 @@ node scripts/anim.mjs review <任务>
 
 四项**每项≥4**，各填score、实际秒数at、具体画面依据evidence；首秒两项不得晚于1秒，另两项不得晚于3秒。还须核验兑现短片：同一个问题是否在声明时刻得到可见解释或结果，在`review.json`的`payoff: { watched, at, evidence }`中记录已观看确认、短片区间内的实际原片秒数与具体画面依据。只看开头、只读payoff描述，或后来解释的是另一个问题，都不能通过兑现核验。
 
-填写reviewer、watched:true、verdict:pass，兑现核验完整且问题清单清零后才能passed。所有观看确认都必须来自真实观看，不可为了命令变绿而填值。审查者只写本轮 `opening/review.json` 和 `independent-review.md`，不改代码、证据或签名。
+填写reviewer、watched:true、verdict:pass，兑现核验完整且问题清单清零后才能passed。所有观看确认都必须来自真实观看，不可为了命令变绿而填值。单 CLI 审查者仅可写本轮`opening/review.json`（外审模式另写`independent-review.md`），不改代码、证据或签名。
 
-这是现有8维手艺评分的附加门。具名、哈希和JSON提供可追溯性。外部 CLI、独立 harness、盲看结论与全片叙事过线另按外审报告核对。
+这是现有8维手艺评分的附加门。具名、哈希和JSON提供可追溯性，不能自动证明审查者独立或语义判断正确；多 CLI 外审下的盲看结论与全片叙事过线另按外审报告核对。
 
 ## 5. 出片规则
 

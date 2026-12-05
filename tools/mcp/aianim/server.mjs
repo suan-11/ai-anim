@@ -161,7 +161,7 @@ function reply(id, fields) {
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, ...fields }) + '\n');
 }
 
-async function handle(line, catalog, dispatcher) {
+async function handle(line, catalog, dispatcher, producer) {
   let msg;
   try { msg = JSON.parse(line); }
   catch { return reply(null, { error: { code: -32700, message: 'Parse error' } }); }
@@ -176,8 +176,10 @@ async function handle(line, catalog, dispatcher) {
     case 'initialize':
       result = { protocolVersion: '2024-11-05', capabilities: { tools: {} },
         serverInfo: { name: dispatcher ? 'aianim-dispatcher' : 'aianim-mcp', version: '0.1.0' },
-        instructions: dispatcher ? '仅调度。查看 roster 和 board 后拆单、派单或改派，制作由受派方完成。'
-          : '参与制作时先查 production_inbox，只执行派给本端的工单。用 production_report 报告开工、阻塞和交付。' };
+        ...(dispatcher || producer ? {
+          instructions: dispatcher ? '仅调度。查看 roster 和 board 后拆单、派单或改派，制作由受派方完成。'
+            : '参与制作时先查 production_inbox，只执行派给本端的工单。用 production_report 报告开工、阻塞和交付。',
+        } : {}) };
       break;
     case 'ping': result = {}; break;
     case 'tools/list': result = { tools: catalog.map(({ minutes, ...definition }) => definition) }; break;
@@ -207,7 +209,7 @@ export async function serve({ dispatcher = false, producer = false } = {}) {
   const catalog = dispatcher ? orders : [...engine, ...orders];
   const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
   for await (const line of input) {
-    if (line.trim()) void handle(line, catalog, dispatcher).catch(error => console.error(error));
+    if (line.trim()) void handle(line, catalog, dispatcher, producer).catch(error => console.error(error));
   }
 }
 

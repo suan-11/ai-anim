@@ -23,9 +23,11 @@ function invoke(peer, input) {
   }
   return new Promise((resolve, reject) => {
     const child = spawn(peer.command, peer.args, { cwd: temp, env, detached: process.platform !== 'win32',
-      windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+      windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     const chunks = [];
+    const errChunks = [];
     let bytes = 0;
+    let errBytes = 0;
     let failure;
     function abort(reason) {
       if (failure) return;
@@ -38,10 +40,19 @@ function invoke(peer, input) {
       if (bytes > 2 * 1024 * 1024) abort('Reviewer output exceeded 2 MiB');
       else chunks.push(chunk);
     });
+    child.stderr.on('data', chunk => {
+      errChunks.push(chunk);
+      errBytes += chunk.length;
+      while (errBytes > 4096 && errChunks.length > 1) errBytes -= errChunks.shift().length;
+    });
     child.once('error', err => { failure = err.message; });
     child.once('close', code => {
       clearTimeout(timer);
-      if (failure || code !== 0) return reject(Error(failure || 'Reviewer exit code ' + code));
+      if (failure || code !== 0) {
+        const stderrTail = Buffer.concat(errChunks).toString('utf8').slice(-4096).trim();
+        const msg = failure || ('Reviewer exit code ' + code + (stderrTail ? ': ' + stderrTail : ''));
+        return reject(Error(msg));
+      }
       try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
       catch { reject(Error('Reviewer stdout must contain one JSON object')); }
     });

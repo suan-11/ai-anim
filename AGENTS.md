@@ -57,16 +57,14 @@
 
 ## 0.6 做一支片子：四步两停
 
-多 Agent 制作由[独立调度者](tools/mcp/aianim/DISPATCH.md)拆单、派单和改派。制作端只读自己的 `production_inbox`，用 `production_report` 回报。
-
-**`check` 绿 ≠ 做完；外部独立评审的叙事、手艺和开头均须过线。** 手艺标准见 [`docs/CRAFT.md`](docs/CRAFT.md)，正反标杆见 [`docs/BAR.md`](docs/BAR.md)。
+**`check` 绿 ≠ 做完；手艺、开头与叙事均须过线。** 手艺标准见 [`docs/CRAFT.md`](docs/CRAFT.md)，正反标杆见 [`docs/BAR.md`](docs/BAR.md)。
 
 1. **定分镜**：写 `tasks/<任务>/brief.mjs`，跑 `node scripts/anim.mjs brief <任务>`（全绿再动手）。
-2. **风格帧 🛑**：只手写 **3 个关键段**（`hook` / `mechanism` / `close`）到成片质量；跑 `anim review <任务> --only …`，按 [外部独立评审](docs/INDEPENDENT-REVIEW.md) 过线，**停下交用户确认这 3 帧**。新片须填 `brief.opening`，真实看 `opening/opening.mp4` 并填写四项评分；正式出片检查当前证据（见 [`docs/OPENING.md`](docs/OPENING.md)）。
-3. **补全片 🛑**：用户点头后做其余段，跑 `anim review`、渲染 `--draft` 候选，外审完整盲看过线（最多 3 轮）再交用户。
+2. **风格帧 🛑**：只手写 **3 个关键段**（`hook` / `mechanism` / `close`）到成片质量；跑 `anim review <任务> --only …`，独立审查按 `docs/CRAFT-RUBRIC.md` 与 `docs/OPENING.md` 过线，**停下交用户确认这 3 帧**。新片须填 `brief.opening`，真实看 `opening/opening.mp4` 并填四项评分；正式出片校验当前证据。
+3. **补全片 🛑**：用户点头后做其余段，跑 `anim review`、先盲看叙事四问再核对手艺（最多 3 轮）→ 出 `--draft` 交用户。
 4. **定稿**：用户确认后再全渲染。
 
-> 写场景前先跑 `anim cues <任务>` 取段内词点与切点归零线；改完先跑 0.5s `node tools/scene-harness.mjs <任务>`（离线版面 + 切点缩放预检）再开 Chrome；外审用**另外的 Agent CLI + 独立媒体 harness**，先盲看候选再给分镜和机器读数；同 CLI 子代理不算。防返工细则见 [`docs/CRAFT.md`](docs/CRAFT.md) §8。
+> 写场景前跑 `anim cues <任务>` 取词点与归零线；改完先跑 0.5s `node tools/scene-harness.mjs <任务>` 再开 Chrome。审查双轨：单 CLI 用同档只读子代理（`Model: "inherit"`）；多 CLI / 多 Agent 用[外审](docs/INDEPENDENT-REVIEW.md)与[调度](tools/mcp/aianim/DISPATCH.md)；防返工见 [`docs/CRAFT.md`](docs/CRAFT.md) §8。
 
 ---
 
@@ -689,9 +687,9 @@ node scripts/anim.mjs check <任务>
 11.6 **每一秒都有东西看**：`check` 的事件密度（最长静止 ≤3.5s、稀薄窗口 ≤25%）；补**大面积持续运动**，别补 2px 游标。
 11.7 提交前钩子：`tools/install-git-hooks.mjs` 装一次，`git commit` 会对改到的任务跑 `anim report`；绕过 `--no-verify`。
 11.8 机器判据过了之后，人再过一遍 `docs/RULES.md`（R/Q/S/C/P 十二条判例准则）。
-12. **自检最多 3 轮**，3 轮不过就交人；发布前用 [外部独立评审](docs/INDEPENDENT-REVIEW.md) 核对当前候选，交回按时间码排序的问题清单 + 证据。
+12. **自检最多 3 轮**，3 轮不过就交人；发布前按双轨派独立审查（单 CLI 用同档只读子代理 `Model: "inherit"`，多 CLI 用[外部独立评审](docs/INDEPENDENT-REVIEW.md)盲看当前候选），交回按时间码排序的问题清单 + 证据。
 13. **豁免要留痕**：写了 `layout.allowOverlap` 或 交叠段的 `world: false`，就要有 `tasks/<任务>/waivers.json` 记录（judge + guard + reason）。`check` 报「无痕豁免」时**补记录**，不是补一句解释；收尾「判据分层」行里 **Floor 必须是 0**（reflex 请用 `--strict` 再跑一次）。读法：`docs/WAIVERS.md`。
-14. **风格与手艺过线**：讲解片需跑 `anim review <任务>` 产出评审包，由外部 Agent 按 [独立评审规章](docs/INDEPENDENT-REVIEW.md) 盲看，并按 `docs/CRAFT-RUBRIC.md` 评分过线；`node tools/lint-craft.mjs <任务>` 在主角段上无发现（`anim brief` 全绿）。
+14. **风格与手艺过线**：讲解片需跑 `anim review <任务>` 产出评审包，单 CLI 由**独立审查者**按 `docs/CRAFT-RUBRIC.md`（并核对叙事四问）评分过线，多 CLI 按[独立评审规章](docs/INDEPENDENT-REVIEW.md)盲看并评分过线；`node tools/lint-craft.mjs <任务>` 在主角段上无发现（`anim brief` 全绿）。
 
 ### 出问题时按这个顺序查
 

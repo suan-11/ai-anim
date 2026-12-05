@@ -22,8 +22,8 @@ node scripts/anim.mjs video demo       # 出成片（先用 --draft 审节奏，
 **`check` 绿 ≠ 做完；按评分表过线才算。** 手艺标准见 `docs/CRAFT.md`，正反标杆见 `docs/BAR.md`：
 
 1. **定分镜**：写 `tasks/<任务>/brief.mjs`，跑 `node scripts/anim.mjs brief <任务>` 全绿。
-2. **风格帧 🛑**：只手写 **3 个关键段**（`hook` / `mechanism` / `close`）到成片质量；跑 `anim review <任务> --only …`，按 `docs/INDEPENDENT-REVIEW.md` 用外部 Agent CLI 与独立媒体 harness 盲看，叙事、手艺与开头均过线，**停下等用户看这 3 帧**。
-3. **补全片 🛑**：用户点头后做其余段，跑 `anim review`、渲染 `--draft` 候选，外审完整盲看过线（最多 3 轮）再交用户。
+2. **风格帧 🛑**：只手写 **3 个关键段**（`hook` / `mechanism` / `close`）到成片质量；跑 `anim review <任务> --only …`，单 CLI 派同档只读审查者（`Model: "inherit"`）按 `docs/CRAFT-RUBRIC.md` 与 `docs/OPENING.md` 评分过线，多 CLI 按 `docs/INDEPENDENT-REVIEW.md` 外部盲看过线，**停下等用户看这 3 帧**。
+3. **补全片 🛑**：用户点头后做其余段，跑 `anim review`（及 `--draft` 候选），手艺、开头与叙事四问均过线（最多 3 轮）→ `--draft` 交用户。
 4. **定稿**：用户确认后去掉 `--draft` 全渲染。
 
 模板参数与默认值：`node scripts/anim.mjs shots [名字]`（唯一权威）。
