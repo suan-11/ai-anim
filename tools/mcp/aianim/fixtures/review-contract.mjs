@@ -4,8 +4,11 @@ import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ffmpegCmd } from '../../../../scripts/lib/cli/media.mjs';
+import { resolveDesktopLauncher } from '../desktop-harness.mjs';
+import { applyDispatchPlan, productionCall } from '../production.mjs';
 import { atomicJson } from '../review-broker.mjs';
 import { spawnCommand } from '../spawn-cmd.mjs';
 
@@ -70,7 +73,11 @@ try {
       ...(mode === 'unverified' && { video: false }) }));
     execFileSync(process.execPath, [registry, 'register', manifest], { env, windowsHide: true });
   }
-  assert.equal((await rpc('a','tools/list',{})).tools.length >= 10, true);
+  const soloTools = (await rpc('a','tools/list',{})).tools.map(t => t.name);
+  assert.equal(soloTools.length, 10);
+  assert.equal(soloTools.includes('production_inbox'), false);
+  assert.equal(soloTools.includes('production_report'), false);
+  await assert.rejects(call('a', 'production_inbox', {}), /Unknown tool/);
   const entries = (await call('a','review_harnesses',{})).harnesses;
   assert.equal(entries.length, 9);
   assert.equal(entries.find(h => h.id === 'aa-installed').reviews, false);
@@ -160,6 +167,12 @@ try {
   const managerTools = (await rpc('dispatcher','tools/list',{})).tools.map(t => t.name);
   assert.equal(managerTools.length, 4);
   assert.ok(managerTools.every(t => t.startsWith('dispatch_')));
+  const makerTools = (await rpc('maker-b','tools/list',{})).tools.map(t => t.name);
+  assert.ok(makerTools.includes('production_inbox') && makerTools.includes('production_report'));
+  assert.equal(makerTools.includes('review_request'), false);
+  const missingProducer = spawnSync(process.execPath, [server, '--producer'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(missingProducer.status, 1);
+  assert.match(missingProducer.stderr, /--producer/);
   await assert.rejects(call('maker-b','dispatch_assign',order),/Unknown tool/);
   await assert.rejects(call('maker-b','review_request',args()),/Unknown tool/);
   await assert.rejects(dispatch('video',{task:'test'}),/Unknown tool/);
@@ -175,9 +188,52 @@ try {
   await assert.rejects(send('b',4,'running'),/unavailable/);
   await send('a',4,'running');
   await send('a',5,'done');
-  assert.equal((await dispatch('dispatch_board',{task:'test'}))[0].state,'done');
+  const boardRows = await dispatch('dispatch_board',{task:'test'});
+  assert.equal(boardRows[0].state,'done');
+  assert.ok(boardRows[0].created_at && boardRows[0].updated_at);
+  assert.equal(boardRows[0].events.length, 6);
+  assert.deepEqual(boardRows[0].events.map(e => `${e.action}:${e.state}`),
+    ['assign:assigned','report:running','report:blocked','reassign:assigned','report:running','report:done']);
+  assert.equal(boardRows[0].events[2].note, 'fixture evidence');
+  const dbCheck = new DatabaseSync(path.join(base, 'out', '_production', 'board.sqlite'));
+  try { assert.equal(dbCheck.prepare('PRAGMA journal_mode').get().journal_mode, 'wal'); }
+  finally { dbCheck.close(); }
   assert.equal((await submit('a',args({reviewer:'b'}))).status,'pending');
   assert.match((await call('a','review_result',{requestId:request.requestId})).reason, /assigned to production/);
+  const prevReg = process.env.ANIM_REVIEW_REGISTRY;
+  process.env.ANIM_REVIEW_REGISTRY = env.ANIM_REVIEW_REGISTRY;
+  try {
+    await assert.rejects(applyDispatchPlan(base, 'guard', [null]), /Invalid dispatch operation/);
+    await assert.rejects(applyDispatchPlan(base, 'guard', [{ kind: 'assign', id: 123, assignee: 'a', brief: 'x', deliverable: 'y' }]), /Invalid order id/);
+    await assert.rejects(applyDispatchPlan(base, 'guard', [{ kind: 'reassign', id: 'o1', assignee: 'a', revision: 0, reason: 'r' }]), /positive integer revision/);
+    const legacyRoot = path.join(base, 'legacy-root');
+    await mkdir(path.join(legacyRoot, 'out', '_production'), { recursive: true });
+    const legacyDb = new DatabaseSync(path.join(legacyRoot, 'out', '_production', 'board.sqlite'));
+    legacyDb.exec(`CREATE TABLE orders(task TEXT, id TEXT, assignee TEXT NOT NULL, brief TEXT NOT NULL, deliverable TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'assigned', revision INTEGER NOT NULL DEFAULT 1, note TEXT NOT NULL DEFAULT '', PRIMARY KEY(task,id));
+      INSERT INTO orders(task,id,assignee,brief,deliverable) VALUES('old','o1','a','b','d');`);
+    legacyDb.close();
+    const migrated = await productionCall('dispatch_board', { task: 'old' }, { dispatcher: true, root: legacyRoot });
+    assert.equal(migrated.length, 1);
+    assert.equal(migrated[0].created_at, '');
+    assert.deepEqual(migrated[0].events, []);
+  } finally {
+    if (prevReg === undefined) delete process.env.ANIM_REVIEW_REGISTRY;
+    else process.env.ANIM_REVIEW_REGISTRY = prevReg;
+  }
+  const wbDir = path.join(base, 'wb-override');
+  const wbCli = path.join(wbDir, 'versions', '1.2.3-rc.1', 'resources', 'app.asar.unpacked', 'cli', 'dist', 'codebuddy-lite-wb.mjs');
+  await mkdir(path.dirname(wbCli), { recursive: true });
+  await writeFile(path.join(wbDir, 'activation.record'), '1.0.0\n  1.2.3-rc.1  \n');
+  await writeFile(wbCli, '// stub');
+  assert.equal((await resolveDesktopLauncher('workbuddy', 'version', { ANIM_WORKBUDDY_DIR: wbDir })).prefix[0], wbCli);
+  const dshDir = path.join(base, 'dsh-override');
+  await mkdir(dshDir, { recursive: true });
+  const dshExe = path.join(dshDir, 'dsh.exe');
+  const dshCli = path.join(dshDir, 'cli.js');
+  await writeFile(dshExe, 'stub');
+  await writeFile(dshCli, '// stub');
+  assert.equal((await resolveDesktopLauncher('deepseek-harness', 'version', { ANIM_DSH_EXE: dshExe, ANIM_DSH_CLI: dshCli })).exe, dshExe);
+  await assert.rejects(resolveDesktopLauncher('workbuddy', 'version', { ANIM_WORKBUDDY_DIR: path.join(base, 'missing-wb') }), /review-registry\.mjs register/);
   const rollback = `import {applyDispatchPlan} from ${JSON.stringify(new URL('../production.mjs',import.meta.url).href)};
     await applyDispatchPlan(process.env.ANIM_REVIEW_ROOT,'rollback',[
       {kind:'assign',id:'one',assignee:'a',brief:'first',deliverable:'output'},

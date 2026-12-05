@@ -149,7 +149,9 @@ function validArgs(schema, args) {
       case 'segments': return Number.isSafeInteger(value) && value > 0;
       default: {
         const field = schema.properties[key];
-        if (field.type === 'integer') return Number.isSafeInteger(value) && value >= field.minimum;
+        if (field.type === 'integer') {
+          return Number.isSafeInteger(value) && value >= (field.minimum ?? -Infinity) && value <= (field.maximum ?? Infinity);
+        }
         return field.type === 'string' && typeof value === 'string' && value.trim().length >= (field.minLength ?? 1)
           && value.length <= (field.maxLength ?? Infinity) && (!field.pattern || new RegExp(field.pattern).test(value));
       }
@@ -204,7 +206,8 @@ async function handle(line, catalog, dispatcher, producer) {
 }
 
 export async function serve({ dispatcher = false, producer = false } = {}) {
-  const orders = productionTools(tool, task, dispatcher);
+  const orders = dispatcher ? productionTools(tool, task, true)
+    : producer ? productionTools(tool, task, false) : [];
   const engine = producer ? engineCatalog.filter(t => t.name !== 'review_request') : engineCatalog;
   const catalog = dispatcher ? orders : [...engine, ...orders];
   const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -214,6 +217,14 @@ export async function serve({ dispatcher = false, producer = false } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  if (process.argv[2] === '--producer') process.env.ANIM_REVIEW_CALLER = process.argv[3] ?? '';
-  await serve({ producer: process.argv[2] === '--producer' });
+  const producer = process.argv[2] === '--producer';
+  if (producer) {
+    const callerId = process.argv[3]?.trim() ?? '';
+    if (!callerId) {
+      console.error('Usage: node tools/mcp/aianim/server.mjs --producer <registered-harness-id>');
+      process.exit(1);
+    }
+    process.env.ANIM_REVIEW_CALLER = callerId;
+  }
+  await serve({ producer });
 }
