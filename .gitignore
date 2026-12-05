@@ -91,6 +91,11 @@ tasks/wave-preview/
 #   （`jfa-cover` 的单镜头直接 import ../jfa/scenes/*，两个必须一起挡）
 tasks/jfa/
 tasks/jfa-cover/
+# · 认知噪声科普片（Oprea & Woodford；本地制作中，只留本地）+ 它的封面任务
+tasks/cognitive-noise/
+tasks/cognitive-noise-cover/
+# · 语音锚定/配音验证片（本地验证任务，只留本地）
+tasks/voice-pin-proof/
 
 # 只服务上面那几支片子的配乐脚本，跟着片子一起留在本地。
 scripts/make-sodium-audio.mjs
