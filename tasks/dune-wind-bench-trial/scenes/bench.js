@@ -26,7 +26,7 @@ function sandMap(T) {
   c.putImageData(pixels,0,0);
   const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;return tex;
 }
-export function bench(id) {
+export function bench(id, baseAt = 0) {
   return makeThreeShot(id,{
     camera:{pos:[-0.2,2.25,8.8],target:[0,.92,0],fov:32}, background:'cover',
     async setup(ctx,{THREE:T,scene}){
@@ -92,7 +92,7 @@ export function bench(id) {
       }
     },
     update(ctx,api){
-      const t=ctx.f.t,r=peak(t),geo=this.surface.geometry,pos=geo.attributes.position;
+      const t=baseAt+ctx.f.lt,r=peak(t),geo=this.surface.geometry,pos=geo.attributes.position;
       for(let i=0;i<pos.count;i++) pos.setY(i,height(pos.getX(i),pos.getZ(i),r));
       pos.needsUpdate=true;geo.computeVertexNormals();
       this.pointer.position.y=1.63+(1-ease(t,.04,.78))*.31;
@@ -116,10 +116,10 @@ export function bench(id) {
       api.setCamera(camera);
     },
     overlay(ctx) {
-      const {text,gl,comp,f}=ctx,c=text.ctx;text.clear();c.save();
+      const {text,gl,comp,f}=ctx,c=text.ctx,t=baseAt+f.lt;text.clear();c.save();
       c.font='500 14px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';c.fillStyle='#c5d3ca';c.fillText('沙盘实验示意',32,ctx.H-24);
-      if(f.t>=11&&f.t<13.3)c.fillText('延时',ctx.W-62,ctx.H-24);
-      const a=ease(f.t,3.6,4.02)*(1-ease(f.t,5.56,5.96));
+      if(t>=11&&t<13.3)c.fillText('延时',ctx.W-62,ctx.H-24);
+      const a=ease(t,3.6,4.02)*(1-ease(t,5.56,5.96));
       if(a>0&&(author.name||this.logo)){
         c.globalAlpha=a;c.translate(ctx.W*.68+(1-a)*18,ctx.H*.35);
         let start=48;
@@ -128,7 +128,7 @@ export function bench(id) {
           const w=this.logo.width*scale,h=this.logo.height*scale;
           c.drawImage(this.logo,0,-h/2,w,h);start=w+12;
         }else{
-          const form=ease(f.t,3.6,4.45);
+          const form=ease(t,3.6,4.45);
           for(let i=0;i<36;i++){
             const az=i*Math.PI/18+(1-form)*2.4,rad=16+(1-form)*(14+8*Math.sin(i*2.7));
             c.fillStyle=i%4?'#fbd197':'#fe8756';c.beginPath();

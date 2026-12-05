@@ -12,7 +12,13 @@ const evidence = [{ second: 0.1, observation: 'Fixture observation' }];
 if (input.phase === 'blind') {
   assert.equal(Object.hasOwn(input, 'brief'), false);
   assert.equal(Object.hasOwn(input, 'facts'), false);
-  if (process.argv[2] === 'broken') console.log('incomplete');
+  if (process.argv[2] === 'exit-err') {
+    process.stderr.write('simulated adapter failure\n');
+    process.exit(2);
+  }
+  if (process.argv[2] === 'bad-blind') {
+    console.log(JSON.stringify({ status: 'observed', cliVersion: 'fixture', watchedFull: false }));
+  } else if (process.argv[2] === 'broken') console.log('incomplete');
   else console.log(JSON.stringify({ status: 'observed', cliVersion: 'fixture', model: 'fixture', session: String(process.pid),
     playback: 'synthetic protocol fixture', watchedFull: true, mutedWithoutCaptions: true, listenedSeparately: input.audio,
     question: 'fixture', subject: 'fixture', confusion: 'fixture', causality: 'fixture', conclusion: 'fixture', evidence }));

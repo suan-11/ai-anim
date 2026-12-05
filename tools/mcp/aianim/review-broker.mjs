@@ -11,6 +11,16 @@ export const root = path.resolve(process.env.ANIM_REVIEW_ROOT || path.resolve(im
 const jobs = path.join(root, 'out', '_harness-reviews');
 const worker = fileURLToPath(new URL('./review-worker.mjs', import.meta.url));
 const caller = () => process.env.ANIM_REVIEW_CALLER;
+const samePath = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+function isProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; }
+  catch (err) { return err.code === 'EPERM'; }
+}
+function reviewTimeoutMs() {
+  const value = Number(process.env.ANIM_REVIEW_TIMEOUT_MS);
+  return Number.isFinite(value) && value > 0 ? value : 30 * 60_000;
+}
 const uuid = { type: 'string', pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' };
 const shortText = maxLength => ({ type: 'string', minLength: 1, maxLength });
 export function reviewTools(tool, task) {
@@ -39,11 +49,27 @@ export async function atomicJson(file, data, exclusive = false) {
 export const readJson = async file => JSON.parse(await readFile(file, 'utf8'));
 
 async function result(dir) {
-  const job = await readJson(path.join(dir, 'job.json'));
+  let job;
+  try { job = await readJson(path.join(dir, 'job.json')); }
+  catch (err) {
+    if (err.code === 'ENOENT') throw Error('Unknown review requestId: ' + path.basename(dir));
+    throw err;
+  }
   if (job.author !== caller()) throw Error('Review belongs to a different caller');
-  let receipt;
-  try { receipt = await readJson(path.join(dir, 'result.json')); }
-  catch (err) { if (err.code !== 'ENOENT') throw err; }
+  const readReceipt = async () => {
+    try { return await readJson(path.join(dir, 'result.json')); }
+    catch (err) { if (err.code !== 'ENOENT') throw err; return null; }
+  };
+  let receipt = await readReceipt();
+  if (!receipt) {
+    let workerMeta = null;
+    try { workerMeta = await readJson(path.join(dir, 'worker.json')); }
+    catch (err) { if (err.code !== 'ENOENT') throw err; }
+    if (workerMeta?.pid && !isProcessAlive(workerMeta.pid)) {
+      receipt = await readReceipt();
+      if (!receipt) return { requestId: job.requestId, status: 'pending', reason: 'Review worker exited without writing a sealed result' };
+    }
+  }
   if (receipt) {
     if (receipt.status === 'pass' || receipt.status === 'revise') {
       if (participants(root, job.task).some(p => p.runtime === receipt.runtime || p.media === receipt.mediaHarness))
@@ -63,8 +89,10 @@ async function candidateFile(task, candidate) {
   const dir = await realpath(path.join(out, task));
   const file = await realpath(path.resolve(dir, candidate));
   const relative = path.relative(dir, file);
-  if (dir !== path.join(out, task) || relative.startsWith('..' + path.sep) || path.isAbsolute(relative) ||
-      path.extname(file).toLowerCase() !== '.mp4' || !(await stat(file)).isFile()) throw Error('Candidate outside task or invalid file');
+  if (!samePath(dir, path.join(out, task)) || !relative || relative === '..' || relative.startsWith('..' + path.sep) ||
+      path.isAbsolute(relative) || path.extname(file).toLowerCase() !== '.mp4' || !(await stat(file)).isFile()) {
+    throw Error('Candidate outside task or invalid file');
+  }
   return file;
 }
 
@@ -88,7 +116,7 @@ export async function runReviewTool(name, args) {
   const independent = all.filter(h => h.command && h.video !== false && h.runtime !== author.runtime && h.mediaHarness !== author.mediaHarness &&
     !crew.some(p => p.runtime === h.runtime || p.media === h.mediaHarness) &&
     (!args.reviewer || h.id === args.reviewer));
-  const job = { ...identity, peers: independent, requestId: args.requestId, deadline: Date.now() + 30 * 60_000 };
+  const job = { ...identity, peers: independent, requestId: args.requestId, deadline: Date.now() + reviewTimeoutMs() };
   try { await atomicJson(jobFile, job, true); }
   catch (err) {
     if (err.code !== 'EEXIST') throw err;
@@ -106,6 +134,7 @@ export async function runReviewTool(name, args) {
     try {
       const child = spawn(process.execPath, [worker, dir], { detached: true, windowsHide: true, stdio: 'ignore' });
       await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
+      await atomicJson(path.join(dir, 'worker.json'), { pid: child.pid, startedAt: Date.now() });
       child.unref();
     } catch (err) { await pending(err.message); }
   }
