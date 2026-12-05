@@ -73,11 +73,22 @@ try {
       ...(mode === 'unverified' && { video: false }) }));
     execFileSync(process.execPath, [registry, 'register', manifest], { env, windowsHide: true });
   }
+  const soloInit = await rpc('a', 'initialize', {});
+  assert.equal(soloInit.serverInfo.name, 'aianim-mcp');
+  assert.equal(soloInit.instructions, undefined);
+  const makerInit = await rpc('maker-a', 'initialize', {});
+  assert.equal(makerInit.serverInfo.name, 'aianim-mcp');
+  assert.match(makerInit.instructions, /production_inbox/);
+  assert.match(makerInit.instructions, /production_report/);
+  const dispInit = await rpc('dispatcher', 'initialize', {});
+  assert.equal(dispInit.serverInfo.name, 'aianim-dispatcher');
+  assert.match(dispInit.instructions, /仅调度/);
   const soloTools = (await rpc('a','tools/list',{})).tools.map(t => t.name);
   assert.equal(soloTools.length, 10);
   assert.equal(soloTools.includes('production_inbox'), false);
   assert.equal(soloTools.includes('production_report'), false);
   await assert.rejects(call('a', 'production_inbox', {}), /Unknown tool/);
+  await assert.rejects(call('a', 'video', { task: 'test', segments: 0 }), /Invalid arguments/);
   const entries = (await call('a','review_harnesses',{})).harnesses;
   assert.equal(entries.length, 9);
   assert.equal(entries.find(h => h.id === 'aa-installed').reviews, false);
@@ -174,6 +185,7 @@ try {
   assert.equal(missingProducer.status, 1);
   assert.match(missingProducer.stderr, /--producer/);
   await assert.rejects(call('maker-b','dispatch_assign',order),/Unknown tool/);
+  await assert.rejects(call('maker-b','production_report',{task:'test',id:'narration',revision:0,state:'running',note:'x'}),/Invalid arguments/);
   await assert.rejects(call('maker-b','review_request',args()),/Unknown tool/);
   await assert.rejects(dispatch('video',{task:'test'}),/Unknown tool/);
   await assert.rejects(dispatch('production_report',{}),/Unknown tool/);

@@ -1,10 +1,16 @@
 # aianim-mcp
 
-通过 MCP 客户端调用 ai-anim 的任务列表、预检、渲染和音频命令。服务器使用 Node.js 24 内置模块，从脚本自身的位置定位仓库。子进程在仓库根目录执行，使用 PATH 中的 `node` 和引擎现有的运行环境。
+通过 MCP 客户端调用 ai-anim 的任务列表、预检、渲染、音频、调度与跨 harness 评审命令。服务器使用 **Node.js ≥ 22.13** 内置模块（含 `node:sqlite`，CI 运行在 Node 24），从脚本自身位置定位仓库；引擎 CLI 子进程在仓库根目录执行，使用 `PATH` 中的 `node`。
 
-## 连接
+## 连接与启动模式
 
-在支持 stdio 的 MCP 客户端中添加以下配置。仓库位置有变化时，更新脚本的绝对路径。
+在支持 stdio 的 MCP 客户端中添加以下配置（仓库位置有变化时更新脚本绝对路径）。按启动入口与参数分为三种隔离模式：
+
+| 模式 | 启动参数 | `serverInfo.name` | `initialize.instructions` | 暴露工具 |
+|---|---|---|---|---|
+| **单人创作**（默认） | `tools/mcp/aianim/server.mjs` | `aianim-mcp` | 不附加 | 引擎 7 项 + 外审 3 项（无 `production_*`） |
+| **多端制作** | `tools/mcp/aianim/server.mjs --producer <注册ID>` | `aianim-mcp` | 提示先查 `production_inbox` 并用 `production_report` 回报 | 引擎 7 项 + `review_harnesses`/`review_result` + `production_inbox`/`production_report`（缺 ID 启动即退出 1） |
+| **独立调度** | `tools/mcp/aianim/dispatcher-server.mjs` | `aianim-dispatcher` | 仅调度原则 | 仅 `dispatch_roster`、`dispatch_assign`、`dispatch_reassign`、`dispatch_board` |
 
 ```json
 {
@@ -23,7 +29,7 @@
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"still","arguments":{"task":"_style-sampler","times":[1.5]}}}
 ```
 
-## 工具
+## 引擎工具
 
 从成功响应中读取 `JSON.parse(result.content[0].text)`。任务名允许 ASCII 字母、数字、下划线、点和连字符，首字符不能是点。
 
@@ -39,14 +45,24 @@
 
 子进程的原始输出合并 stdout 和 stderr，展示上限为 8000 字符，超长时保留开头和结尾。非零退出返回 `isError: true`、`ok: false` 和实际退出码。超时终止进程树并返回 `error: "timeout"`。客户端自身的请求时限也需覆盖预期渲染时长。
 
-## 跨 harness 评审
+## 环境变量
 
-多 Agent 制作使用[独立调度者](DISPATCH.md)。制作端通过 `--producer <注册ID>` 绑定身份，只接收和回报本人的工单。
+| 变量 | 用途 | 默认值 |
+|---|---|---|
+| `ANIM_REVIEW_CALLER` | 绑定当前连接的已注册 harness ID（`--producer` 会自动写入） | 未绑定 |
+| `ANIM_REVIEW_REGISTRY` | harness 注册清单目录 | `~/.ai-anim/harnesses` |
+| `ANIM_REVIEW_ROOT` | 覆盖产物根目录（测试夹具用） | 仓库根目录 |
+| `ANIM_REVIEW_TIMEOUT_MS` | 外部盲看+揭盲 worker 超时（毫秒） | `1800000`（30 分钟） |
+| `ANIM_DISPATCHER_CMD` | `dispatch-agent.mjs` 启动的调度 CLI 命令（支持 `.cmd`/`.bat`） | `codex` |
+| `ANIM_DISPATCHER_TIMEOUT_MS` | `dispatch-agent.mjs` 超时（毫秒） | `600000`（10 分钟） |
+| `ANIM_DSH_DIR` / `ANIM_DSH_EXE` / `ANIM_DSH_CLI` | 覆盖 DeepSeek Harness 桌面安装路径 | Windows `%LOCALAPPDATA%\Programs\DeepSeek Harness` |
+| `ANIM_WORKBUDDY_DIR` / `ANIM_WORKBUDDY_CLI` | 覆盖 WorkBuddy 桌面安装路径或 CLI 脚本 | Windows `%LOCALAPPDATA%\Programs\WorkBuddy` |
 
-`review_harnesses` 查看注册表，`review_request` 自动选取或点名独立评审，`review_result` 读取带时间码的盲看笔记和叙事判定。注册、连接身份、两阶段协议和回归命令见 [跨 harness 评审](REVIEW.md)。
+## 跨 harness 评审与调度
 
-## 本地验收
+- 多 Agent 分工调度见 [制作调度](DISPATCH.md)。
+- 跨 CLI 独立评审协议（双轨制下与单 CLI 子代理轨并存，总则见 [外部独立评审](../../../docs/INDEPENDENT-REVIEW.md)）见 [跨 harness 评审](REVIEW.md)。
 
-使用 Node.js 24 的临时 stdio 客户端，逐条解析响应并核对请求 ID。已验证语法检查、初始化、初始化通知、工具枚举、ping，以及 `list_tasks`、`still`、`check`、`scene_harness` 的真实调用。`_style-sampler` 的 1.5 秒帧写到 `out/_style-sampler/stills/f_0001.500.png`。`check` 的警告数按规定的行首统计，引擎跳过的审计可在原始输出中查看。
+## 离线契约回归
 
-`say`、`mix`、`video` 的真实调用、旧 CLI 文本回退及超时终止路径均待验证。
+运行 `node tools/mcp/aianim/fixtures/review-contract.mjs`（已登记为 `tools/regress-all.mjs --ci` 中的 `unit:mcp-review`）验收三模式 `initialize`/`tools/list` 隔离、`list_tasks`/边界参数、跨 harness 盲看封存与揭盲、Windows `.cmd` / 含空格路径无 `DEP0190` 启动、worker 异常退出即时探测、SQLite `WAL` 模式与 `order_events` 审计流水及桌面路径覆盖逻辑。
