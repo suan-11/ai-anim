@@ -1,0 +1,6 @@
+[
+  {"t_start":0,"t_end":3,"intensity":4,"info_density":2,"resistance":0.3,"attention_target":"single_anchor","beat_role":"pressure"},
+  {"t_start":3,"t_end":6,"intensity":2,"info_density":1,"resistance":0.72,"attention_target":"single_anchor","beat_role":"hold"},
+  {"t_start":6,"t_end":11,"intensity":5,"info_density":3,"resistance":0.16,"attention_target":"single_anchor","beat_role":"release"},
+  {"t_start":11,"t_end":17,"intensity":2,"info_density":2,"resistance":0.28,"attention_target":"single_anchor","beat_role":"residue"}
+]
