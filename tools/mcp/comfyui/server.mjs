@@ -5,8 +5,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { convertWorkflow } from './workflow-to-api.mjs';
 
-const workflows = path.resolve('C:/AI/ComfyUI/user/default/workflows');
-const outputDir = path.resolve('C:/AI/ComfyUI/output');
+const baseUrl = (process.env.COMFYUI_URL?.trim() || 'http://127.0.0.1:8188').replace(/\/+$/, '');
+const workflows = path.resolve(process.env.COMFYUI_WORKFLOWS?.trim() || 'C:/AI/ComfyUI/user/default/workflows');
+const outputDir = path.resolve(process.env.COMFYUI_OUTPUT?.trim() || 'C:/AI/ComfyUI/output');
+const outputPrefix = outputDir.endsWith(path.sep) ? outputDir : outputDir + path.sep;
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const string = { type: 'string' };
 const positiveInt = { type: 'integer', minimum: 1 };
@@ -22,7 +24,7 @@ async function request(route, body, timeout = 30000) {
   if (body) Object.assign(options, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
-  const res = await fetch('http://127.0.0.1:8188' + route, options);
+  const res = await fetch(baseUrl + route, options);
   const raw = await res.text();
   if (!res.ok) throw new Error(raw || res.statusText);
   return raw ? JSON.parse(raw) : {};
@@ -123,7 +125,7 @@ async function waitForImages(id) {
       for (const { filename, subfolder, type } of files) {
         if (type !== 'output') continue;
         const file = path.resolve(outputDir, subfolder || '', filename);
-        if (!file.startsWith(outputDir + path.sep)) throw new Error('Unexpected output path: ' + file);
+        if (!file.startsWith(outputPrefix)) throw new Error('Unexpected output path: ' + file);
         images.push(await describeImage(file, filename));
       }
       if (!images.length) throw new Error('No output images in history');
