@@ -1,0 +1,5 @@
+{
+  "id": "codex-studio",
+  "runtime": "codex",
+  "mediaHarness": "ai-anim-renderer"
+}

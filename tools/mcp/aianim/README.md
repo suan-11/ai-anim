@@ -39,6 +39,12 @@
 
 子进程的原始输出合并 stdout 和 stderr，展示上限为 8000 字符，超长时保留开头和结尾。非零退出返回 `isError: true`、`ok: false` 和实际退出码。超时终止进程树并返回 `error: "timeout"`。客户端自身的请求时限也需覆盖预期渲染时长。
 
+## 跨 harness 评审
+
+多 Agent 制作使用[独立调度者](DISPATCH.md)。制作端通过 `--producer <注册ID>` 绑定身份，只接收和回报本人的工单。
+
+`review_harnesses` 查看注册表，`review_request` 自动选取或点名独立评审，`review_result` 读取带时间码的盲看笔记和叙事判定。注册、连接身份、两阶段协议和回归命令见 [跨 harness 评审](REVIEW.md)。
+
 ## 本地验收
 
 使用 Node.js 24 的临时 stdio 客户端，逐条解析响应并核对请求 ID。已验证语法检查、初始化、初始化通知、工具枚举、ping，以及 `list_tasks`、`still`、`check`、`scene_harness` 的真实调用。`_style-sampler` 的 1.5 秒帧写到 `out/_style-sampler/stills/f_0001.500.png`。`check` 的警告数按规定的行首统计，引擎跳过的审计可在原始输出中查看。
