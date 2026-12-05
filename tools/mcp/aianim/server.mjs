@@ -3,6 +3,11 @@ import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { stripVTControlCharacters } from 'node:util';
+import { pathToFileURL } from 'node:url';
+
+import { reviewTools, runReviewTool, root as productionRoot } from './review-broker.mjs';
+import { productionTools, productionCall } from './production.mjs';
+import { terminate } from './terminate.mjs';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 const cli = 'scripts/anim.mjs';
@@ -19,7 +24,8 @@ function tool(name, description, properties, minutes, required = Object.keys(pro
   return { name, description, inputSchema, minutes };
 }
 
-const catalog = [
+const engineCatalog = [
+  ...reviewTools(tool, task),
   tool('list_tasks', '列出引擎任务及元数据', {}, 5),
   tool('check', '试渲染并提取警告与错误', { task }, 5),
   tool('scene_harness', '离线预检版面与切点', { task }, 5),
@@ -32,19 +38,6 @@ const catalog = [
 function excerpt(value) {
   const marker = '\n… [输出已截断] …\n';
   return value.length <= 8000 ? value : value.slice(0, 1200) + marker + value.slice(-(6800 - marker.length));
-}
-
-function terminate(child) {
-  if (process.platform === 'win32') {
-    const killer = spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {
-      windowsHide: true, stdio: 'ignore',
-    });
-    killer.on('error', () => child.kill());
-    killer.on('exit', code => { if (code !== 0) child.kill(); });
-  } else {
-    try { process.kill(-child.pid, 'SIGKILL'); }
-    catch (error) { if (error.code !== 'ESRCH') child.kill('SIGKILL'); }
-  }
 }
 
 function run(args, deadline) {
@@ -110,6 +103,7 @@ async function execute(def, args) {
   const start = Date.now();
   const deadline = start + def.minutes * 60_000;
   const name = def.name;
+  if (name.startsWith('review_')) return runReviewTool(name, args);
   if (name === 'list_tasks') return listTasks(deadline);
   const command = name === 'scene_harness' ? ['tools/scene-harness.mjs', args.task] : [cli, name, args.task];
   let previous;
@@ -153,7 +147,12 @@ function validArgs(schema, args) {
       case 'times': return Array.isArray(value) && value.length > 0 && value.every(t => Number.isFinite(t) && t >= 0);
       case 'draft': return typeof value === 'boolean';
       case 'segments': return Number.isSafeInteger(value) && value > 0;
-      default: return false;
+      default: {
+        const field = schema.properties[key];
+        if (field.type === 'integer') return Number.isSafeInteger(value) && value >= field.minimum;
+        return field.type === 'string' && typeof value === 'string' && value.trim().length >= (field.minLength ?? 1)
+          && value.length <= (field.maxLength ?? Infinity) && (!field.pattern || new RegExp(field.pattern).test(value));
+      }
     }
   });
 }
@@ -162,7 +161,7 @@ function reply(id, fields) {
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, ...fields }) + '\n');
 }
 
-async function handle(line) {
+async function handle(line, catalog, dispatcher) {
   let msg;
   try { msg = JSON.parse(line); }
   catch { return reply(null, { error: { code: -32700, message: 'Parse error' } }); }
@@ -176,7 +175,9 @@ async function handle(line) {
   switch (msg.method) {
     case 'initialize':
       result = { protocolVersion: '2024-11-05', capabilities: { tools: {} },
-        serverInfo: { name: 'aianim-mcp', version: '0.1.0' } };
+        serverInfo: { name: dispatcher ? 'aianim-dispatcher' : 'aianim-mcp', version: '0.1.0' },
+        instructions: dispatcher ? '仅调度。查看 roster 和 board 后拆单、派单或改派，制作由受派方完成。'
+          : '参与制作时先查 production_inbox，只执行派给本端的工单。用 production_report 报告开工、阻塞和交付。' };
       break;
     case 'ping': result = {}; break;
     case 'tools/list': result = { tools: catalog.map(({ minutes, ...definition }) => definition) }; break;
@@ -186,7 +187,11 @@ async function handle(line) {
       const args = msg.params.arguments === undefined ? {} : msg.params.arguments;
       if (!validArgs(def.inputSchema, args)) return fail(-32602, 'Invalid arguments for ' + def.name);
       let data;
-      try { data = await execute(def, args); }
+      try {
+        data = /^(dispatch_|production_)/.test(def.name)
+          ? await productionCall(def.name, args, { dispatcher, caller: process.env.ANIM_REVIEW_CALLER, root: productionRoot })
+          : await execute(def, args);
+      }
       catch (error) { data = { ok: false, error: error.message }; }
       result = { content: [{ type: 'text', text: JSON.stringify(data) }], isError: data.ok === false };
       break;
@@ -196,7 +201,17 @@ async function handle(line) {
   reply(msg.id, { result });
 }
 
-const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
-for await (const line of input) {
-  if (line.trim()) void handle(line).catch(error => console.error(error));
+export async function serve({ dispatcher = false, producer = false } = {}) {
+  const orders = productionTools(tool, task, dispatcher);
+  const engine = producer ? engineCatalog.filter(t => t.name !== 'review_request') : engineCatalog;
+  const catalog = dispatcher ? orders : [...engine, ...orders];
+  const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  for await (const line of input) {
+    if (line.trim()) void handle(line, catalog, dispatcher).catch(error => console.error(error));
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  if (process.argv[2] === '--producer') process.env.ANIM_REVIEW_CALLER = process.argv[3] ?? '';
+  await serve({ producer: process.argv[2] === '--producer' });
 }
