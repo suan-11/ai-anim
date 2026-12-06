@@ -148,3 +148,7 @@ CLI 起私有 Vite，文件一改就 HMR 重载 → WebSocket 断流。`watch.ig
 
 `--scale 2` 出真 4K（shader 里别拿物理像素当逻辑像素）；`width: 1080, height: 1920` 即竖屏（引擎自动换栅格 + 字号 ×1.35，
 字幕抬到 61%–70% 避开 B 站 UI）。写竖屏前读 [`LAYOUT.md`](LAYOUT.md) §6.5。
+
+### BT.709 色彩标签
+
+H.264 导出应显式保留 BT.709 色彩标签（`bt709` / `tv` range / `yuv420p`），防止暗黑底色与高饱和红/蓝在播放器中偏暗漂移。

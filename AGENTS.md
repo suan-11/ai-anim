@@ -88,10 +88,8 @@ npm run studio                                  # 同 npm run dev
 
 出图落在 `out/<任务名>/`。**渲染完立刻用 Read 打开那些 PNG 看** —— 这是唯一可靠的验证方式。
 
-**渲染器选择**：已登记任务（`packages/remotion/registry.json`，含 `anim new` 新建任务）在
-`still/shot/video/check/review/verify/qa` 下**默认走 Remotion**（回旧引擎加 `--renderer legacy` 或设 `ANIM_RENDERER=legacy`）；
-遇到 `--only`/`--variant`/`--gpu` 等 Remotion 暂不支持的旗标时自动回退旧引擎并提示。
-产物带 `.remotion` 后缀、成片自动封装 mix 音轨、`--segments` 分块避开交叠窗且可续跑；未登记的旧任务默认走旧引擎。
+**渲染器边界（Remotion 默认 vs Legacy Vite）**：已登记任务（`packages/remotion/registry.json`，含 `anim new` 新建任务）在 `still/shot/video/check/review/verify/qa` 下**默认走 Remotion**（`npm run dev` / `@remotion/renderer`；回旧引擎加 `--renderer legacy` 或设 `ANIM_RENDERER=legacy`）；未登记旧任务或遇到 `--only`/`--variant`/`--gpu` 等 Remotion 暂不支持的旗标时，自动回退旧引擎（`npm run dev:legacy`，私有 Vite + 无头 Chrome）并提示。
+Remotion 产物带 `.remotion` 后缀、成片自动封装 mix 音轨、`--segments` 分块避开交叠窗且可续跑。
 
 **做整支片子时先出草稿、后出成片**：先用 `still` 看画面，再跑
 `node scripts/anim.mjs video <任务> --draft --segments 10`，把草稿路径交给用户并停下等反馈。
@@ -99,17 +97,8 @@ npm run studio                                  # 同 npm run dev
 才去掉 `--draft` 跑正式成片**。用户没看过草稿或只说「继续做 / 再改一下」≠ 同意全渲染。
 长片先 `video <任务> --dry-run` 看两档分钟数，但**别拿它代替草稿给用户看**。
 
-> **前置条件**：**Chrome**（`playwright-core` 走 `channel: 'chrome'`）+ **ffmpeg / ffprobe**（PATH 里，或
-> `ANIM_FFMPEG` / `ANIM_FFPROBE`）。CLI 自己起私有 Vite 并 spawn 无头 Chrome，用管道读回帧 ——
-> **受限沙箱（只允许写工作区那档）会 `spawn EPERM`**，报错点在 `openSession`，看不出是权限问题。
-> PowerShell 里**别用管道接原生程序输出**（`| Select-Object` 会以"命名管道"为由被拒）—— 直接跑。
-> 沙箱里推仓库：**用 Git 自带的 ssh**（`C:/Program Files/Git/usr/bin/ssh.exe`），不是系统的
-> `C:/Windows/System32/OpenSSH/ssh.exe`（本机实测返回 255 且毫无输出，连 `ssh -V` 都是）。⚠ **路径有空格必须加引号**：
-> `git -c core.sshCommand='"C:/Program Files/Git/usr/bin/ssh.exe"' push origin HEAD`。
-> 预提交钩子（sh 脚本）起不来时用 `--no-verify`，但**手动跑一遍钩子里的三项自检**。
-> ⚠ **仓库搬过一次家**（`NekoHome-Studio/ai-anim` → `suan-11/ai-anim`）：GitHub 会重定向所以老远端照样能推，
-> 但每次打一行 `Please use the new location`。`git remote set-url origin git@github.com:suan-11/ai-anim.git` 一次就干净了。
-> **合别人的分支前读 `docs/RULES.md` 的 P4**（`git merge-tree` 预演、并集 vs 二选一、编号撞车怎么让）。
+> **前置条件**：**Chrome**（`playwright-core` 走 `channel: 'chrome'`）+ **ffmpeg / ffprobe**（PATH 或 `ANIM_FFMPEG`/`ANIM_FFPROBE`）。旧引擎（legacy）下 CLI 起私有 Vite 并 spawn 无头 Chrome；Remotion 走 `@remotion/renderer` —— **受限沙箱会 `spawn EPERM`**（报错点在 `openSession`）。
+> PowerShell 别用管道接原生程序输出（会因命名管道被拒）。Windows 沙箱推仓库用 Git 自带 ssh：`git -c core.sshCommand='"C:/Program Files/Git/usr/bin/ssh.exe"' push origin HEAD`（勿用 `System32/OpenSSH/ssh.exe`）；合他人分支前读 `docs/RULES.md` P4。
 
 ---
 
@@ -333,6 +322,12 @@ export default makeShot('chart', {
 ---
 
 ## 4.5 让片子「像一支片子」而不是幻灯片
+
+> **Remotion 确定性红线**（写 `packages/remotion/` 组件时必守）：
+> 1. 严禁 CSS `transition` / `@keyframes` / `setTimeout` / `requestAnimationFrame`，一切由 `useCurrentFrame()` + `fps` 计算；
+> 2. `interpolate()` 必传 `{ extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }`；
+> 3. 异步字体/数据/媒体用 `delayRender()` / `continueRender()` 包裹；
+> 4. 动态时长在 `calculateMetadata` 从实测音频计算，不手猜帧数。
 
 一切镜头就"跳"，**通常不是引擎问题，是剪辑设计问题**：每个场景各建背景、各写 post，一切换世界就变了。
 `src/core/trans.js` 里有一套验证过的配方，四条缺一条就露馅：
@@ -567,7 +562,7 @@ node scripts/anim.mjs perf <任务> --from 20 --to 24 --gpu high   # 先量再�
 > **交付物是哪一版渲的：`node scripts/anim.mjs stamp [<任务>]`** —— 四档 `current` / `engine-drift`（**不需要重渲**）/
 > `scene-drift`（这支片子自己的文件改过）/ `missing`。戳**按内容算签名**，不是 mtime。
 
-**⚠ 渲染期间一个文件都别写**：CLI 起私有 Vite，改文件 ⇒ HMR 重载 ⇒ WebSocket 断流，报 `net::ERR_CONNECTION_REFUSED`。
+**⚠ 渲染期间一个文件都别写**：旧引擎（legacy）下改文件触发私有 Vite HMR 重载 → WebSocket 断流（`net::ERR_CONNECTION_REFUSED`）；Remotion 下改文件触发源码签名不匹配或混帧。
 唯一被实测挡住的是 `out/**`（并发子代理先落 `out/_staging/`）。长片子用 `--segments` —— 也顺带规避「单进程推流中途卡死」。
 产物守门**只盯本任务的 `tasks/<任务>` 与 `src/`**（别的任务的场景不进本页模块图）：别人在改 `tasks/city-blue` 不会删你的成片；
 但改 `src/` 或本任务目录照样会当场删产物，渲染前先 `git status --porcelain tasks/<任务> src | head`。
@@ -630,6 +625,13 @@ node scripts/anim.mjs check <任务>
 | **AI 素材 / 批量视频**（本地 ComfyUI + MiniMax H3） | `tools/pipeline/batch.mjs`；MCP 封装在 `tools/mcp/comfyui/`、`tools/mcp/aianim/` |
 | 一支片子 | `tasks/<任务>/`：`task.config.mjs` + 可选 `scenes/` + `audio/` +（有旁白时）`narration.mjs` |
 | 渲染产物 | `out/<任务>/`；**并发子代理的产出先落 `out/_staging/`**（渲染期只有 `out/**` 可写） |
+
+**Prompt Cache 分层阅读约定**（保前缀命中、省输入成本）：
+- **静态契约层**（`AGENTS.md` / `docs/ENGINE.md` / `CRAFT.md` / `RULES.md`）：低频变动、跨会话复用；
+- **专题参考层**（`STYLE.md` / `THREE.md` / `MUSIC.md` / `CAPTIONS.md`）：按任务类型按需读取；
+- **动态进度层**（`HANDOVER*.md` / `BACKLOG.md` / `docs/history/`）：仅排期/交接时读，绝不塞进常驻提示前缀。
+
+**模型档位与凭证红线**：日常写镜头与调试优先**强模型 + Low Effort**，仅在复杂 GLSL 算法或顽固 Bug 时抬高 Effort；外部 TTS / ComfyUI / 模型 API 密钥仅通过环境变量（`ANIM_*`）注入，严禁写入 `tasks/`、`skills/`、分镜或任何入库/常驻上下文文件。
 
 **该读哪份文档**：
 
