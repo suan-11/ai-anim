@@ -23,35 +23,55 @@ export function productionTools(tool, task, dispatcher) {
   ];
 }
 
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
 function open(root) {
   const dir = path.join(root, 'out', '_production');
   mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(path.join(dir, 'board.sqlite'));
-  db.exec(`PRAGMA journal_mode=WAL;
-    PRAGMA synchronous=NORMAL;
-    PRAGMA busy_timeout=5000;
-    CREATE TABLE IF NOT EXISTS orders(
-      task TEXT, id TEXT, assignee TEXT NOT NULL, brief TEXT NOT NULL, deliverable TEXT NOT NULL,
-      state TEXT NOT NULL DEFAULT 'assigned', revision INTEGER NOT NULL DEFAULT 1, note TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '',
-      PRIMARY KEY(task,id));
-    CREATE TABLE IF NOT EXISTS participants(task TEXT, runtime TEXT, media TEXT, PRIMARY KEY(task,runtime,media));
-    CREATE TABLE IF NOT EXISTS order_events(
-      seq INTEGER PRIMARY KEY AUTOINCREMENT,
-      task TEXT NOT NULL,
-      order_id TEXT NOT NULL,
-      revision INTEGER NOT NULL,
-      action TEXT NOT NULL,
-      actor TEXT NOT NULL,
-      assignee TEXT NOT NULL,
-      state TEXT NOT NULL,
-      note TEXT NOT NULL DEFAULT '',
-      at TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS idx_order_events_task_order ON order_events(task, order_id, seq);`);
-  const cols = new Set(db.prepare('PRAGMA table_info(orders)').all().map(c => c.name));
-  if (!cols.has('created_at')) db.exec("ALTER TABLE orders ADD COLUMN created_at TEXT NOT NULL DEFAULT ''");
-  if (!cols.has('updated_at')) db.exec("ALTER TABLE orders ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''");
-  return db;
+  try {
+    db.exec('PRAGMA busy_timeout=5000;');
+    for (let attempt = 1; ; attempt++) {
+      try {
+        if (db.prepare('PRAGMA journal_mode').get()?.journal_mode !== 'wal') {
+          db.exec('PRAGMA journal_mode=WAL;');
+        }
+        db.exec(`PRAGMA synchronous=NORMAL;
+          CREATE TABLE IF NOT EXISTS orders(
+            task TEXT, id TEXT, assignee TEXT NOT NULL, brief TEXT NOT NULL, deliverable TEXT NOT NULL,
+            state TEXT NOT NULL DEFAULT 'assigned', revision INTEGER NOT NULL DEFAULT 1, note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY(task,id));
+          CREATE TABLE IF NOT EXISTS participants(task TEXT, runtime TEXT, media TEXT, PRIMARY KEY(task,runtime,media));
+          CREATE TABLE IF NOT EXISTS order_events(
+            seq INTEGER PRIMARY KEY AUTOINCREMENT,
+            task TEXT NOT NULL,
+            order_id TEXT NOT NULL,
+            revision INTEGER NOT NULL,
+            action TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            assignee TEXT NOT NULL,
+            state TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            at TEXT NOT NULL);
+          CREATE INDEX IF NOT EXISTS idx_order_events_task_order ON order_events(task, order_id, seq);`);
+        const cols = new Set(db.prepare('PRAGMA table_info(orders)').all().map(c => c.name));
+        for (const col of ['created_at', 'updated_at']) {
+          if (!cols.has(col)) {
+            try { db.exec(`ALTER TABLE orders ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`); }
+            catch (err) { if (!/duplicate column name/i.test(err?.message)) throw err; }
+          }
+        }
+        return db;
+      } catch (err) {
+        if (attempt >= 8 || !/database is locked|SQLITE_BUSY/i.test(err?.message)) throw err;
+        sleepSync(25 * attempt + Math.floor(Math.random() * 40));
+      }
+    }
+  } catch (err) {
+    try { db.close(); } catch { /* ignore close error */ }
+    throw err;
+  }
 }
 
 function withTx(db, fn) {
