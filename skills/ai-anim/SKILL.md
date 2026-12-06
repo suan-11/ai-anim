@@ -57,7 +57,7 @@ export default {
 
 ## 交付前的门（L1 确定性脚本 + L2 独立评审）
 
-> 默认工作策略：**强模型 + Low Effort** 起步，复杂 GLSL/顽固 Bug 再升档；外部 TTS/ComfyUI/API 密钥只走环境变量（`ANIM_*`），严禁写入 `tasks/` 或 `skills/`。
+> 分级工作策略：**脚手架/辅助段/CLI 排错用强模型 + Low Effort；分镜隐喻设计、主角段（`hook`/`mechanism`/`close`）手写几何/GLSL 与独立审查用 Medium/High Effort**；外部 TTS/ComfyUI/API 密钥只走环境变量（`ANIM_*`），严禁写入 `tasks/` 或 `skills/`。
 
 ```sh
 # L1：确定性硬指标（自动化脚本，零歧义）

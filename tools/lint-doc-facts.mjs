@@ -46,6 +46,53 @@ export function collectBlock(lines, anchorIdx) {
   return out.join("\n");
 }
 
+/** 从 src/shots/index.js 静态解析 REGISTRY，取出真实可用镜头模板数（不含占位卡 placeholderShot）。 */
+export function readShotTemplateCount(root = ROOT) {
+  const src = fs.readFileSync(path.join(root, "src/shots/index.js"), "utf8");
+  const m = src.match(/const\s+REGISTRY\s*=\s*\[([\s\S]*?)\]/);
+  if (!m) throw new Error("src/shots/index.js 里找不到 const REGISTRY = [...]");
+  const body = m[1].replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  const names = [...body.matchAll(/\b([A-Za-z][\w]*Shot)\b/g)]
+    .map((x) => x[1])
+    .filter((n) => n !== "placeholderShot");
+  return names.length;
+}
+
+export const TEMPLATE_COUNT_FILES = ["AGENTS.md", "docs/STYLE.md", "docs/CONFIG-ONLY.md"];
+
+export const TEMPLATE_COUNT_RES = [
+  /(\d+)\s*个(?:参数化|镜头)?模板/g,
+  /模板只有这\s*(\d+)\s*个/g,
+  /镜头模板（A 档，(\d+)\s*个）/g,
+];
+
+const HISTORICAL_BEFORE_RE = /(?:早期|原来|以前|最初|从\s*\d+\s*个变\s*|20\d{2}-\d{2}[^。；\n]{0,16})$/;
+
+/** 找出非历史语境下与 expectedCount 不符的模板数声明。 */
+export function findStaleTemplateCounts(text, expectedCount) {
+  const stale = [];
+  for (const re of TEMPLATE_COUNT_RES) {
+    for (const m of text.matchAll(re)) {
+      const idx = m.index ?? 0;
+      const before = text.slice(Math.max(0, idx - 24), idx);
+      const after = text.slice(idx + m[0].length, idx + m[0].length + 6);
+      if (HISTORICAL_BEFORE_RE.test(before) || after.startsWith("时期")) continue;
+      const n = Number(m[1]);
+      if (n !== expectedCount) stale.push({ phrase: m[0], found: n });
+    }
+  }
+  return stale;
+}
+
+export const ANTI_REGRESSION = [
+  { file: "scripts/cmd/new.mjs", forbidden: "align 是逐字生效" },
+  { file: "docs/THREE.md", forbidden: "别加依赖" },
+];
+
+export function hasForbiddenPhrase(text, forbidden) {
+  return text.includes(forbidden);
+}
+
 /** 文档里的"声明点"。锚点是**宽松**的：只要求那一行提到这件事，不要求固定句式。 */
 export const SITES = [
   { file: "AGENTS.md", anchor: /\*\*时间线字段\*\*/, label: "AGENTS.md §3.2 的时间线字段" },
@@ -97,7 +144,36 @@ export function check(root = ROOT) {
     }
   }
 
-  out.unshift("TIMELINE_KEYS = " + keys.length + " 个：" + keys.join(" "));
+  // C：镜头模板数量一致性（非历史语境）
+  const shotCount = readShotTemplateCount(root);
+  for (const rel of TEMPLATE_COUNT_FILES) {
+    const p = path.join(root, rel);
+    if (!fs.existsSync(p)) { warns.push("找不到 " + rel); continue; }
+    const text = fs.readFileSync(p, "utf8");
+    const stale = findStaleTemplateCounts(text, shotCount);
+    if (stale.length) {
+      ok = false;
+      const list = [...new Set(stale.map((s) => `「${s.phrase}」`))].join(" / ");
+      out.push(`✗ ${rel}：写着 ${list}，但 src/shots/index.js 的镜头模板是 ${shotCount} 个`);
+    } else {
+      out.push(`✓ ${rel}：模板数声明与代码一致（${shotCount} 个）`);
+    }
+  }
+
+  // D：防回退检查（已修复的误导文案不得再出现）
+  for (const rule of ANTI_REGRESSION) {
+    const p = path.join(root, rule.file);
+    if (!fs.existsSync(p)) { warns.push("找不到 " + rule.file); continue; }
+    const text = fs.readFileSync(p, "utf8");
+    if (hasForbiddenPhrase(text, rule.forbidden)) {
+      ok = false;
+      out.push(`✗ ${rule.file}：出现已废除表述「${rule.forbidden}」`);
+    } else {
+      out.push(`✓ ${rule.file}：不含已废除表述「${rule.forbidden}」`);
+    }
+  }
+
+  out.unshift("TIMELINE_KEYS = " + keys.length + " 个：" + keys.join(" ") + "；SHOTS = " + shotCount + " 个");
   return { ok, lines: out, warns };
 }
 
@@ -116,6 +192,13 @@ function selftest() {
   push("不误吃「11 个模板」", [..."11 个模板一览".matchAll(NUM_RES[0])].length === 0);
   push("不误吃「那 3 个面」", [..."盒子只画朝镜头那 3 个面的棱".matchAll(NUM_RES[1])].length === 0);
   push("能解析出 TIMELINE_KEYS 且含 focus", (() => { const k = readTimelineKeys(); return k.includes("focus") && k.length >= 13; })());
+  push("能静态解析出 SHOTS 模板数且 >= 29", readShotTemplateCount() >= 29);
+  push("认出过期的「25 个模板」", findStaleTemplateCounts("配置档有 25 个模板可用", 29).length === 1);
+  push("放行正确的「29 个参数化模板」", findStaleTemplateCounts("A 档镜头库有 29 个参数化模板", 29).length === 0);
+  push("不误报历史括号「2026-10 从 8 个变 11 个」", findStaleTemplateCounts("（2026-10 从 8 个变 11 个）", 29).length === 0);
+  push("不误报「早期 11 个模板时期」", findStaleTemplateCounts("因为早期 11 个模板时期每支片子都是副本", 29).length === 0);
+  push("不误报「8 个老镜头模板」", findStaleTemplateCounts("8 个老镜头模板是冻结副本", 29).length === 0);
+  push("防回退：能检出已废除表述", hasForbiddenPhrase("这里写着 别加依赖", "别加依赖") && !hasForbiddenPhrase("按画面需要选择", "别加依赖"));
 
   let bad = 0;
   for (const [n, v] of cases) { console.log((v ? "PASS  " : "FAIL  ") + n); if (!v) bad++; }

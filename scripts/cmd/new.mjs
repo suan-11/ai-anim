@@ -157,8 +157,7 @@ export default {
       size: 132, weight: 800, family: 'sans', color: css(P.bone),
       stagger: 0.07, from: 'up', dist: 60, t: f.lt,
     });
-    // 按锚点写整行：writeLine 会先量宽度再偏移（type.write 的 align 是逐字生效的，
-    // 直接写 align:'center' 会让每个字各自居中，整行反而跑偏）
+    // 按锚点写整行：writeLine（与 write(..., { align })）都会按整行宽度对齐
     type.writeLine('ANIMATION IS CODE', W * 0.82, H * 0.42 + 62, {
       anchor: 'right', size: 30, weight: 400, family: 'mono', tracking: 8,
       color: css(P.signal, 0.9), stagger: 0.02, t: f.lt,

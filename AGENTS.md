@@ -88,17 +88,11 @@ npm run studio                                  # 同 npm run dev
 
 出图落在 `out/<任务名>/`。**渲染完立刻用 Read 打开那些 PNG 看** —— 这是唯一可靠的验证方式。
 
-**渲染器边界（Remotion 默认 vs Legacy Vite）**：已登记任务（`packages/remotion/registry.json`，含 `anim new` 新建任务）在 `still/shot/video/check/review/verify/qa` 下**默认走 Remotion**（`npm run dev` / `@remotion/renderer`；回旧引擎加 `--renderer legacy` 或设 `ANIM_RENDERER=legacy`）；未登记旧任务或遇到 `--only`/`--variant`/`--gpu` 等 Remotion 暂不支持的旗标时，自动回退旧引擎（`npm run dev:legacy`，私有 Vite + 无头 Chrome）并提示。
-Remotion 产物带 `.remotion` 后缀、成片自动封装 mix 音轨、`--segments` 分块避开交叠窗且可续跑。
+**渲染器边界（Remotion 默认 vs Legacy）**：已登记任务（`packages/remotion/registry.json`，含 `anim new`）在 `still/shot/video/check/review/verify/qa` 下**默认走 Remotion**（回旧引擎加 `--renderer legacy` 或 `ANIM_RENDERER=legacy`）；未登记旧任务或遇到 `--only`/`--variant`/`--gpu` 等不支持旗标时自动回退旧引擎（`npm run dev:legacy`）。Remotion 产物带 `.remotion` 后缀、自动封装 mix 音轨、`--segments` 避开交叠窗且可续跑。
 
-**做整支片子时先出草稿、后出成片**：先用 `still` 看画面，再跑
-`node scripts/anim.mjs video <任务> --draft --segments 10`，把草稿路径交给用户并停下等反馈。
-改稿仍走「单帧/短段 → 整支草稿」；**只有用户明确说「定稿 / 出正式版 / 全渲染」这类话，
-才去掉 `--draft` 跑正式成片**。用户没看过草稿或只说「继续做 / 再改一下」≠ 同意全渲染。
-长片先 `video <任务> --dry-run` 看两档分钟数，但**别拿它代替草稿给用户看**。
+**先草稿、后成片**：`still` 看画面后跑 `node scripts/anim.mjs video <任务> --draft --segments 10` 交用户确认；**只有用户明确说「定稿 / 出正式版 / 全渲染」才去掉 `--draft`**（长片可先 `--dry-run` 估时，别用它代草稿）。
 
-> **前置条件**：**Chrome**（`playwright-core` 走 `channel: 'chrome'`）+ **ffmpeg / ffprobe**（PATH 或 `ANIM_FFMPEG`/`ANIM_FFPROBE`）。旧引擎（legacy）下 CLI 起私有 Vite 并 spawn 无头 Chrome；Remotion 走 `@remotion/renderer` —— **受限沙箱会 `spawn EPERM`**（报错点在 `openSession`）。
-> PowerShell 别用管道接原生程序输出（会因命名管道被拒）。Windows 沙箱推仓库用 Git 自带 ssh：`git -c core.sshCommand='"C:/Program Files/Git/usr/bin/ssh.exe"' push origin HEAD`（勿用 `System32/OpenSSH/ssh.exe`）；合他人分支前读 `docs/RULES.md` P4。
+> **前置条件**：Chrome（`playwright-core` `channel: 'chrome'`）+ ffmpeg/ffprobe（PATH 或 `ANIM_FFMPEG`/`ANIM_FFPROBE`）。旧引擎起私有 Vite + 无头 Chrome，Remotion 走 `@remotion/renderer`（受限沙箱会 `spawn EPERM` at `openSession`）。PowerShell 勿用管道接原生程序；推仓库用 `git -c core.sshCommand='"C:/Program Files/Git/usr/bin/ssh.exe"' push origin HEAD`；合他人分支前读 `docs/RULES.md` P4。
 
 ---
 
@@ -108,15 +102,9 @@ Remotion 产物带 `.remotion` 后缀、成片自动封装 mix 音轨、`--segme
 
 > ### ★ 动手之前先决定两件事（`docs/STYLE.md` / `docs/CAPTIONS.md`）
 >
-> **① 用哪套风格？** 一行 `style: 'paper'` 换掉整片观感（配色 / 字体栈 / 背景母题 / 后处理基线 /
-> 栅格 / 字幕样式一起换），可选清单 `node scripts/anim.mjs styles`；不写 = `print`（默认风格；风格包、镜头模板与引擎默认值均按视觉效果优先迭代，不要求老任务逐像素不变）。
-> **风格由内容决定**（不是"必须换"）；只有连着发布两支同题材、上一支刚用过同一套时才考虑换脸，且先问用户。
-> 试色：`node scripts/anim.mjs still _style-sampler -t 1.8,6,9.6 --style paper`。
+> **① 用哪套风格？** `style: 'paper'` 换掉整片配色/字体/母题/后处理/字幕样式，清单见 `node scripts/anim.mjs styles`；默认 `print`（按视觉效果迭代）。风格由内容决定，仅连发同题材时考虑换脸并先问用户。试色：`node scripts/anim.mjs still _style-sampler -t 1.8,6,9.6 --style paper`。
 >
-> **② 有旁白吗？字幕交给引擎。** `captions: true`，引擎每帧自动画当前那句（位置来自风格包的字幕保留带），
-> 场景里**一行都不用写**。**画面文字只放标注**（名词 / 数字 / 单位 / 出处），句子交给旁白与字幕 ——
-> 同屏两套完整句子就是观众说的"两条字幕同时出现，看着好迷糊"（sodium 43 句旁白里 12 句被逐字抄成说明条）。
-> 交付前 `node tools/lint-narration-dup.mjs <任务>` 自查。
+> **② 有旁白吗？字幕交给引擎。** `captions: true` 自动画当前句，场景里**不写字幕**，**画面只放标注**（名词/数字/单位/出处），句子交给旁白与字幕——同屏两套句子就是"两条字幕看着好迷糊"。交付前 `node tools/lint-narration-dup.mjs <任务>` 自查。
 
 ### 2.1 配置档（快速试片 / 辅助段）：只写 `task.config.mjs`
 
@@ -129,8 +117,7 @@ Remotion 产物带 `.remotion` 后缀、成片自动封装 mix 音轨、`--segme
 `task.config.mjs` + `scenes/title.js` + `scenes/shapes.js` + `audio/`；改这两个场景文件就能出片，
 **不需要动 `src/` 里的引擎**（除非确实要加底层能力）。
 
-> **要写多少代码？** 常见镜头是**一行**——A 档镜头库 `src/shots/` 有 29 个参数化模板
-> （`title` `chart` `kinetic` `whip` `outro` `wave` `pulse` `grid` `quote` `counter` `compare` `bigtype` `scan` `device` `lineart` `morph` `layers` `isometric` `cel` `liquid` `lockup` `timeline` `radial` `pixel` `handwrite` `reveal` `cascade` `transform` `deconstruct`），
+> **要写多少代码？** 常见镜头是**一行**——A 档镜头库 `src/shots/` 有 29 个参数化模板（如 `title`、`chart`、`kinetic`、`device`、`morph`，全表见 `node scripts/anim.mjs shots`），
 > 场景文件退化成「取模板 + 给参数」：
 >
 > ```js
@@ -226,18 +213,14 @@ export default {
 
 | 类别 | 键 | 说明 |
 |---|---|---|
-| **时间线字段** | `type` `id` `dur` `at` `overlap` `params` `post` `maxSamples` `handlesTransition` `note` `world` `worldPass` `focus` `carry` `transition` `transitionOpts` `state` `relayTo` | 与 `cut(scene, { … })` 的第二个参数同义。⚠ `maxSamples` 是自适应子帧数的**上限**（合法档 8 / 24 / 72 / 216）、**只会往下压** —— 它是**提速**旋钮，**不是"加密采样"**：写 `maxSamples: 64` 会被夹到 24，画面更粗且不报错；拖影要更细就调**小** `--tol`。`world: false` 是合法声明（"这一段我刻意不铺底"，背景守门**不判**它的铺底、但会照常打出读数），别为了骗过 `check` 去画一笔没意义的全屏 Pass。`carry: 'morph'` = 声明这条切缝是跨元素合成的衔接（`anim carry` 判 bare 但对观众成立）。`transition` = 交叠期转场模式：默认 `push` 甩镜，另有 `wipe` 擦除 / `iris` 光圈 / `glitch` 故障 / `pixel` 像素块 / `dissolve` 阈值溶解 / `mix` 交叉溶解 / `none` 硬切 / `relay` 相机接力（相机从上一段位姿飞向本段、内容在交叠窗换手；`transitionOpts` 定曲线与换手窗，两种写法见 `docs/ENGINE.md` §3.7.7）；**写错当场抛并列出可用值**（静默回落成甩镜等于"我要的擦除没出现"）。不写 = 逐像素与从前一致（`docs/MOTION.md` §3.6）。`state` / `relayTo` = 反 PPT 声明（状态差与接力物，见 §10.11.56 与 `docs/ANTI-PPT.md`） |
+| **时间线字段** | `type` `id` `dur` `at` `overlap` `params` `post` `maxSamples` `handlesTransition` `note` `world` `worldPass` `focus` `carry` `transition` `transitionOpts` `state` `relayTo` | 同 `cut(scene, { … })` 第二个参数。`maxSamples` 是自适应子帧**上限**（8/24/72/216，只会往下压；写 64 会夹到 24），加密拖影调小 `--tol`。`world: false` 声明刻意不铺底（守门不判但照常读数）。`carry: 'morph'` 声明跨元素衔接。`transition` 转场：默认 `push`，另有 `wipe` / `iris` / `glitch` / `pixel` / `dissolve` / `mix` / `none` / `relay`（相机接力；`transitionOpts` 见 `docs/ENGINE.md` §3.7.7），写错当场抛；不写保持 `docs/MOTION.md` §3.6。`state` / `relayTo` 见 §10.11.56 与 `docs/ANTI-PPT.md` |
 | **模板参数** | **其余所有键** | 原样交给 `shot(type, { … })`；也可以显式写在 `params: { … }` 里（`params` 优先）。**没有必需参数**，每个都有默认值 |
 
 三条硬边界：
 
-- **`dur`**：不写 = **4 秒**；也接受秒数 / `{ beat: n }` / `{ bar: n }` / `{ vo: 'line-id' }`（取某句旁白的长度）。
-  **模板参数的默认值与清单**：`node scripts/anim.mjs shots [名字]` 是**唯一权威** —— 别在文档里抄模板清单或默认值表，
-  模板一加就会过期（`docs/CONFIG-ONLY.md` 的报错示例就过期过一次，2026-10 从 8 个变 11 个）。
-- **不能混写**：配置档节点可以和 `cut(场景, {…})` / `seq()` 同处一条时间线（`shot(...)` 返回的就是普通场景对象），
-  但**不能**和「已经展开好的段」（手搓的、带 `start`/`end` 的对象）混写 —— `build()` 会把后者也当节点重排，
-  它的 `start`/`end` 被**静默丢掉**，所以引擎直接抛错。
-- **写错就抛**（完整四条报错形状见 [`docs/CONFIG-ONLY.md`](docs/CONFIG-ONLY.md) 的「写错会怎样」）：
+- **`dur`**：不写 = **4 秒**；也接受秒数 / `{ beat: n }` / `{ bar: n }` / `{ vo: 'line-id' }`。**模板清单与默认值**以 `node scripts/anim.mjs shots [名字]` 为唯一权威，不在文档抄表。
+- **不能混写**：配置档节点可与 `cut(场景, {…})` / `seq()` 混用，但**不能**和带 `start`/`end` 的已展开段混写（会抛错）。
+- **写错就抛**（完整报错形状见 [`docs/CONFIG-ONLY.md`](docs/CONFIG-ONLY.md)）：
 
   ```
   tasks/<任务>/task.config.mjs 的时间线不合法：
@@ -245,19 +228,13 @@ export default {
     镜头模板 "chart" 没有参数 "value"（大概是拼错了）。可用参数：id / values / title / sub / footer / peak
   ```
 
-**什么时候必须回去写场景**：模板只有这 29 个，参数只能调它们**本来就有的画面**。要新视觉
-（raymarch 晶格、燃烧的引线、某支片子特有的母题）就回 §3 手写场景 / §3.5 的 `makeShot`；
-要自己掌控转场与背景时同理。**别为了"纯配置"把模板撑成万能 DSL。**
-
-完整教程（模板一览 / 时长与节奏 / 转场 / 音乐 / 排错表）：[`docs/CONFIG-ONLY.md`](docs/CONFIG-ONLY.md)。
-**离线回归**：`node tools/test-timeline-guard.mjs`（纯 JS，不需要 GPU）管的就是"时间线写错必须抛"。
+**何时回写场景**：模板只有这 29 个，要新视觉（raymarch、燃烧引线等）或自控转场/背景时回 §3 / §3.5。完整教程见 [`docs/CONFIG-ONLY.md`](docs/CONFIG-ONLY.md)；离线回归 `node tools/test-timeline-guard.mjs`。
 
 ---
 
 ## 3.5 引擎自带的镜头工具：`src/kit/`
 
-以前每支片子都重抄一份 `_kit.js`（各约 450 行），第二次照抄还漏了画背景（9 段里 8 段纯黑）。
-通用件现在在引擎里，统一从 `src/kit/index.js` 取。
+通用件统一从 `src/kit/index.js` 取。
 
 最省事的写法是 **`makeShot`**：镜头该有的骨架（声明 handlesTransition、画共享背景、交叠期把上一帧甩走、
 一台走完全片的摄影机）全包好，场景只画前景：
@@ -308,10 +285,10 @@ export default makeShot('chart', {
 | `Date.now()` / `performance.now()` | 时间只能来自 `f.t` | 用 `f.t` / `f.lt` |
 | 逐帧累积状态（`this.x += v*dt`） | 子帧乱序、可任意 seek，累积值无意义 | 把位置写成**时间的函数**，例如 `x = f(t - birth)` |
 | 按帧抖动用 `Math.floor(t*60)` | 一帧内所有子帧会取到不同值，出现双重曝光 | 用 `f.idx` |
-| **拿逐帧白噪声当"手持"**（`shake: [(hash2(f.idx,1)-.5)*2*amp, …]`） | 60fps 下每 16.7ms 跳到一个**新位置** = **振动**，不是手持 —— 幅度只有 5px 也会被用户说成"像地震"（`docs/history/IMPROVEMENTS-1-3.md` 第三轮） | 抖动用 `shakeSmooth(f.t, amp)`（`src/core/cam.js`，**是 t 的平滑函数**）；真要震屏/冲击才用逐帧噪声，且写成 `handheld(cam, f.t, f.idx, { mode: 'grain' })` |
+| **拿逐帧白噪声当"手持"**（`shake: [(hash2(f.idx,1)-.5)*2*amp, …]`） | 60fps 下每 16.7ms 跳到新位置 = **振动**，不是手持 —— 幅度 5px 也像地震 | 用 `shakeSmooth(f.t, amp)`（`src/core/cam.js`，`t` 的平滑函数）；震屏/冲击才用 `handheld(cam, f.t, f.idx, { mode: 'grain' })` |
 | 场景里不 `text.clear()` 就画 | 上一帧的字会叠上来 | 每帧开头 `text.clear()` |
 | 一帧多段共存时共用 `engine.text` | 每段场景有自己的 `ctx.text`，别用引擎的 | 一律用 `ctx.text` / `ctx.type` |
-| 声明了 `handlesTransition` 却不铺整帧背景 | 那一段的底是**纯黑**（只有 grain 和暗角），而且不报错 —— fidus 那次 9 段里 8 段这样 | 写 `cut(shot, { world: 'auto' })` 让引擎铺；或自己画一次全屏 Pass；`check` 会报出来 |
+| 声明了 `handlesTransition` 却不铺整帧背景 | 底是**纯黑**（仅 grain/暗角）且不报错 | 写 `cut(shot, { world: 'auto' })` 让引擎铺，或自己画全屏 Pass；`check` 会报出来 |
 
 `f` 上已经给你准备好了：`t`（整片时间）、`dt`（本帧步长；子帧路径=子帧间距）、`lt`（段内时间）、`p`（段内进度）、`idx`（帧号）、`seed`、`beat` / `bar` / `beatPhase`、`a`（音频特征快照）、`tin` / `tout`、`start` / `end`。
 
@@ -467,8 +444,7 @@ music.hit('kick', t, 0.12)   // 衰减脉冲（撞击/闪白）；hits('kick', t
 
 ### 6.5 有人讲解的片子（旁白/口播）
 
-**镜头多长由旁白决定，不是"总时长 ÷ 段数"平摊**（硬经验：beast 第一版 63 秒塞 12 段、每段
-2–4 个信息块，读不完被打回）。引擎自带这一层（`docs/NARRATION.md`）：
+**镜头多长由旁白决定，不是"总时长 ÷ 段数"平摊**。引擎自带这一层（`docs/NARRATION.md`）：
 
 ```sh
 node scripts/anim.mjs say <任务> [--voice zh-CN-YunxiNeural] [--rate -6%] [--dry-run]
@@ -591,8 +567,7 @@ node scripts/anim.mjs check <任务>
 | **整屏白（四角有暗角）** | 场景写出了 **NaN / ±Inf**（两者显示完全一样）：`check` 报「非有限值」、`node tools/probe-raymarch.mjs` 分开数。头号来源是相机 uniform 全 0（`cam3Uniforms` 字段名写错）、除以 0、`pow(0, 负数)`。**单帧白、成片黑**是同一件事（多子帧累加时非有限值被丢掉） |
 | **某一段的底是黑的（文字/面板都在）** | **漏了共享背景** —— `check` 的背景守门会点名；写 `cut(shot, { world: 'auto' })` |
 | 文字全不见 / 是方框 | 忘了 `text.clear()` / `text.upload()` / `comp.draw`，或用成了引擎的 `text`（要用 `ctx.text`）；方框 = 任务字体没加载完或 `task.fonts` 路径不存在 |
-| 整行淡入一上来就是终值 | **已修**（`alpha` 曾只在 `stagger>0` 参与动画）；用 `probe-alpha` 复核 |
-| 整行居中/右对齐偏了 | **已修**（`align` 现在是整行对齐）—— 2026-10-24 之前 `write` 的 `align` 逐字生效，整行会往右排、右边被裁。若还偏，先查自己是不是又手算了一个 `x - w/2` |
+| 整行居中/右对齐偏了 | **已修**（`align` 现在是整行对齐）—— 2026-10-24 之前逐字生效；若还偏，查是否又手算了 `x - w/2` |
 | 上下颠倒 | Canvas2D 图层不用自己翻 Y，引擎在合成器里翻了 |
 | 预览对但导出暗 / 导出不对 | 暗 = 读回时别用 `readLinearPixels()` 存图；不对 = 用了 `Math.random` / 逐帧累积状态 / `Math.floor(t*60)` 抖帧 |
 | shader 编译失败 | 报错会带出错那行的源码；别重复声明 `vUv`/`fragColor`/`t`/`res` 这些 `GLSL_COMMON` 已提供的名字 |
@@ -631,7 +606,7 @@ node scripts/anim.mjs check <任务>
 - **专题参考层**（`STYLE.md` / `THREE.md` / `MUSIC.md` / `CAPTIONS.md`）：按任务类型按需读取；
 - **动态进度层**（`HANDOVER*.md` / `BACKLOG.md` / `docs/history/`）：仅排期/交接时读，绝不塞进常驻提示前缀。
 
-**模型档位与凭证红线**：日常写镜头与调试优先**强模型 + Low Effort**，仅在复杂 GLSL 算法或顽固 Bug 时抬高 Effort；外部 TTS / ComfyUI / 模型 API 密钥仅通过环境变量（`ANIM_*`）注入，严禁写入 `tasks/`、`skills/`、分镜或任何入库/常驻上下文文件。
+**模型档位与凭证红线**：脚手架/辅助段/CLI 排错用**强模型 + Low Effort**；分镜隐喻设计、主角段手写几何/GLSL 与独立审查用 **Medium/High Effort**。外部 TTS / ComfyUI / 模型 API 密钥仅通过环境变量（`ANIM_*`）注入，严禁写入 `tasks/`、`skills/`、分镜或任何入库/常驻上下文文件。
 
 **该读哪份文档**：
 
@@ -661,6 +636,8 @@ node scripts/anim.mjs check <任务>
 | `docs/PERF.md` | 渲染性能实测与验收口径 |
 | `docs/HANDOVER.md` | **交接页**：现状 / 这轮做了什么 / 怎么验证 / 环境坑 / 欠账（新接手先读这个） |
 | `docs/BACKLOG.md` | **「还没做的事」的唯一清单** —— 要动引擎先看这份 |
+| `docs/TASK-STATE.md` | 单支片子可恢复状态账本（`tasks/<任务>/STATE.md` 规范，不污染签名） |
+| `tools/eval/README.md` | Prompt/Skill 爬坡微基准（10 题 6:4 Train/Test 防过拟合评测） |
 | `docs/REFERENCE-garden-skills.md` | 外部 skill `motion-showreel` 的拆解：**入口照它、结构不照它**（结论 + 五条待办 1-75～1-79） |
 | `docs/history/` | **归档，别当待办读**（索引：`history/README.md`） |
 
