@@ -191,7 +191,7 @@ scanShot.meta = {
 };
 
 /**
- * 声明式 spec（docs/ENGINE.md §14.9）。
+ * 声明式 spec（docs/spec/ENGINE.md §14.9）。
  *
  * requires: [] —— 不读 ctx.music / ctx.under（与 grid 的本质区别）。
  * outputs.visual = 'full-frame' —— setup() 里那张整帧背景 Pass。

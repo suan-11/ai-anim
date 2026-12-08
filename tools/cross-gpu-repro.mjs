@@ -558,7 +558,7 @@ function buildBundleReadme(manifest) {
     '',
     '- **同机同会话乱序重复帧**：同一会话内重复渲染的同帧（如 `paperfold` `[204, 48]`、`_three-lab` `[339, 120]`）必须 **SHA-256 逐字节一致**。',
     '- **跨驱动对比**：允许不同 GPU / ANGLE 驱动存在微小栅格化四舍五入差异（PNG 容差默认 `mean <= 3.0` 且 `d > 8` 占比 `<= 2.0%`；草稿 MP4 关键帧容差 `mean <= 6.0` 且 `d > 16` 占比 `<= 5.0%`），同时校验 `ffprobe` 流参数一致。',
-    '- **音频说明**：`paperfold` 代表性草稿固定携带 `--noaudio`（`audioStreams: 0`）—— 对照包只比画面确定性与流规格，音轨不参与像素判据；`paperfold` 的真实音画验收见 `docs/REMOTION-ACCEPTANCE.md` §3.4。',
+    '- **音频说明**：`paperfold` 代表性草稿固定携带 `--noaudio`（`audioStreams: 0`）—— 对照包只比画面确定性与流规格，音轨不参与像素判据；`paperfold` 的真实音画验收见 `docs/status/REMOTION-ACCEPTANCE.md` §3.4。',
     '',
   ].join('\n');
 }

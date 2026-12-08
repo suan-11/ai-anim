@@ -1,5 +1,5 @@
 {
-  "_note": "共享素材索引。四个字段缺一个就加载失败 —— 规矩见 docs/ASSETS.md 层 2。",
+  "_note": "共享素材索引。四个字段缺一个就加载失败 —— 规矩见 docs/guides/ASSETS.md 层 2。",
   "assets": [
     {
       "id": "nekohome-logo",

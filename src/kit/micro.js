@@ -3,7 +3,7 @@
  * 确定性小工具：**抖动 / 时间窗 / 阶梯出现**。
  *
  * 这三个函数原先在 `blocks.js` 与 `panel.js` 里各有一份**逐字相同**的实现
- * （`docs/history/IMPROVEMENTS-4-5.md` 抽 panel 层时留下的）。两份实现意味着
+ * （`docs/archives/history/IMPROVEMENTS-4-5.md` 抽 panel 层时留下的）。两份实现意味着
  * 改一处、漏一处 —— 统一收到这里，两边只做再导出。
  *
  * 全部只吃参数、不碰 GPU，也可以在场景里直接 import。

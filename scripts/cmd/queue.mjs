@@ -28,7 +28,7 @@ function chime(n, silent) {
  * `anim queue <任务…> [video 的选项…]` —— 睡前排队渲几支，早上收片（BACKLOG 1-43）。
  *
  * **为什么是顺序而不是并行**：本机实测 4 进程并行 720 帧只有 **6.1 fps**，比单进程 7.5 fps 还慢
- * （抢核显与 ws 带宽，见 `docs/PERF.md` §5.6）。所以这里一支接一支地跑。
+ * （抢核显与 ws 带宽，见 `docs/reference/PERF.md` §5.6）。所以这里一支接一支地跑。
  *
  * **为什么用子进程**：`cmdVideo` 用的是本文件里那批**全局** argv 解析（`opt` / `flag` 读同一个
  * `rest`），连跑两支就得改全局状态；而且每支片子各自起停一次 Vite + Chrome 本来就更干净
@@ -80,7 +80,7 @@ async function cmdQueue() {
   for (const d of done) log(`  ✅ ${d.t}  ${d.mmss}`);
   for (const f of failed) warn(`  ✗ ${f.t}  ${f.mmss}（退出码 ${f.code}）`);
   if (failed.length) {
-    warn(`\n${failed.length} 支失败。排查顺序：先看上面那一支的报错 → docs/DIAGNOSIS.md §1.5；`);
+    warn(`\n${failed.length} 支失败。排查顺序：先看上面那一支的报错 → docs/reference/DIAGNOSIS.md §1.5；`);
     warn('分块渲染时已渲好的块会保留，重跑只补没渲完的块。');
   }
   chime(failed.length ? 2 : 3, silent);

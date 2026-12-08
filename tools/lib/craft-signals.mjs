@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * tools/lib/craft-signals.mjs —— 「偷懒信号」纯函数检测（docs/CRAFT.md §6）。
+ * tools/lib/craft-signals.mjs —— 「偷懒信号」纯函数检测（docs/workflow/CRAFT.md §6）。
  *
  * 管「做得好不好」的机器读数（不进 check，不阻塞老任务，--strict 才当门）：
  *   1. 静态源码信号：CRAFT-FONT / CRAFT-COLOR / CRAFT-RAWTEXT

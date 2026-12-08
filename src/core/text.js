@@ -87,7 +87,7 @@ export const FAMILIES = {
 const CACHE_LIMIT = 4096;
 
 /**
- * **文字入口记账**（版面守门用，见 `src/layout.js` 与 `docs/LAYOUT.md`）。
+ * **文字入口记账**（版面守门用，见 `src/layout.js` 与 `docs/spec/LAYOUT.md`）。
  *
  * 为什么记在这里：观众反馈「有些动画元素相互遮挡害得我搞不清楚到底要看哪个主体」，
  * 而引擎以前**根本不知道**这一帧画了几块字 —— 亮度统计看不出"元素太多"，
@@ -332,7 +332,7 @@ export class TextKit {
     //   整行直接以终值出现 —— 所有任务都只能用 `stagger: 1e-4` 这种 hack 绕过
     //   （tasks/nekohome 和 tasks/fidus 的 _kit.js 里各有一处，注释都写着"绕开"）。
     //
-    // ⚠⚠ 然后是第二个坑（docs/history/IMPROVEMENTS-1-3.md P0-1）：`opts.alpha !== undefined` 不能算"要动画"。
+    // ⚠⚠ 然后是第二个坑（docs/archives/history/IMPROVEMENTS-1-3.md P0-1）：`opts.alpha !== undefined` 不能算"要动画"。
     //   数值型 alpha（`alpha: 1` / `alpha: 0.5`）是**常量不透明度**，与 t 无关；
     //   但旧判据把它当动画 → `k = sat((t - 0)/0.45)`，而 `opts.t` 缺省 0 ⇒ `k = 0`
     //   ⇒ 下面的 `if (k <= 0) continue` **整个字形直接不画**（不是画成透明）。
@@ -341,7 +341,7 @@ export class TextKit {
     //   现在：只有**数组型** alpha（[a0,a1] 这种随 t 插值的）才需要进度；数值型直接当常量乘进 al。
     const alphaIsRamp = Array.isArray(opts.alpha);
     /**
-     * `blur` 的语义与 `alpha` **同构**（BACKLOG 1-41，来源见 `docs/REFERENCE-eac-design-world.md` §5）：
+     * `blur` 的语义与 `alpha` **同构**（BACKLOG 1-41，来源见 `docs/reference/REFERENCE-eac-design-world.md` §5）：
      *   · **数值** = 常量虚焦（与 t 无关，画完就那个糊度）；
      *   · **数组 `[b0, b1]`** = 随进场进度从 b0 收到 b1 —— 这一路才是"从虚焦里浮出来"。
      * 不传 = 0 = **完全不动 Canvas2D 的 filter**（像素逐字节不变，`hashes` 基线靠这一条）。
@@ -751,7 +751,7 @@ export function karaokeLit(start, lead, t) {
  * 就整帧崩掉（所以 console.warn 而不是 throw）。
  *
  * 为什么不能只静默：这个仓库最贵的历史教训就是「看起来完全正常」的失败
- * （`docs/history/STATUS-rounds-1-6.md` §11.0）。而拼不上的后果恰恰是最难看出来的一种 ——
+ * （`docs/archives/history/STATUS-rounds-1-6.md` §11.0）。而拼不上的后果恰恰是最难看出来的一种 ——
  * 后面每个词都整体错位，画面依然"有字、有颜色、在动"。
  * 每次调都报同样一个 key，所以按 key 去重（`warnedKaraoke`）。
  *
@@ -794,7 +794,7 @@ export function wordsOf(line, times = []) {
     console.warn(
       `[anim] wordsOf：切出 ${parts.length} 段，但只给了 ${times.length} 段时间 ——`
       + ` 没给到的那几段 start=end=0，会**同时**亮起来（不是"不亮"）。`
-      + ` 要么补时间，要么直接用 ctx.narration 的词级时间戳（docs/NARRATION.md C 档）。`,
+      + ` 要么补时间，要么直接用 ctx.narration 的词级时间戳（docs/spec/NARRATION.md C 档）。`,
     );
   }
   return parts;

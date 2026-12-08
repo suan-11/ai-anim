@@ -189,7 +189,7 @@ export function compareShot(opts = {}) {
           size: 27, weight: 600, family: 'sans', color: css(P.bone),
           anchor: 'right', alpha: [0, 1], t: t - delay,
         });
-        // 两个读数合成一行画（"88 → 34"）：这样一屏少 4 块字（docs/LAYOUT.md 的块数判据）
+        // 两个读数合成一行画（"88 → 34"）：这样一屏少 4 块字（docs/spec/LAYOUT.md 的块数判据）
         type.writeLine(Math.round(aV * 100) + ' \u2192 ' + Math.round(bV * 100), valueX, yc + 8, {
           size: 24, family: 'mono', color: css(P.ash),
           alpha: [0, 1], t: t - (delay + 0.75),
@@ -228,7 +228,7 @@ compareShot.meta = {
   notes: 'rows 里每一项是 { label, a, b }，a/b 是 0..1 的比例（画面上的读数是它的百分比取整）。'
     + '行数决定行高：默认 4 行时一行约 H*0.125；行数越多越挤，超过 6 行建议拆成两段。'
     + '⚠ 这是**信息型**镜头：一屏会有 8 块以上的字（标题 + 副标 + 图例 + 每行"标签 + 读数"），'
-    + '超过 docs/LAYOUT.md 那个"一屏 ≤ 6 块"的软上限 —— 版面守门会 warn，那是读数不是错误；'
+    + '超过 docs/spec/LAYOUT.md 那个"一屏 ≤ 6 块"的软上限 —— 版面守门会 warn，那是读数不是错误；'
     + '要它安静就减行数，或者别把这段塞进"一屏只让观众看一件事"的位置。'
     + '背景是本模板自带的整帧 Pass（key shot_compare_bg），不需要时间线的 world。',
   // ⚠ params 的 name 集合必须与 DEFAULTS 的键集合**完全相等**（tools/test-shots.mjs 会断言）
@@ -248,7 +248,7 @@ compareShot.meta = {
 };
 
 /**
- * 声明式 spec（docs/ENGINE.md §14.9；anim shots --json 与 check 的依赖前置校验读它）。
+ * 声明式 spec（docs/spec/ENGINE.md §14.9；anim shots --json 与 check 的依赖前置校验读它）。
  *
  * requires: [] 的依据：render() 只读 f.lt / P / 参数与自带的背景 Pass ——
  * 条长与读数都是参数与 t 的纯函数，不读 ctx.music、不读 ctx.under。

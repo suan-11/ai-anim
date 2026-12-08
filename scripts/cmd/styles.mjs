@@ -3,7 +3,7 @@ import { log } from "../lib/cli/log.mjs";
 /* ------------------------------------------------------------------ 命令：styles / subs */
 
 /**
- * `anim styles` —— 列出全部风格包（`docs/STYLE.md`）。
+ * `anim styles` —— 列出全部风格包（`docs/spec/STYLE.md`）。
  *
  * 为什么值得单独一条命令：风格是"整片观感"的开关，而它以前**没有任何入口**
  * （审计结论：8 个**老**镜头模板是 `demo` + `beat` 两支片子的逐像素冻结副本，2026-10-16 起镜头库共 11 个（新加的 quote / counter / compare 是新写的）；默认调色板就是
@@ -21,8 +21,8 @@ async function cmdStyles() {
     log(`  ${' '.repeat(w)}  底色 ${s.palette.ink} · 正文 ${s.palette.bone} · 强调 ${s.palette.signal}`);
     log('');
   }
-  log('细则（合并优先级 / 反审美疲劳的两条纪律 / 每片必须换掉的三项）：docs/STYLE.md');
-  log('每套长什么样才叫像它 + 最俗的版本（写 brief 要声明翻掉哪几条俗套）：docs/STYLE.md §3.2');
+  log('细则（合并优先级 / 反审美疲劳的两条纪律 / 每片必须换掉的三项）：docs/spec/STYLE.md');
+  log('每套长什么样才叫像它 + 最俗的版本（写 brief 要声明翻掉哪几条俗套）：docs/spec/STYLE.md §3.2');
   log('想看看同一段画面在几套风格下各长什么样：node scripts/anim.mjs still style-sampler -t 2,6,10');
 }
 export { cmdStyles as run };

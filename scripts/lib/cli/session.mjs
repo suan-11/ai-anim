@@ -25,7 +25,7 @@ function cleanupChildren() {
 
 let session = null;
 /**
- * 会话开始时的源文件 mtime 快照（`docs/history/IMPROVEMENTS-4-5.md` §3）。
+ * 会话开始时的源文件 mtime 快照（`docs/archives/history/IMPROVEMENTS-4-5.md` §3）。
  *
  * 为什么要它：渲染期写了仓库里的文件 → 私有 Vite 触发 HMR → 整页重载 → 页面里的引擎状态没了
  * → 下一次 `page.evaluate` 抛 `Cannot read properties of undefined (reading 'stats')`。
@@ -52,7 +52,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * @param {{ task: string, scale?: number, only?: string, offline?: boolean }} o
  */
 async function openSession(o) {
-  // 先留一份源文件 mtime 基线：页面中途失联时用它点名"是谁在渲染期间写了文件"（docs/history/IMPROVEMENTS-4-5.md §3）
+  // 先留一份源文件 mtime 基线：页面中途失联时用它点名"是谁在渲染期间写了文件"（docs/archives/history/IMPROVEMENTS-4-5.md §3）
   sessionWatch = sourceMtimes();
   // scale > 1 = 真 4K。曾经因为 LineBatch 在 SCALE>1 下不出图而被整体拒绝；
   // 根因已定位并修好（顶点着色器用物理分辨率换算裁剪空间，见 gl.js 的 LineBatch VS），
@@ -118,7 +118,7 @@ async function openSession(o) {
       '--enable-unsafe-swiftshader',
       // ⚠ `--force_high_performance_gpu`：**默认不加**，用 `--gpu high` 显式开。
       //
-      // 历史结论（`docs/PERF.md` §2①）曾经是「独显更慢」（核显 420ms/帧 vs 独显 520ms）。
+      // 历史结论（`docs/reference/PERF.md` §2①）曾经是「独显更慢」（核显 420ms/帧 vs 独显 520ms）。
       // **那条已经作废**：它量在 readPixels 要 195ms/帧 的年代，而当时的成本大头正是
       // 「整帧回读 + 跨适配器拷贝」，不是填充率。2026-10 重测（readPixels 降到 ~6ms 之后，
       // 同一个 promo、同一台 5800H + RTX 3070 Laptop、1080p、samples=1、连续 40 帧）：
@@ -141,7 +141,7 @@ async function openSession(o) {
   if (o.scale) params.set('scale', String(o.scale));
   if (o.only) params.set('only', o.only);
   // `--style paper`：临时换风格出图/预览（不改任务文件）。
-  // 用途就一个 —— **一眼对比**："同一段画面在几套风格下各长什么样"（docs/STYLE.md）。
+  // 用途就一个 —— **一眼对比**："同一段画面在几套风格下各长什么样"（docs/spec/STYLE.md）。
   if (opt('style', '')) params.set('style', String(opt('style')));
   // 变体（BACKLOG 1-23）：把名字交给页面，深合并在那边的 loadTask 里做（报错也带任务名）。
   if (opt('variant', '')) params.set('variant', String(opt('variant')));
@@ -212,7 +212,7 @@ async function closeSession() {
 /**
  * 包一层 `page.evaluate`：页面失联时给一条**可读诊断**，并点名渲染期间被改过的源文件。
  *
- * 背景（`docs/history/IMPROVEMENTS-4-5.md` §3）：渲染期写文件 → Vite HMR 整页重载 → 页面里那个装着引擎
+ * 背景（`docs/archives/history/IMPROVEMENTS-4-5.md` §3）：渲染期写文件 → Vite HMR 整页重载 → 页面里那个装着引擎
  * 状态的全局对象没了 → 下一次 `page.evaluate` 抛的是
  * `TypeError: Cannot read properties of undefined (reading 'stats')`。
  * 这句话指向"stats 读不到"，让人往"场景写出了 NaN / 段名写错"上查 —— 方向完全错。

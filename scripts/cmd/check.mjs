@@ -23,7 +23,7 @@ import { TIER_LEGEND, formatTriggered, summarizeCheckFindings } from "../../tool
 import { auditExemptions, auditWaiverFile } from "../lib/waivers.mjs";
 import { checkOpeningGate } from '../lib/opening-gate.mjs';
 import { segmentCheckTimes } from '../lib/check-samples.mjs';
-/* ---------------- 镜头模板的依赖前置校验（BACKLOG 1-21 / docs/ENGINE.md §14.9）：纯函数区 */
+/* ---------------- 镜头模板的依赖前置校验（BACKLOG 1-21 / docs/spec/ENGINE.md §14.9）：纯函数区 */
 
 /**
  * 把 JS 源码里的**注释换成空格**（长度与换行原样保留 ⇒ 行号不变），**字符串字面量原样留着**。
@@ -40,7 +40,7 @@ function blankJsComments(src) {
 }
 
 /**
- * 纯函数：从任务源码文本里找出**用了哪些镜头模板**（`docs/ENGINE.md` §3.2 / §14.8 的两种写法）。
+ * 纯函数：从任务源码文本里找出**用了哪些镜头模板**（`docs/spec/ENGINE.md` §3.2 / §14.8 的两种写法）。
  *
  *   · 手写场景：`export default shot('chart', { … })`      → 认 `shot('名字'`
  *   · 配置档：  `{ type: 'chart', values: […] }`            → 认 `type: '名字'`
@@ -169,7 +169,7 @@ const SHOT_DEP_GATED = ['music', 'analyze'];
 /**
  * 纯函数：把依赖校验渲染成 `check` 要打印的那些行 + 要进 `errs` 的串 + 要进 `skipped` 的条目。
  *
- * 三种结局都要**说话**（"空 ≠ 干净"，`docs/BACKLOG.md` 1-19）：
+ * 三种结局都要**说话**（"空 ≠ 干净"，`docs/status/BACKLOG.md` 1-19）：
  *   · 任务根本没用到模板 → 明说"这一项没有可查的对象"，而不是安静地什么都不打；
  *   · 用到且都满足      → 打出"谁需要什么、在哪用到、事实是什么"；
  *   · 有没满足的        → 逐条点名 `文件:行号` + 给下一步命令。
@@ -252,14 +252,14 @@ function shotDependencyReport(o = {}) {
         sev: 'log',
         text: `  · ${late.map((t) => `'${t}'`).join(' / ')} 是**时间线层**的依赖（交叠够不够），这一步判不准 —— `
           + '它在时间线展开之后由段级审计查，见下面「依赖 under」那一段；'
-          + '那一段没出现就是**没验**，别当成满足（docs/ENGINE.md §14.9 读法 3）',
+          + '那一段没出现就是**没验**，别当成满足（docs/spec/ENGINE.md §14.9 读法 3）',
       });
     }
     if (never.length) {
       lines.push({
         sev: 'log',
         text: `  ⚠ ${never.map((t) => `'${t}'`).join(' / ')} 这一条**还没接线**：这次没有验它`
-          + '（交叠是时间线层的声明，静态扫描判不准 —— 假报比不报更贵，见 docs/ENGINE.md §14.9 读法 3）',
+          + '（交叠是时间线层的声明，静态扫描判不准 —— 假报比不报更贵，见 docs/spec/ENGINE.md §14.9 读法 3）',
       });
     }
   }
@@ -272,7 +272,7 @@ function shotDependencyReport(o = {}) {
   lines.push({
     sev: 'log',
     text: '  （依赖来自模板自己的 spec.requires —— 看某个模板：node scripts/anim.mjs shots <名字> --json；'
-      + '契约：docs/ENGINE.md §14.9）',
+      + '契约：docs/spec/ENGINE.md §14.9）',
   });
   return { lines, errors, skipped };
 }
@@ -367,7 +367,7 @@ function shotDependencyFacts(task) {
  *
  * **每段采三个点（15% / 50% / 85%）**，不是只采中点：入场头 1 秒恰恰是最容易出问题的地方
  * （文字没出来、位移方向不对、元素互相压字），而以前只看中点，那一段完全没被采到
- * （docs/history/IMPROVEMENTS-1-3.md P2-1）。
+ * （docs/archives/history/IMPROVEMENTS-1-3.md P2-1）。
  *
  * 每个点渲两次：单子帧与多子帧（成片走的路径）。两条路径的亮度必须一致 ——
  * 运动模糊求平均出过错，而那个 bug 只存在于多子帧那条路。
@@ -386,7 +386,7 @@ async function cmdCheck(opts = {}) {
   log(`检查任务 ${task} …`);
 
   /**
-   * 「空 ≠ 干净」（`docs/BACKLOG.md` 1-19）：任何**没跑成 / 被跳过 / 不可用**的审计都进这里，
+   * 「空 ≠ 干净」（`docs/status/BACKLOG.md` 1-19）：任何**没跑成 / 被跳过 / 不可用**的审计都进这里，
    * 末尾统一打一段 `skipped:`。以前它们只是"少打一行"，读输出的 agent 会把
    * 「没报错」当成「通过」——三个外部参考项目独立指向的正是这个失败模式。
    *
@@ -406,7 +406,7 @@ async function cmdCheck(opts = {}) {
    *   · **只记账，不改变门**：floor/reflex 的归类必须与当前退出码语义一致，别在这里偷偷 gate/un-gate；
    *   · **计数单位是判据代码**：同一段三个采样点都非有限值 = 一条 `scene.nonfinite`（×3）；
    *   · 豁免只能落在**真的接进 check 的判定点**上（当前是 `layout.overlap` / `background.coverage`），
-   *     其余 reflex 判据的豁免**还没接线**，不许假装被豁免了（docs/WAIVERS.md 的欠账表）。
+   *     其余 reflex 判据的豁免**还没接线**，不许假装被豁免了（docs/workflow/WAIVERS.md 的欠账表）。
    *
    * @type {Map<string, { code: string, detail: string, waived: boolean }>}
    */
@@ -511,7 +511,7 @@ async function cmdCheck(opts = {}) {
     }
   }
 
-  // 1.5) 静态：**画面文字逐字复述旁白**（`docs/CAPTIONS.md`）。
+  // 1.5) 静态：**画面文字逐字复述旁白**（`docs/spec/CAPTIONS.md`）。
   //
   // 为什么放在 check 里：观众对 sodium 的反馈是"两条字幕同时出现（页面介绍 + 语音字幕）
   // 看着好迷糊"，而逐字比对发现那支片子 43 句旁白里有 12 句被抄成了画面说明条
@@ -530,7 +530,7 @@ async function cmdCheck(opts = {}) {
         if (r.status === 1) {
           warn('⚠ 画面文字在复述旁白 —— 同屏两套完整句子就是观众说的"两条字幕"：');
           for (const line of txt.split(/\r?\n/).slice(0, 12)) warn(`  ${line}`);
-          warn('  → 画面只留标注（名词 / 数字 / 单位 / 出处），句子交给旁白与字幕；见 docs/CAPTIONS.md');
+          warn('  → 画面只留标注（名词 / 数字 / 单位 / 出处），句子交给旁白与字幕；见 docs/spec/CAPTIONS.md');
           finding('narration.dup', '画面文字在复述旁白');
           // 观众对 sodium 的反馈「不如纯看字幕了 / 不明所以」：43 句旁白里 12 句被逐字抄进了画面。
           // 默认只 warn（已交付的片子必然命中，让 check 非零退出会把回归清单永久染红）；
@@ -786,7 +786,7 @@ async function cmdCheck(opts = {}) {
           } else {
             warn('⚠ 色系散了：' + row.families + '（主色系 ' + Math.round(row.top * 100) + '% · 前二 ' + Math.round(row.top2 * 100) + '%）');
             for (const p of row.problems ?? []) warn('  · ' + p);
-            warn('  → 强调色（ember/blood/acid）跟着 signal 走；或换一套风格（docs/STYLE.md）');
+            warn('  → 强调色（ember/blood/acid）跟着 signal 走；或换一套风格（docs/spec/STYLE.md）');
             finding('color.family', row.families);
             if (strict) staticErrs.push('[色系] ' + (row.problems ?? []).join('；'));
           }
@@ -888,7 +888,7 @@ async function cmdCheck(opts = {}) {
       const ph = segs.filter((s) => s?.scene?.isPlaceholder);
       if (ph.length) {
         warn(`⚠ 分镜占位：时间线里还有 ${ph.length} 段 placeholder（${ph.map((s) => s.id).join(' / ')}）—— 这是草稿，交付前逐段换成真镜头`);
-        warn('  → 协作顺序：分镜表 → placeholder 时间线 → anim board 确认 → 逐段替换（docs/SCENE-BRIEF-TEMPLATE.md §11）');
+        warn('  → 协作顺序：分镜表 → placeholder 时间线 → anim board 确认 → 逐段替换（docs/workflow/SCENE-BRIEF-TEMPLATE.md §11）');
         finding('shot.placeholder', ph.length + ' 段');
         if (strict) staticErrs.push(`[分镜占位] 还有 ${ph.length} 段 placeholder 未替换`);
       }
@@ -901,7 +901,7 @@ async function cmdCheck(opts = {}) {
   // 写超了画面不会报任何错 —— 只会"看着有点拖"。waterfallStagger() 能在运行时压回去，
   // 但作者得先想起来调用它；这一层从**源码字面量**里算跨度，把"想不起来"变成一条读数。
   //
-  // ⚠ 默认只 warn：0.5 是外部经验值（docs/MOTION.md §0），不是实测结论；
+  // ⚠ 默认只 warn：0.5 是外部经验值（docs/guides/MOTION.md §0），不是实测结论；
   //   --strict 下进 errs（交付自检跑 --strict，回归清单跑默认）。
   //   "没有可判的对象"进 skipped —— 空不等于干净。
   {
@@ -925,7 +925,7 @@ async function cmdCheck(opts = {}) {
               warn(`  · ${o.file}:${o.line}  halo.peak ${o.peak} > 0.45（辉光峰值上限）`);
             }
             if (stag.length) warn('  → 错峰：用 waterfallStagger(items, stagger).stagger 喂 type.write（按 0.5s/items 压回）');
-            if (halo.length) warn('  → 辉光：峰值降到 0.45 以下（超限的辉光会把主体糊掉）；见 docs/MOTION.md §4');
+            if (halo.length) warn('  → 辉光：峰值降到 0.45 以下（超限的辉光会把主体糊掉）；见 docs/guides/MOTION.md §4');
             finding('motion.caps', j.over.length + ' 处');
             if (strict) staticErrs.push('[运动上限] ' + j.over.length + ' 处越线（错峰跨度 / 辉光峰值）');
           }
@@ -949,7 +949,7 @@ async function cmdCheck(opts = {}) {
   }
 
   /**
-   * 1.6) 镜头模板的**依赖前置校验**（BACKLOG 1-21 / `docs/ENGINE.md` §14.9）。
+   * 1.6) 镜头模板的**依赖前置校验**（BACKLOG 1-21 / `docs/spec/ENGINE.md` §14.9）。
    *
    * 为什么放在开浏览器**之前**：`wave` / `pulse` / `grid` 读 `ctx.music`（音频包络 + 真实打击事件），
    * 忘了配 `audio`（或还没跑 `analyze`）时画面是黑的 —— 而这件事以前只能等逐段试渲染
@@ -1150,7 +1150,7 @@ async function cmdCheck(opts = {}) {
       }
     }
 
-    // 风格包与字幕层（docs/STYLE.md / docs/CAPTIONS.md）—— 这两件事以前"没有任何入口"，
+    // 风格包与字幕层（docs/spec/STYLE.md / docs/spec/CAPTIONS.md）—— 这两件事以前"没有任何入口"，
     // 于是每支片子都长得像上一支、而语音字幕干脆不在引擎里（出锅之后才用 ffmpeg 烧）。
     // check 把它们打出来，是为了让"这支片子长什么样"变成一件**看得见**的事。
     if (info.style) {
@@ -1164,12 +1164,12 @@ async function cmdCheck(opts = {}) {
     } else if (info.narrationLines > 0) {
       warn(`⚠ 这支片子有 ${info.narrationLines} 句旁白，但**没开字幕层** —— 观众看不到语音字幕。`);
       finding('caption.missing', info.narrationLines + ' 句旁白');
-      warn('  → task.config.mjs 里加一行 captions: true（用法与理由见 docs/CAPTIONS.md）。');
+      warn('  → task.config.mjs 里加一行 captions: true（用法与理由见 docs/spec/CAPTIONS.md）。');
       warn('  → 以前字幕是出锅后用 ffmpeg 烧的，生成脚本还在 out/_staging/（out/ 会被 clean 清掉）。');
     }
     for (const w of info.warnings ?? []) warn(`⚠ ${w}`);
 
-    // 字幕会不会**跨越场景切换**？（`docs/CAPTIONS.md`）
+    // 字幕会不会**跨越场景切换**？（`docs/spec/CAPTIONS.md`）
     //
     // 依据是 Netflix 的 timed-text 规范：「字幕不得跨越场景切换」—— 换镜头可以，
     // 换场景不行。出图时才发现的实例：`_style-sampler` 第一版旁白表里 4 句**全都**跨了段，
@@ -1192,7 +1192,7 @@ async function cmdCheck(opts = {}) {
           warn(`  [${c.l.id}]「${String(c.l.text).slice(0, 18)}…」说到 ${c.l.end.toFixed(1)}s，`
             + `加上停留要到 ${c.until.toFixed(1)}s 才消失，而 ${c.seg.id} 段在 ${c.seg.end.toFixed(1)}s 就切走了`);
         }
-        warn('  → 让这句说早一点 / 说短一点，或者把这一段放长（段长本来就该由旁白决定，docs/NARRATION.md）');
+        warn('  → 让这句说早一点 / 说短一点，或者把这一段放长（段长本来就该由旁白决定，docs/spec/NARRATION.md）');
       }
     }
 
@@ -1243,7 +1243,7 @@ async function cmdCheck(opts = {}) {
             + `因此被背景守门跳过，却没有 waivers.json 留痕：${ids}`);
           warn('  → 豁免不是「写一行就完」：judge + guard（证据）+ reason（关于这支片子的理由）三字段，记在 tasks/<任务>/waivers.json。');
           warn(`    记录：node scripts/anim.mjs waivers ${task} --add --judge background.coverage --guard "段 ${ids} 自己画整帧底（audit 读数见上）" --reason "……" --segments ${ids}`);
-          warn('    理由要关于这支片子 —— 逐字复用、模板话、缺证据都会被 check 拒（docs/WAIVERS.md）。');
+          warn('    理由要关于这支片子 —— 逐字复用、模板话、缺证据都会被 check 拒（docs/workflow/WAIVERS.md）。');
           finding('waiver.unrecorded.background', ids);
           if (strict) errs.push(`[豁免] world: false 没有留痕：${ids}`);
         } else {
@@ -1404,7 +1404,7 @@ async function cmdCheck(opts = {}) {
         points++;
         rows.push({ t, one, multi, used });
 
-        // 版面守门（docs/LAYOUT.md）：**白拿**这一帧的记账 —— layoutRows() 不渲染，
+        // 版面守门（docs/spec/LAYOUT.md）：**白拿**这一帧的记账 —— layoutRows() 不渲染，
         // 读的就是上面 statsAt / multi 那两次渲染留下的 gl.paint.blocks。
         // 必须**点名段**：交叠期同时画着两段，而问题问的是「这一段这一帧画了几块字」。
         try {
@@ -1427,7 +1427,7 @@ async function cmdCheck(opts = {}) {
         if (multi) parts.push(`多子帧 ${multi.mean.toFixed(3)}（${used} 子帧）`);
         log(parts.join('  ') + multiNote);
 
-        // 非有限值扫描（`docs/history/STATUS-rounds-1-6.md` §13.4）：场景 shader 写出 NaN / ±Inf 时，
+        // 非有限值扫描（`docs/archives/history/STATUS-rounds-1-6.md` §13.4）：场景 shader 写出 NaN / ±Inf 时，
         // 引擎**不会报任何错**：单帧直通后处理 → 整屏白；多子帧被累加 pass 丢掉 → 发黑。
         // 8bit 读回分不出这两者，`stats()` 也分不出，于是 check 只会说
         // 「单子帧与多子帧亮度差了 N×：这是运动模糊求平均/累加的问题」—— 方向完全错。
@@ -1520,7 +1520,7 @@ async function cmdCheck(opts = {}) {
     }
 
     /**
-     * **版面守门**（`docs/LAYOUT.md`，2026-10-16）：钠那期三条外部批评里的两条 ——
+     * **版面守门**（`docs/spec/LAYOUT.md`，2026-10-16）：钠那期三条外部批评里的两条 ——
      * 「元素互相遮挡害得我搞不清楚到底要看哪个主体」「不如纯看字幕了」—— 都发生在**信息设计**
      * 这一层，而引擎当时对此**一条判据都没有**（`check` 只管亮度 / 背景 / 非有限值 / 依赖令牌）。
      *
@@ -1562,9 +1562,9 @@ async function cmdCheck(opts = {}) {
             warn('  → 改法（都不需要动引擎）：① 读数**一次只揭一个**（同屏别一次亮 6 个数）；');
             warn('    ② 画面文字只放**标注**（名词 / 数字 / 出处），句子交给旁白与字幕；');
             warn('    ③ 场景里声明 focus（或时间线上写 focus: { x, y, w, h } / focus: center）——');
-            warn('      声明之后「主体区里压了几块 / 主体之外还有几个看的地方」才有判据（见 docs/LAYOUT.md）；');
+            warn('      声明之后「主体区里压了几块 / 主体之外还有几个看的地方」才有判据（见 docs/spec/LAYOUT.md）；');
             warn('    ④ 几个**一行读得完**的标注合成一行（kit 的 labelRow）：判据 ② 数的是"看的地方"，');
-            warn('      分三处写的 LOW / MID / HIGH 是三个入口，写成一行就只是一块（docs/LAYOUT.md §1 的「标注可以合并成一行」）。');
+            warn('      分三处写的 LOW / MID / HIGH 是三个入口，写成一行就只是一块（docs/spec/LAYOUT.md §1 的「标注可以合并成一行」）。');
             if (strict) {
               for (const r of summary.violates) {
                 errs.push(`[版面守门] ${r.id}：${r.violations.map((v) => v.detail).join('；')}`);
@@ -1657,7 +1657,7 @@ async function cmdCheck(opts = {}) {
         if (r.metronome) {
           finding('rhythm.cov', `CoV ${r.cov.toFixed(2)}`);
           warn('  匀速镜头长度在观众眼里就是"一格一格翻灯片"，不管每个镜头内部多好看（onetake 的三版教训）。');
-          warn('  → 镜头长度该由旁白与信息量决定（docs/NARRATION.md），长枪 8–13s、短击 2–4s、burst 里 0.2–0.5s，别平摊。');
+          warn('  → 镜头长度该由旁白与信息量决定（docs/spec/NARRATION.md），长枪 8–13s、短击 2–4s、burst 里 0.2–0.5s，别平摊。');
           if (strict) errs.push(`[节奏] 镜头长度 CoV ${r.cov.toFixed(2)} < 0.25 —— 节拍器（${r.count} 段，最短 ${r.min.toFixed(2)}s / 最长 ${r.max.toFixed(2)}s）`);
         }
       }
@@ -1878,7 +1878,7 @@ async function cmdCheck(opts = {}) {
   }
 
     /**
-     * 「空 ≠ 干净」（`docs/BACKLOG.md` 1-19）：把**没跑成 / 被跳过 / 不可用**的审计
+     * 「空 ≠ 干净」（`docs/status/BACKLOG.md` 1-19）：把**没跑成 / 被跳过 / 不可用**的审计
      * 明明白白列出来，并且写进结论行。这一段永远出现（哪怕是 `skipped: 无`）——
      * 否则"确实全跑了"和"这一段整个没执行"在输出里长得一模一样。
      *
@@ -1898,7 +1898,7 @@ async function cmdCheck(opts = {}) {
      * floor / reflex / finish 汇总成一行 —— 「0 FAIL 只对 Floor 成立」，全绿从此有明确含义。
      *
      * ⚠ 只改报告：这里不新增、也不删除任何一条 errs，更不改退出码。
-     *   分层口径与「哪些豁免已接线」见 docs/WAIVERS.md §3。
+     *   分层口径与「哪些豁免已接线」见 docs/workflow/WAIVERS.md §3。
      */
     {
       const tier = summarizeCheckFindings([...findings.values()]);
@@ -1909,7 +1909,7 @@ async function cmdCheck(opts = {}) {
       }
       if (!tier.codes.length) log(`  ${formatTriggered([])}`);
       log(`  ${TIER_LEGEND}`);
-      log('  （只统计**触发过**的判据；没跑的项见上面的 skipped —— 0 ≠ 没接线。口径与实现：docs/WAIVERS.md §3）');
+      log('  （只统计**触发过**的判据；没跑的项见上面的 skipped —— 0 ≠ 没接线。口径与实现：docs/workflow/WAIVERS.md §3）');
     }
     if (errs.length) {
       /**

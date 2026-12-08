@@ -2,7 +2,7 @@
 
 独立调度会话接收用户授权的项目目标，决定怎样拆分、指派给谁、需要什么交付。每张工单有唯一执行端。参与者由本地注册目录（`~/.ai-anim/harnesses` 或 `ANIM_REVIEW_REGISTRY`）动态决定（例如可登记本机 Codex、DeepSeek Harness 或 WorkBuddy 等任意已注册身份）。调度者通过单独的 MCP 入口工作。
 
-> 完整交付规范与单/多 CLI 双轨评审口径见 [外部独立评审](../../../docs/INDEPENDENT-REVIEW.md) 与 [跨 harness 评审](REVIEW.md)。
+> 完整交付规范与单/多 CLI 双轨评审口径见 [外部独立评审](../../../docs/workflow/INDEPENDENT-REVIEW.md) 与 [跨 harness 评审](REVIEW.md)。
 
 ## 启动调度者
 

@@ -58,7 +58,7 @@ export function readShotTemplateCount(root = ROOT) {
   return names.length;
 }
 
-export const TEMPLATE_COUNT_FILES = ["AGENTS.md", "docs/STYLE.md", "docs/CONFIG-ONLY.md"];
+export const TEMPLATE_COUNT_FILES = ["AGENTS.md", "docs/spec/STYLE.md", "docs/guides/CONFIG-ONLY.md"];
 
 export const TEMPLATE_COUNT_RES = [
   /(\d+)\s*个(?:参数化|镜头)?模板/g,
@@ -86,7 +86,7 @@ export function findStaleTemplateCounts(text, expectedCount) {
 
 export const ANTI_REGRESSION = [
   { file: "scripts/cmd/new.mjs", forbidden: "align 是逐字生效" },
-  { file: "docs/THREE.md", forbidden: "别加依赖" },
+  { file: "docs/guides/THREE.md", forbidden: "别加依赖" },
 ];
 
 export function hasForbiddenPhrase(text, forbidden) {
@@ -96,7 +96,7 @@ export function hasForbiddenPhrase(text, forbidden) {
 /** 文档里的"声明点"。锚点是**宽松**的：只要求那一行提到这件事，不要求固定句式。 */
 export const SITES = [
   { file: "AGENTS.md", anchor: /\*\*时间线字段\*\*/, label: "AGENTS.md §3.2 的时间线字段" },
-  { file: "docs/CONFIG-ONLY.md", anchor: /属于时间线的键|时间线的键只有/, label: "CONFIG-ONLY.md 的键表" },
+  { file: "docs/guides/CONFIG-ONLY.md", anchor: /属于时间线的键|时间线的键只有/, label: "CONFIG-ONLY.md 的键表" },
 ];
 
 /**
@@ -212,7 +212,7 @@ if (process.argv[1]?.endsWith("lint-doc-facts.mjs")) {
   console.log(lines.join("\n"));
   for (const w of warns) console.log("⚠ " + w);
   if (!ok) {
-    console.log("\n修法：把代码里新增/删掉的键同步到两处 —— AGENTS.md §3.2 的「时间线字段」格，和 docs/CONFIG-ONLY.md 的键表与那个数字。");
+    console.log("\n修法：把代码里新增/删掉的键同步到两处 —— AGENTS.md §3.2 的「时间线字段」格，和 docs/guides/CONFIG-ONLY.md 的键表与那个数字。");
     process.exit(1);
   }
   if (warns.length) console.log("\n（有 ⚠ 项没判 —— 没跑不等于通过）");

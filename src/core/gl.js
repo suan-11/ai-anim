@@ -432,7 +432,7 @@ export class GL {
     /**
      * GPU 信息**一处采集**，`check` / `gpu` / 页面 HUD 都用它。
      *
-     * 为什么（`docs/history/IMPROVEMENTS-1-3.md` P2-4）：`check` 过去只打 `RENDERER`，
+     * 为什么（`docs/archives/history/IMPROVEMENTS-1-3.md` P2-4）：`check` 过去只打 `RENDERER`，
      * 拿不到 unmasked 串时就是一句 `WebKit WebGL`；而同机的 `anim gpu` 走的是
      * 另一条路径（自己新建一个 canvas + 拿 `WEBGL_debug_renderer_info`），
      * 能拿到 `ANGLE (AMD, AMD Radeon(TM) Graphics …, D3D11)`。
@@ -542,7 +542,7 @@ export class GL {
    *
    * 为什么要它：**「这一段其实什么都没画」是抓不到的** —— 画面看上去有 grain 和暗角，
    * 亮度统计也远超"全黑"阈值，而底其实是一块纯黑（做 fidus 时 9 段里 8 段这样，
-   * 见 docs/history/IMPROVEMENTS-1-3.md P0-2）。这里按「实际发生的绘制」记账，
+   * 见 docs/archives/history/IMPROVEMENTS-1-3.md P0-2）。这里按「实际发生的绘制」记账，
    * 再和「后处理只动过多少像素」比，就能机械地判出来。
    *
    * ⚠ `blend` 必须由**调用方**明确给出（Pass 知道自己设了什么混合），
@@ -565,7 +565,7 @@ export class GL {
 
   /**
    * 开一本新的绘制账（"这一段到底画了什么"）。`layer` = 这一段自己的 2D 图层 ——
-   * **版面守门只认画在这一层上的文字**（`src/layout.js` / `docs/LAYOUT.md`），
+   * **版面守门只认画在这一层上的文字**（`src/layout.js` / `docs/spec/LAYOUT.md`），
    * 引擎的字幕层与 HUD 层画在别的图层上，天然不算进去。
    *
    * ⚠ `paint.layer` 存的是这一层的**排版工具**（`layer.type`，TextKit），不是 Layer2D 本身：
@@ -676,14 +676,14 @@ export class GL {
    *
    * ## 为什么要它
    * 出片的瓶颈是**传输**：Chrome→Node 的 ws 上限约 110MB/s，而 1080p 一帧 RGBA 是 8.3MB
-   * ⇒ 每帧 ~73ms（`docs/PERF.md` §5.3，攒帧也救不了）。在 GPU 上先转成 YUV420 再传，
+   * ⇒ 每帧 ~73ms（`docs/reference/PERF.md` §5.3，攒帧也救不了）。在 GPU 上先转成 YUV420 再传，
    * 每帧只要 3.11MB（**-62%**），而且 ffmpeg 那一侧连色彩转换都不用做了。
    *
    * ## 画质
    * 成片**本来就是** yuv420p（`-pix_fmt yuv420p`），色度二次采样早就发生了 ——
    * 这里只是把"同一个 4:2:0 转换"从 ffmpeg 的 swscale 挪到 GPU 上做，**不是新增一次损失**。
    * 唯一会变的是色度下采样的滤波器核（这里是 2×2 盒式平均，swscale 用 bicubic）——
-   * 差异只出现在彩色边缘、亚像素级，`verify` 的容差能覆盖（见 `docs/PERF.md` §5.4a）。
+   * 差异只出现在彩色边缘、亚像素级，`verify` 的容差能覆盖（见 `docs/reference/PERF.md` §5.4a）。
    *
    * 两条路（`readPixels(rt,'srgb')` 与这里）必须给出同一张画面：`tools/probe-nv12.mjs`
    * 就是把 GPU 的 NV12 与"CPU 从 RGBA 现算的 NV12"逐字节比，判据是 ±1 以内。

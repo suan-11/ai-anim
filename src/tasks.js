@@ -35,11 +35,11 @@ import { deepMergeInto } from './core/util.js';
  *                                   · 字符串：一条轨，分析节拍与封装成片都用它（老写法）；
  *                                   · 对象：**分轨**。`music` 只用来分析节拍，`mix`（或 `vo`）
  *                                     交给 ffmpeg 封装。做带旁白的片子必须这样写 ——
- *                                     从混音里测 bpm 会被人声带偏（见 docs/history/IMPROVEMENTS-1-3.md P1-4）。
+ *                                     从混音里测 bpm 会被人声带偏（见 docs/archives/history/IMPROVEMENTS-1-3.md P1-4）。
  * @property {string} [analysis]   预计算好的音频特征 json（CLI: npm run video 前会自动生成）
  * @property {string} [lyrics]     歌词 json（词级时间戳）
  * @property {{lines?: any[], source?: string}} [narration]
- *                                  口播/旁白表（`docs/NARRATION.md` A 档）：场景里读 `ctx.narration`。
+ *                                  口播/旁白表（`docs/spec/NARRATION.md` A 档）：场景里读 `ctx.narration`。
  *                                  形如 `{ lines: [{ id, text, start, dur }] }`（秒）。
  * @property {string|string[]} [fonts] 任务自己的字体，相对任务目录：`.css` 会作为样式表加载，
  *                                   字体文件（.woff2/.ttf/.otf）会自动包成 @font-face。
@@ -47,7 +47,7 @@ import { deepMergeInto } from './core/util.js';
  * @property {any[]} timeline      段列表（见 timeline.js 的 seq()）
  * @property {(ctx: any) => any} [world]  全片共用的背景：`(ctx) => Pass`。
  *                                   时间线里写 `cut(shot, { world: 'auto' })` 的段由**引擎**每帧先铺它，
- *                                   场景不必记得调用（「漏了就静默黑底」这个坑由此封死，见 docs/history/IMPROVEMENTS-1-3.md P0-2）。
+ *                                   场景不必记得调用（「漏了就静默黑底」这个坑由此封死，见 docs/archives/history/IMPROVEMENTS-1-3.md P0-2）。
  *                                   `src/kit/world.js` 的 `worldPass(ctx, opts)` 就是一个现成的实现。
  */
 
@@ -127,7 +127,7 @@ export async function loadTask(name, { music = null, variant = null, narrationDa
    */
   if (spec.world == null && mod.world != null) spec.world = mod.world;
   /**
-   * **音频分轨**（`docs/history/IMPROVEMENTS-1-3.md` P1-4）：`audio` 可以是字符串（一条轨）
+   * **音频分轨**（`docs/archives/history/IMPROVEMENTS-1-3.md` P1-4）：`audio` 可以是字符串（一条轨）
    * 或 `{ music, vo, mix }`。
    *
    * 为什么要分：做带旁白的片子时只交给引擎一条混音轨，于是 `analyze` 从**人声 + 配乐**
@@ -141,11 +141,11 @@ export async function loadTask(name, { music = null, variant = null, narrationDa
   spec.audioTracks = normalizeAudio(spec.audio);
   if (spec.audioTracks.analysis) spec.audio = spec.audioTracks.analysis;
   /**
-   * 旁白表（`docs/NARRATION.md` A 档）：把 `task.narration` 归一成
+   * 旁白表（`docs/spec/NARRATION.md` A 档）：把 `task.narration` 归一成
    * `{ lines: [...排好序、带派生量...], source, warnings, ... }`，并挂到 `spec.narrationData`。
    *
    * 这里**同时**把体检结果打出来（叠句 / 越界 / 留白不足）—— 那些正是
-   * `docs/NARRATION.md` §5 的验收口径，以前每个任务各写一遍。
+   * `docs/spec/NARRATION.md` §5 的验收口径，以前每个任务各写一遍。
    * 浏览器控制台能看到；离线渲染时 CLI 的 chromium 也会把 console 收走并打印。
    */
   if (spec.narration && typeof spec.narration !== 'string') {
@@ -163,7 +163,7 @@ export async function loadTask(name, { music = null, variant = null, narrationDa
     for (const w of spec.narrationData.warnings) console.warn(`[旁白] ${w}`);
   }
   /**
-   * 风格包（`docs/STYLE.md`）：`style: 'paper'` 一行换掉整片观感。
+   * 风格包（`docs/spec/STYLE.md`）：`style: 'paper'` 一行换掉整片观感。
    *
    * 解析放在这里（而不是引擎里）的理由与时间线一样：**报错要带任务名**。
    * 写法不合法时给出可用风格清单，别让人去翻源码。
@@ -178,7 +178,7 @@ export async function loadTask(name, { music = null, variant = null, narrationDa
     );
   }
   // timeline 可以是数组（写死秒数 / 已经展开好的段）、seq()/par() 方案（由 music 解析拍号），
-  // 或者**配置档**（B 档：数组里直接写 { type: 'chart', … }，见 `docs/CONFIG-ONLY.md`）。
+  // 或者**配置档**（B 档：数组里直接写 { type: 'chart', … }，见 `docs/guides/CONFIG-ONLY.md`）。
   //
   // ⚠ 配置档**必须**走 build()：展开只发生在那里。而纯数组在旧写法里是"已经展开好的段"、
   //   故意不经过 build —— 所以这里要按内容选路，不能只看类型。
@@ -194,7 +194,7 @@ export async function loadTask(name, { music = null, variant = null, narrationDa
         });
       } catch (err) {
         // 把任务名带上：同一条时间线写错，报错里有没有 "tasks/<名字>/task.config.mjs"
-        // 决定了能不能一眼找到该改哪个文件（docs/history/IMPROVEMENTS-1-3.md P0-2）。
+        // 决定了能不能一眼找到该改哪个文件（docs/archives/history/IMPROVEMENTS-1-3.md P0-2）。
         const msg = err && err.message ? err.message : String(err);
         throw new Error(`tasks/${name}/task.config.mjs 的时间线不合法：\n${msg}`);
       }

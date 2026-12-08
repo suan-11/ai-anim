@@ -20,7 +20,7 @@ async function cmdNew() {
 // 一个任务 = 一支片子。正式讲解片请按 AGENTS.md §0.6（四步两停）制作：
 //   1. 先填好同目录下的 brief.mjs，跑 node scripts/anim.mjs brief ${name}
 //   2. 只手写 hook / mechanism / close 3 个关键段到成片质量，跑 anim review 过线
-//   3. 给用户看 3 张风格帧后再补全片；辅助段/过渡段可用配置档模板（docs/CONFIG-ONLY.md）
+//   3. 给用户看 3 张风格帧后再补全片；辅助段/过渡段可用配置档模板（docs/guides/CONFIG-ONLY.md）
 import { seq, cut } from '../../src/timeline.js';
 import title from './scenes/title.js';
 import shapes from './scenes/shapes.js';
@@ -47,7 +47,7 @@ export default {
 `);
 
   writeFileSync(path.join(dir, 'brief.mjs'), `// 结构化分镜（动手写场景前先填完并校验：node scripts/anim.mjs brief ${name}）
-// 手艺规范见 docs/CRAFT.md，评分表见 docs/CRAFT-RUBRIC.md。
+// 手艺规范见 docs/workflow/CRAFT.md，评分表见 docs/workflow/CRAFT-RUBRIC.md。
 // opening 的 at 是段内秒数或精确 cue-id；首秒冲击与镜头后半的 peak 揭晓分别设计。
 export default {
   logline: '<填>',
@@ -135,7 +135,7 @@ export default {
     const { f, gl, P, text, type, comp, lines } = ctx;
     const { W, H } = gl;
 
-    // 1) 背景：清一层底色（要更复杂的底就上 shader Pass，见 docs/COOKBOOK.md）
+    // 1) 背景：清一层底色（要更复杂的底就上 shader Pass，见 docs/guides/COOKBOOK.md）
     gl.clear(ctx.out, [P.ink[0] * 0.6, P.ink[1] * 0.6, P.ink[2] * 0.6]);
 
     // 2) 一条从左到右生长的细线，带刻度

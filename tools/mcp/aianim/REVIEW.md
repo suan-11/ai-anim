@@ -1,8 +1,8 @@
 # 跨 harness 评审
 
-> **双轨适用**：本协议是具备第二套可用 Agent CLI 与独立媒体 harness 时的**外部盲看与揭盲核对通道**；单 CLI 环境（仅一套主机 CLI 可用时）按 [`docs/CRAFT-RUBRIC.md`](../../../docs/CRAFT-RUBRIC.md) §四由同档只读子代理（`Model: "inherit"`）先盲看可用媒体/帧再核对叙事四问，总则见 [外部独立评审](../../../docs/INDEPENDENT-REVIEW.md)。
+> **双轨适用**：本协议是具备第二套可用 Agent CLI 与独立媒体 harness 时的**外部盲看与揭盲核对通道**；单 CLI 环境（仅一套主机 CLI 可用时）按 [`docs/workflow/CRAFT-RUBRIC.md`](../../../docs/workflow/CRAFT-RUBRIC.md) §四由同档只读子代理（`Model: "inherit"`）先盲看可用媒体/帧再核对叙事四问，总则见 [外部独立评审](../../../docs/workflow/INDEPENDENT-REVIEW.md)。
 
-创作 CLI 和外审 CLI 各自连接同一个 aianim MCP 程序（Node.js ≥ 22.13）。每个连接通过 `ANIM_REVIEW_CALLER` 绑定自己的身份。A 可以请 B 审片，B 制作的另一部片也可以请 A 审。一次请求只派一个外审，盲看与揭盲是两次独立进程调用。这个工具产出**叙事判定**。整片交付还要按[外审规章](../../../docs/INDEPENDENT-REVIEW.md)核对开头和手艺评分。
+创作 CLI 和外审 CLI 各自连接同一个 aianim MCP 程序（Node.js ≥ 22.13）。每个连接通过 `ANIM_REVIEW_CALLER` 绑定自己的身份。A 可以请 B 审片，B 制作的另一部片也可以请 A 审。一次请求只派一个外审，盲看与揭盲是两次独立进程调用。这个工具产出**叙事判定**。整片交付还要按[外审规章](../../../docs/workflow/INDEPENDENT-REVIEW.md)核对开头和手艺评分。
 
 ## 注册本机 harness
 

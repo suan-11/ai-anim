@@ -1,5 +1,5 @@
 export { makeParticles, PARTICLE_PRESETS, MAX_PARTICLES } from './particles.js';
-// 镜头级镜碎的**计划层**（纯函数：h2 与 shader 同表达式、k 方向与转场版相反）；绘制层见 docs/MOTION-SPIN-SHATTER.md §3.3
+// 镜头级镜碎的**计划层**（纯函数：h2 与 shader 同表达式、k 方向与转场版相反）；绘制层见 docs/reference/MOTION-SPIN-SHATTER.md §3.3
 export { h2 as shatterH2, fract as shatterFract, shatterPlan, shatterIn } from './shatter.js';
 // @ts-check
 /**
@@ -11,7 +11,7 @@ export { h2 as shatterH2, fract as shatterFract, shatterPlan, shatterIn } from '
  * 里**各写了一遍**：`put`、`fade`、`typed`、`panel`/`cardFrame`、`kicker`、`footer`、
  * `enterOffset`、`cutOut`、`transPass`、`worldPass` 的结构都重复。
  * 更糟的是照抄第二次时**漏了 `openFrame` 的调用**，导致 9 段里 8 段的底是纯黑
- * —— 这正是"复制粘贴当抽象"的典型失败模式（`docs/history/IMPROVEMENTS-1-3.md` P1-1 / P0-2）。
+ * —— 这正是"复制粘贴当抽象"的典型失败模式（`docs/archives/history/IMPROVEMENTS-1-3.md` P1-1 / P0-2）。
  *
  * ## 用法
  *
@@ -37,7 +37,7 @@ export { h2 as shatterH2, fract as shatterFract, shatterPlan, shatterIn } from '
 export { mul, withAlpha, sat01, put, writeLine, fade, typed, codeRow, labelRow, seqRnd, contrast, css } from './layout.js';
 
 /**
- * `src/kit/motion.js` —— **运动规则**的纯函数（规则表：`docs/MOTION.md`；BACKLOG 1-27）。
+ * `src/kit/motion.js` —— **运动规则**的纯函数（规则表：`docs/guides/MOTION.md`；BACKLOG 1-27）。
  *
  * `nudgeCurve` 三段式整组位移（10/65/25，出处 REFERENCE-hyperframes.md 516 行）/
  * `waterfallStagger` 错峰到达的归一化（`items × stagger ≤ ~0.5s`，535 行）+
@@ -52,7 +52,7 @@ export {
 
 /**
  * `src/kit/carry.js` —— **衔接（carry）**的纯函数词表（BACKLOG 1-36，2026-10-17；
- * 判据与出处：`docs/REFERENCE-onetake.md` §2.4 / §4 —— 外部项目 PolyForm Noncommercial，
+ * 判据与出处：`docs/reference/REFERENCE-onetake.md` §2.4 / §4 —— 外部项目 PolyForm Noncommercial，
  * **只抄思路与数值口径，不抄代码**）。
  *
  * 解决的是「切点上有东西活下来并变成下一个画面」：`morphRect`（按下的东西变成结果）、
@@ -72,7 +72,7 @@ export {
 export { panel, fillRect, kicker, footer, reticle, marker } from './elements.js';
 
 /**
- * 版面分区与字幕/标注元件（`docs/CAPTIONS.md`）：
+ * 版面分区与字幕/标注元件（`docs/spec/CAPTIONS.md`）：
  * `bands()` / `bandsOf()` 给出版面五条带（含**字幕保留带**），
  * `captionNote()` 是"只放短标注"的说明条（写成长句会警告），
  * `subLine()` 给"想在段内自己画字幕"的少数场合（大多数片子用 `task.captions: true` 就够）。
@@ -81,7 +81,7 @@ export { bands, bandsOf, assertInBand, captionNote, subLine } from './bands.js';
 
 export {
   worldPass, cameraAt, cameraDir, cameraPost, enterOffset, makeWorldKit, transitionPass,
-  // 碰撞式转场的判据（BACKLOG 1-33 ③，docs/MOTION.md §3.5）：0.40–0.50 那条区间只在 trans.js 里定义一次
+  // 碰撞式转场的判据（BACKLOG 1-33 ③，docs/guides/MOTION.md §3.5）：0.40–0.50 那条区间只在 trans.js 里定义一次
   planCollision, victimSpan, VICTIM_RATIO_RANGE, VICTIM_RATIO_DEFAULT,
   // 转场模式（BACKLOG 1-13）：'push' / 'wipe' / 'iris' / 'glitch' / 'pixel' / 'dissolve'（+ 'mix' / 'none'）
   TRANSITION_MODES, resolveTransitionMode,
@@ -196,7 +196,7 @@ export {
  * src/kit/views.js —— 仪器视图：把一帧已经画好的画面换一种成像方式
  * （半调印刷 / 字符画 / 1-bit 抖动 / 分级平涂 / 热成像 / 像素 / CRT / 雕版排线）。
  * 落地 BACKLOG 1-11，并覆盖风格素材包里反复出现的那几种介质（索引见
- * docs/REFERENCE-style-pack.md；代码与素材包无关，一行没抄）。
+ * docs/reference/REFERENCE-style-pack.md；代码与素材包无关，一行没抄）。
  *
  *   instrumented(ctx, { mode: 'halftone', cell: 6 }, (target) => {
      lines.flush(target);
@@ -233,7 +233,7 @@ export {
  *
  * ⚠ 三条写错不报错：宽度变化率超过 `MAX_WIDTH_SLOPE` 会让轮廓**自交**、被偶奇规则填成洞
  * （笔画中间长出蝴蝶结空白）；笔迹用半透明色会在笔画内部长出横向细纹；两端圆头必须用
- * 这一端自己的半宽（用平均值会在收笔处鼓起一个「墨滴」）。见 `docs/COOKBOOK.md` §20。
+ * 这一端自己的半宽（用平均值会在收笔处鼓起一个「墨滴」）。见 `docs/guides/COOKBOOK.md` §20。
  */
 export {
   MAX_WIDTH_SLOPE, catmullRom, resampleByLength, pressureEnvelope, clampWidthSlope,
@@ -243,7 +243,7 @@ export {
 /**
  * 填充面：直接转发 `src/core/fill.js` 的扫描线（场景里也可以直接 `lines.fillPoly(...)`）。
  * 三个函数给**要算形状**而不是要画的人用（例如先算出一块面的包围盒、或把它转成路径）。
- * 角度约定：0 = 右，π/2 = **下**（y 向下为正）。见 `docs/COOKBOOK.md` §17。
+ * 角度约定：0 = 右，π/2 = **下**（y 向下为正）。见 `docs/guides/COOKBOOK.md` §17。
  */
 export { polySpans, circleSpans, sectorSpans, ringEdges, crossingsAt } from '../core/fill.js';
 
@@ -261,7 +261,7 @@ export { infoShot } from './info.js';
 /**
  * `makeThreeShot()` —— 一个 **Three.js 镜头**（引擎的第 3 种 3D：真网格）。
  * 机制在 `src/core/three-bridge.js`（桥 / 颜色 / 投影），这里只是"一个镜头该怎么写"。
- * 标定夹具与沙盒：`tasks/_three-calib`、`tasks/_three-lab`；排错见 `docs/ENGINE.md` §3.8。
+ * 标定夹具与沙盒：`tasks/_three-calib`、`tasks/_three-lab`；排错见 `docs/spec/ENGINE.md` §3.8。
  */
 export { makeThreeShot } from './three.js';
 
@@ -272,7 +272,7 @@ export { makeThreeShot } from './three.js';
  *   · 这里的 `panelBox(ctx, { x, y, w, h, … })` —— 整块面板（底 + 边 + 四角 + 标题 + 副标题
  *     + `tone` 压暗），只吃 `ctx`。
  * 所以本层那个**改名成 `panelBox` 再出**，`elements.js` 的 `panel` **一个字都不动**
- * （老场景照旧；`docs/history/IMPROVEMENTS-4-5.md` §4.4 B）。
+ * （老场景照旧；`docs/archives/history/IMPROVEMENTS-4-5.md` §4.4 B）。
  *
  * 另外：这里的 `col` 与 `./layout.js` 的 `mul/withAlpha` 是同一族，为避免两个 `col` 打架，
  * 本层那个出成 `panelCol`；`jitter/win/step` 与 `./blocks.js` 的同名函数**实现相同**（共用 `./micro.js`），不重复出。
@@ -284,7 +284,7 @@ export {
 
 /**
  * `src/kit/blocks.js` —— **方块世界 kit**（3D 线段批 + 画家算法 + 面朝向判据 + 世界切片 +
- * 按段名定位的摄影机）。`docs/history/IMPROVEMENTS-4-5.md` §4.2 / §4.3 / §4.4 A/C。
+ * 按段名定位的摄影机）。`docs/archives/history/IMPROVEMENTS-4-5.md` §4.2 / §4.3 / §4.4 A/C。
  *
  * ```js
  * import { makeBlocksKit } from '../../../src/kit/index.js';

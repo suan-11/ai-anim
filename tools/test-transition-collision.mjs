@@ -4,9 +4,9 @@
  *
  *   node tools/test-transition-collision.mjs
  *
- * 钉的是 BACKLOG 1-33 ③ / docs/MOTION.md §2、§3.5、§4 的那一条：
+ * 钉的是 BACKLOG 1-33 ③ / docs/guides/MOTION.md §2、§3.5、§4 的那一条：
  * **受害者（被顶掉的旧内容）退出时长 = 入侵者（新内容）入场时长 × 0.40–0.50**。
- * 判据出处：docs/REFERENCE-hyperframes.md **518 行**（reactive-displacement）——
+ * 判据出处：docs/reference/REFERENCE-hyperframes.md **518 行**（reactive-displacement）——
  * ⚠ **【外部经验值】，我方未实测**：这份单测证的不是"40–50% 最好看"，
  * 而是下面四件事（都是我们自己能负责的）：
  *
@@ -35,7 +35,7 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const SRC = read('src/core/trans.js');
 const WORLD = read('src/kit/world.js');
 const REGRESS = read('tools/regress-all.mjs');
-const DOC = existsSync(path.join(ROOT, 'docs/MOTION.md')) ? read('docs/MOTION.md') : '';
+const DOC = existsSync(path.join(ROOT, 'docs/guides/MOTION.md')) ? read('docs/guides/MOTION.md') : '';
 
 /**
  * Pass 的构造函数不碰 gl（program 到第一次 render 才编译），所以一个空对象就够 —— 
@@ -311,8 +311,8 @@ t('tools/regress-all.mjs 的 unit: 组里挂上了本文件', () => {
     'unit:transition-collision 指的必须是 tools/test-transition-collision.mjs');
 });
 
-t('docs/MOTION.md 里这一条已经从"没有函数"改成"已落地"，并点了函数名与区间', () => {
-  assert.ok(DOC.length > 0, 'docs/MOTION.md 不存在或为空');
+t('docs/guides/MOTION.md 里这一条已经从"没有函数"改成"已落地"，并点了函数名与区间', () => {
+  assert.ok(DOC.length > 0, 'docs/guides/MOTION.md 不存在或为空');
   assert.ok(/40[–-]50%/.test(DOC), '判据本体还在（40–50%）');
   assert.ok(/planCollision/.test(DOC), '规则表/§4 里要点出 planCollision');
   assert.ok(/VICTIM_RATIO_RANGE/.test(DOC), '要点出常量区间（别让人再抄一遍 0.4 / 0.5）');

@@ -3,14 +3,14 @@
 > **为什么有这个文件**：每周末要做 2 支片子，"选题"是最容易卡住的一步（面对空白页想半小时）。
 > 这里是唯一入口：**平时看到、想到就往最后一行加一行**（手机上记也行），周末从「🟡 候选」里抽一条，不用再想。
 >
-> 出处：[HANDOFF-directions.md](../docs/history/HANDOFF-directions.md) §5 Phase 4（BACKLOG 1-54）。
+> 出处：[HANDOFF-directions.md](../docs/archives/history/HANDOFF-directions.md) §5 Phase 4（BACKLOG 1-54）。
 
 ## 怎么用（三步，不超过 5 分钟）
 
 1. **抽**：从下面「🟡 候选」里挑一条（挑不出来就挑最上面那条，别纠结）。
 2. **过闸**：能不能回答"**这支片子要让人记住哪一句话？**" —— 答不出来就先放回池子（不是选题不好，是还没想清楚）。
 3. **变 brief**：把这一行连同「一句话立意」丢给 agent，按
-   [docs/SCENE-BRIEF-TEMPLATE.md](../docs/SCENE-BRIEF-TEMPLATE.md) §11 生成 brief；之后只审 brief。
+   [docs/workflow/SCENE-BRIEF-TEMPLATE.md](../docs/workflow/SCENE-BRIEF-TEMPLATE.md) §11 生成 brief；之后只审 brief。
 
 ## 记录格式（一行一条，别写长）
 
@@ -78,7 +78,7 @@
 ### 六、工具方法论 / “写代码做动画”硬核实验（延续 `promo` / `nekoclicker-intro`）
 - [ ] 🟡 我为什么做一个“禁止随机数”的动画引擎：把帧变成时间的纯函数 `render(t)` —— 一句话：**删掉 `this.x += v*dt` 的状态累积后，同一帧可以 216 子帧乱序求平均算真运动模糊，而且任意一秒直接 seek 逐字节复现** ｜ 120s ｜ 来源：`ai-anim` 引擎核心契约（比 `promo` 更深一层的技术剖析）
 - [ ] 🟡 把一整支 60fps 动画塞进“单个 HTML 文件”：代码视频 vs 像素视频的体积与清晰度实验 —— 一句话：**不存死板的像素流，把 WebGL 着色器、矢量几何与压缩音频打成一张网页，4K 屏打开自动按原生长边重算** ｜ 90s ｜ 来源：本仓 `anim film-html` 单文件播放器实测对比
-- [ ] 🟡 AI 写动画为什么总像 PPT：我们是怎么把“反 PPT 味”写成 7 条机器判据的 —— 一句话：**好动效不是靠吹高级感，而是靠可量化的“跨镜状态差、视觉接力物、非均匀节奏和每 10 秒一个钩子”** ｜ 110s ｜ 来源：本仓 `docs/ANTI-PPT.md` + `lint-anti-ppt` 工程实践（B 站工作流区极稀缺）
+- [ ] 🟡 AI 写动画为什么总像 PPT：我们是怎么把“反 PPT 味”写成 7 条机器判据的 —— 一句话：**好动效不是靠吹高级感，而是靠可量化的“跨镜状态差、视觉接力物、非均匀节奏和每 10 秒一个钩子”** ｜ 110s ｜ 来源：本仓 `docs/workflow/ANTI-PPT.md` + `lint-anti-ppt` 工程实践（B 站工作流区极稀缺）
 
 ## 🔵 在做
 

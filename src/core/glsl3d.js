@@ -10,7 +10,7 @@
  * |---|---|---|---|
  * | ① 解析投影 + 线段批 | `room` 的图书馆过道、`loss` 的损失地形 | 极低 | `cam.js` 的 `project3` + `lines` |
  * | ② **真 raymarch** | `ilya` 的房间、`paperclips` 的晶格、`shoggoth` | 高（GPU） | **本文件** |
- * | ③ 真 3D 引擎（深度测试） | 只有 `stack` | 中 | `three-bridge.js` + `kit/three.js`（Three.js 真网格；见 `docs/ENGINE.md` §3.8） |
+ * | ③ 真 3D 引擎（深度测试） | 只有 `stack` | 中 | `three-bridge.js` + `kit/three.js`（Three.js 真网格；见 `docs/spec/ENGINE.md` §3.8） |
  *
  * 第 ② 种值得单独写一层，因为它能做到 ① 和 ③ 都做不到的事：**没有几何**。
  * 无限重复的晶格、圆角融合的怪物、被遮挡的内壁 —— 都只是几个数学式子，
@@ -499,7 +499,7 @@ ${GLSL3D_KERNELS}
  *   · `basis()` 风格 → `{ camPos, camR, camU, camF, focal }`（shader 直接要的）
  * 把 `camera3()` 的结果喂给"只认 camPos"的旧版本，shader 里那四个 `vec3` 会**保持 0**
  * （`Pass` 对没给的 uniform 是静默跳过的），于是 `normalize(vec3(0.0))` → NaN → 整屏白
- * （`docs/history/STATUS-rounds-1-6.md` §13.4 那一版走廊就是这一类）。所以这里**认不出来就抛错**，
+ * （`docs/archives/history/STATUS-rounds-1-6.md` §13.4 那一版走廊就是这一类）。所以这里**认不出来就抛错**，
  * 绝不返回一组 `undefined`。
  *
  * @param {{ camPos?: number[], camR?: number[], camU?: number[], camF?: number[], focal: number,

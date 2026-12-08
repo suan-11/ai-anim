@@ -1,6 +1,6 @@
-// P1-5 回归：口播/旁白这一层（docs/NARRATION.md A 档）。
+// P1-5 回归：口播/旁白这一层（docs/spec/NARRATION.md A 档）。
 //
-// 验收口径来自 docs/NARRATION.md §5：
+// 验收口径来自 docs/spec/NARRATION.md §5：
 //   ① 叠句检查（相邻两句不许重叠）
 //   ② 每段最后一句说完之后还有留白（这里验"能不能算出来"）
 //   ③ 说话占比可打印
@@ -123,7 +123,7 @@ const shot = { id: 'shot', render() {} };
   say(!eOk && tl2 && tl2[0].end === 2, '正常数字 dur 不受影响（2s 照旧）');
 }
 
-console.log(`\n（TAIL 默认 = ${TAIL}s，与 docs/NARRATION.md §5.2 的「≥1.0s」一致）`);
+console.log(`\n（TAIL 默认 = ${TAIL}s，与 docs/spec/NARRATION.md §5.2 的「≥1.0s」一致）`);
 
 console.log('\n⑥ 刚刚说完的那句（字幕不该在话音落下那一瞬消失）');
 say(r.recent(1.0, 1.2) === null, 't=1.0（还没人说完）→ null');

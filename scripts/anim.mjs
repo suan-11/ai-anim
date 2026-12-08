@@ -8,13 +8,13 @@
  *   node scripts/anim.mjs new <名字>                      新建任务骨架（含 brief.mjs 分镜模板）
  *   node scripts/anim.mjs brief <task> [--json]           校验结构化分镜 tasks/<task>/brief.mjs（禁止空泛形容词/主角段必须手写）
  *   node scripts/anim.mjs review <task> [--only a,b] [--round N] [--samples auto] [--attention]
- *                                                        独立评审包（三帧+board+cuts+开头0–3s连续短片/固定帧/四项评分）；见 docs/OPENING.md
+ *                                                        独立评审包（三帧+board+cuts+开头0–3s连续短片/固定帧/四项评分）；见 docs/workflow/OPENING.md
  *   node scripts/anim.mjs shots [名字] [--json]           列出镜头模板（A 档镜头库 src/shots/）与参数；
- *                                                         --json = 机器可读的参数表（字段契约 docs/ENGINE.md §14.9）
+ *                                                         --json = 机器可读的参数表（字段契约 docs/spec/ENGINE.md §14.9）
  *   node scripts/anim.mjs styles                          列出风格包（task.config.mjs 里写 style: '名字'，
- *                                                         一行换掉整片观感；docs/STYLE.md）
+ *                                                         一行换掉整片观感；docs/spec/STYLE.md）
  *   ── 只写配置出片（B 档）：timeline 里直接写 { type: 'title', … }，连 scenes/ 都不需要；
- *      节点字段、11 个模板、排错表见 docs/CONFIG-ONLY.md，可跑的完整示例见 tasks/example-config-only/
+ *      节点字段、11 个模板、排错表见 docs/guides/CONFIG-ONLY.md，可跑的完整示例见 tasks/example-config-only/
  *   node scripts/anim.mjs still <task> -t 1.5,2,3 [-o dir] 出单帧 PNG（agent 用它看图）
  *   node scripts/anim.mjs cover <task> -t 12 --title "…" [--sub "…"] [--scale 2]
  *                                                        出封面：那一帧 + 压字（底部渐变压暗 → 主标题 →
@@ -46,9 +46,9 @@
  *                                                        → 写 audio/<名字>.analysis.json（拍子/小节/打击/段落
  *                                                        **从谱面取**，不是 FFT 估的：grid.provenance=score）
  *                                                        --timing 再从 narration.json 折出 audio/timing.json
- *                                                        （mix 的闪避与 lint-beat-align 都要它）；见 docs/MUSIC.md
+ *                                                        （mix 的闪避与 lint-beat-align 都要它）；见 docs/guides/MUSIC.md
  *
- * 【口播/旁白】（docs/NARRATION.md；这两条都不渲染画面，改旁白/换音色不用动场景代码）
+ * 【口播/旁白】（docs/spec/NARRATION.md；这两条都不渲染画面，改旁白/换音色不用动场景代码）
  *   node scripts/anim.mjs say <task> [--voice X] [--rate X] [--script 文件] [--bpm N]
  *                                  [--tail 1.2] [--max-stretch 1.9] [--tts "<命令>"]
  *                                  [--force] [--dry-run] [--no-vo] [--pin-timing]
@@ -73,7 +73,7 @@
  *                                                         从旁白表导出 .srt / .ass（给**视频平台上传**用的软字幕；
  *                                                         Netflix 简体中文：每行 ≤16 字、最多 2 行）
  *                                                         ⚠ task.config.mjs 里开了 captions: true 就别再烧一遍
- *                                                         —— 那是两层字幕（docs/CAPTIONS.md）
+ *                                                         —— 那是两层字幕（docs/spec/CAPTIONS.md）
  *
  * 【评论（NOTES.json）】——「第 12.5 秒这里字幕太小」这类反馈的落点（BACKLOG 1-29）。
  *   评论是**普通项目文件**：读写都走文件、不轮询、不重编译 —— 记一条评论**不需要**跑渲染。
@@ -126,7 +126,7 @@
  *                                                        块匹配判 carried/anchored/bare，汇总 carry score
  *                                                        （<0.5 像 PPT、<0.7 有缝；默认只报读数，
  *                                                          --strict 才 gate。判据与豁免见
- *                                                          docs/REFERENCE-onetake.md §2）
+ *                                                          docs/reference/REFERENCE-onetake.md §2）
  *   node scripts/anim.mjs rhythm <task> [--table] [--json] [--strict]
  *                                                       节奏事件轨：读 rhythm.json，检查 R1–R5
  *   node scripts/anim.mjs rhythm <task> --attention [--step 0.25] [--only a,b] [--video file.mp4]
@@ -144,7 +144,7 @@
  *                                                        抖动体检：整片 post.shake 的幅度 / 逐帧变化量，
  *                                                        判定「平滑手持」还是「逐帧白噪声（60fps 下是振动）」，
  *                                                        以及收尾有没有"停住了还在晃"；有问题退出码 1
- *                                                        （判据见 docs/history/IMPROVEMENTS-1-3.md 第三轮）
+ *                                                        （判据见 docs/archives/history/IMPROVEMENTS-1-3.md 第三轮）
  *   node scripts/anim.mjs gpu [<task>]                    打印 GPU 信息
  *   node scripts/anim.mjs clean <task> [--all] [--dry-run] 清中间产物（默认不动成片与 stills，
  *                                                         也**绝不**动 NOTES.json —— 那是评论，不是中间产物）
@@ -159,7 +159,7 @@
  *   --scale 2                   2 倍分辨率输出（真 4K；1..4）
  *   --segments 10               分块渲染的目标块时长（秒）；切点只落在段边界、避开转场；
  *                               已渲好的块自动复用，但**渲染参数或源文件变了就全部重渲**
- *                               （指纹在 <任务>.parts/params.json，见 docs/history/IMPROVEMENTS-1-3.md P1-1）
+ *                               （指纹在 <任务>.parts/params.json，见 docs/archives/history/IMPROVEMENTS-1-3.md P1-1）
  *   --parallel 3                切成 3 段**并行**渲染再自己拼（实测 2 进程 1.81×、3 进程 2.3×；
  *                               每个进程一个无头 Chrome：并发度按 cpu-2 / 内存/3GiB / 块数
  *                               取小后夹在 2..8。切点自动避开转场，拼接走 MPEG-TS，
@@ -182,7 +182,7 @@
  *                               而且不抢 CPU，浏览器那一侧也跟着快
  *   --gpu high                  强制用独显跑无头 Chrome（默认 auto = 系统挑，笔记本上通常是核显）
  *                               实测：raymarch 这类**填充重**的段 2.15×，轻场景会略慢 14%
- *                               （`anim perf <任务> --gpu high` 先量再定；见 docs/PERF.md §2①）
+ *                               （`anim perf <任务> --gpu high` 先量再定；见 docs/reference/PERF.md §2①）
  *   --only a,b                  只加载这些段，**并把它们平移到时间轴开头**（-t 就是段内时间）
  *   --url http://…              用已经跑着的 Vite 服务
  *

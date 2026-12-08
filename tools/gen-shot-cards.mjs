@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * tools/gen-shot-cards.mjs —— 为每个镜头模板生成一张镜头卡（docs/shots/<分类>/<名字>.md）。
+ * tools/gen-shot-cards.mjs —— 为每个镜头模板生成一张镜头卡（docs/generated/shots/<分类>/<名字>.md）。
  *
  *   node tools/gen-shot-cards.mjs            # 重新生成全部卡片 + 索引
  *   node tools/gen-shot-cards.mjs --check    # 只校验分类是否齐全（进 CI / 预提交）
@@ -8,7 +8,7 @@
  * 也能被 CLI 同进程调用（沙箱里 spawn 子进程会 EPERM）：
  *   import { generateShotCards, checkShotCards } from '../tools/gen-shot-cards.mjs'
  *
- * 为什么要有卡片：模板说明散在 docs/ENGINE.md、代码注释、anim shots 的终端输出里，
+ * 为什么要有卡片：模板说明散在 docs/spec/ENGINE.md、代码注释、anim shots 的终端输出里，
  * 选镜头时没法按用途查。卡片把每张压成同一形状：
  *   干什么用 / 什么时候用 / 别什么时候用 / 参数表 / 最小示例 / 怎么看效果
  * 并按**叙事功能**分类（开场、主张、数据、流程、界面、装置、风格件、转场、收尾）。
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { listShots } from '../src/shots/index.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'docs', 'shots');
+const OUT = path.join(ROOT, 'docs', 'generated', 'shots');
 
 /** 叙事功能分类（顺序 = 一支片子里出现的顺序） */
 export const CATEGORIES = [
@@ -152,13 +152,13 @@ export function generateShotCards() {
   }
   idx.push('## 选型纪律', '');
   idx.push('- **先问这一段要干什么**，再按分类找卡；不要从「我想画个柱状图」倒推。');
-  idx.push('- 一段里只让观众看一件事（docs/LAYOUT.md）；两张卡叠着用，主体就没了。');
+  idx.push('- 一段里只让观众看一件事（docs/spec/LAYOUT.md）；两张卡叠着用，主体就没了。');
   idx.push('- 相邻两段别用同一张卡 —— 同质化从这里开始。');
   idx.push('- 卡片只是起点：参数调到「除默认值外每项都动过」，通常才不像模板。');
   idx.push('- 卡里没写的效果就是没有：要新视觉回 §3 手写场景，别硬改参数。');
   idx.push('');
   writeFileSync(path.join(OUT, 'README.md'), idx.join('\n'));
-  console.log('✓ 生成 ' + n + ' 张镜头卡 → docs/shots/');
+  console.log('✓ 生成 ' + n + ' 张镜头卡 → docs/generated/shots/');
   return n;
 }
 

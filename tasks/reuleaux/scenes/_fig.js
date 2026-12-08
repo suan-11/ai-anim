@@ -101,7 +101,7 @@ export function fill(lines, map, pts, color) {
 
 /**
  * 深墨读数板：板底是 P.bone（墨色）压 0.9 —— 浅底片子的明度差基本全靠这一块。
- * 板内文字一律翻成 P.ink（纸色），这是 `docs/CRAFT.md` 里的「板内反色」。
+ * 板内文字一律翻成 P.ink（纸色），这是 `docs/workflow/CRAFT.md` 里的「板内反色」。
  */
 export function drawPanel(lines, ctx, alpha = 1, o = {}) {
   const { P } = ctx;
@@ -121,7 +121,7 @@ export function drawPanel(lines, ctx, alpha = 1, o = {}) {
  * 板内文字。**三行**：眉标（带单位） / 主数字 / 说明（正文 + 脚注合成一行）。
  *
  * 2026-11-29：原来是四行五次绘制，`check` 的版面守门在 6/6 段都报「一屏文字块过多」——
- * 眉标与单位、正文与脚注本来都是**一行读得完**的标注（`docs/LAYOUT.md` §1「标注可以合并成一行」），
+ * 眉标与单位、正文与脚注本来都是**一行读得完**的标注（`docs/spec/LAYOUT.md` §1「标注可以合并成一行」），
  * 用 `labelRow` 各合成一次绘制，板的记账从 5 块降到 3 块。
  *
  * @param {any} type @param {any} ctx

@@ -294,7 +294,7 @@ t('镜头模板 handwrite 登记在 SHOTS 里（不然没人知道这套东西�
 });
 
 t('文档点了名（COOKBOOK 讲清楚三件事 + 五条坑）', () => {
-  const cb = read('docs/COOKBOOK.md');
+  const cb = read('docs/guides/COOKBOOK.md');
   assert.ok(/手绘笔迹|handwrite|strokePath/.test(cb), 'COOKBOOK 里没提笔迹层');
 });
 

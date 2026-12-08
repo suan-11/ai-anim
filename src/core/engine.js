@@ -91,13 +91,13 @@ export class Engine {
     this.rhythmOffset = 0;
     this.lyrics = null;
     /**
-     * 口播 / 旁白时间轴（`docs/NARRATION.md` A 档）。
+     * 口播 / 旁白时间轴（`docs/spec/NARRATION.md` A 档）。
      * 由 `load()` 用 `makeNarrationReader()` 包成查询接口；没配 `task.narration` 时
      * 是一个"永远返回 null"的空实现，所以场景里可以无条件写 `ctx.narration.at(f.t)`。
      */
     this.narration = makeNarrationReader(null);
     /**
-     * 风格包（`docs/STYLE.md`）：由 `src/tasks.js` 用 `resolveStyle()` 解析好传进来。
+     * 风格包（`docs/spec/STYLE.md`）：由 `src/tasks.js` 用 `resolveStyle()` 解析好传进来。
      * 形状见 `src/style/index.js`；`null` = 没有风格概念的老行为（等价于 `print`）。
      */
     this.style = null;
@@ -125,7 +125,7 @@ export class Engine {
      * **场景 render 抛的异常**，结构化记着（段名 / 时刻 / 帧号 / 栈）。
      *
      * 与 `errors`（字符串，人看）分开的原因：CLI 要拿它做**机器判据** ——
-     * `check` 必须失败、`video` 必须不出片（`docs/history/IMPROVEMENTS-1-3.md` P0-3）。
+     * `check` 必须失败、`video` 必须不出片（`docs/archives/history/IMPROVEMENTS-1-3.md` P0-3）。
      * 去重交给 `app.js` / CLI 那侧做（同一段每帧都抛，这里如实全记）。
      * @type {{ id: string, t: number, idx: number, message: string, stack: string }[]}
      */
@@ -152,7 +152,7 @@ export class Engine {
      * `readPixels(RGBA, UNSIGNED_BYTE)` 读它 —— WebGL2 对 RGBA16F + UNSIGNED_BYTE 抛
      * `INVALID_OPERATION`，缓冲原样不动（全 0）⇒ 误差恒为 0 ⇒ 自适应采样**从来没起过作用**
      * 每一帧都在第 1 级"收敛"。这个 bug 不报错、只少画拖影，活了很久
-     * （`docs/history/HANDOFF-spectrum-friction.md` §1 把它误判成"静止画面上不收敛"）。
+     * （`docs/archives/history/HANDOFF-spectrum-friction.md` §1 把它误判成"静止画面上不收敛"）。
      * 见 `tools/probe-sampling.mjs` 与 `tools/test-sampling.mjs`。
      */
     this.errRT = new RT(this.gl, Math.ceil(this.gl.pw / 16), Math.ceil(this.gl.ph / 16), { float: false, nearest: true });
@@ -168,7 +168,7 @@ export class Engine {
     /**
      * 上一帧**为什么**停在这个子帧数上（`'tol'` 收敛 / `'stall'` 停滞熔断 / `'cap'` 到上限 /
      * `'more'` 还在加 / `null` 没走自适应）。`video` 收尾与 `perf` 会打出来 ——
-     * 作者以前只能靠"实测帧率反推"，因为引擎从不解释自己（`docs/history/HANDOFF-spectrum-friction.md` §1）。
+     * 作者以前只能靠"实测帧率反推"，因为引擎从不解释自己（`docs/archives/history/HANDOFF-spectrum-friction.md` §1）。
      */
     this.lastSampleReason = null;
     /** 上一帧判定时的误差（0..1，显示空间；`NaN` = 第一级就到上限，没量过） */
@@ -202,7 +202,7 @@ export class Engine {
     this.duration = spec.duration ?? Math.max(0, ...this.timeline.map((i) => i.end));
     this.rhythm = spec.rhythm == null ? null : validateRhythm(spec.rhythm, { duration: this.duration });
     this.rhythmOffset = 0;
-    // 注意力目标曲线档位（docs/BENCHMARK-WEIGHTED.md）：bit=深谷叙事（代码动画，缺省）/ aigen=高位保持
+    // 注意力目标曲线档位（docs/reference/BENCHMARK-WEIGHTED.md）：bit=深谷叙事（代码动画，缺省）/ aigen=高位保持
     this.attentionProfile = spec.attentionProfile === 'aigen' ? 'aigen' : 'bit';
     this.music = spec.music ?? SILENT;
     this.lyrics = spec.lyrics ?? null;
@@ -224,7 +224,7 @@ export class Engine {
     );
     this.hudInfo.title = spec.title ?? '';
     /**
-     * 风格包（`docs/STYLE.md`）：`style: 'paper'` 一行换掉整片观感。
+     * 风格包（`docs/spec/STYLE.md`）：`style: 'paper'` 一行换掉整片观感。
      *
      * 解析（`resolveStyle`）在 `src/tasks.js` 里做 —— 那里能把"哪个文件写错了"带进报错。
      * 引擎这边只负责用：`ctx.style` 给场景、`style.grid` 给字幕带与 kit 元件、
@@ -239,7 +239,7 @@ export class Engine {
      * 字幕层：`task.captions` 打开时建。
      *
      * ⚠ 默认**关**：老任务不写 `captions` 就一个像素都不变（编年体验：字幕以前是出锅之后
-     * 用 ffmpeg 烧的，见 `docs/CAPTIONS.md`）。开了之后场景里一行都不用写 ——
+     * 用 ffmpeg 烧的，见 `docs/spec/CAPTIONS.md`）。开了之后场景里一行都不用写 ——
      * 引擎每帧自动画"此刻该显示的那句旁白"。
      */
     {
@@ -518,7 +518,7 @@ export class Engine {
           rect: [o.x ?? 0, o.y ?? 0, w, h],
         });
       },
-      /** 口播查询接口（`docs/NARRATION.md` A 档）：`f.narration.at(t)` / `.current(t)` … */
+      /** 口播查询接口（`docs/spec/NARRATION.md` A 档）：`f.narration.at(t)` / `.current(t)` … */
       narration: this.narration,
     };
     const beat = this.music.beatAt ? this.music.beatAt(t) : t * 2;
@@ -541,7 +541,7 @@ export class Engine {
        */
       warnings: this.warnings,
       /**
-       * 此刻该显示的那句旁白 + 字幕保留带（`docs/CAPTIONS.md`）。
+       * 此刻该显示的那句旁白 + 字幕保留带（`docs/spec/CAPTIONS.md`）。
        * `active(t)` / `band` / `style` —— 场景用它来**避让**（字幕带是引擎保留区）。
        * 没开字幕时是一个安全空实现，所以场景可以无条件写 `ctx.captions?.band`。
        */
@@ -554,7 +554,7 @@ export class Engine {
       /** 风格栅格（已按分辨率缩放）：kit 元件与场景排版用它，别再自己写 120 / 964 这类魔数 */
       grid: this._scaledGrid(),
       /**
-       * **主体声明**（版面守门，见 docs/LAYOUT.md）：这一段观众该看哪里。
+       * **主体声明**（版面守门，见 docs/spec/LAYOUT.md）：这一段观众该看哪里。
        * 来源两处，**时间线上的那份优先**（同一支片子里某一段想换主体时不必改场景）：
        *   · 场景对象上的 `focus`（`export default { id, focus: 'center', render } `）；
        *   · 时间线段上的 `focus`（`cut(shot, { focus: { x, y, w, h } })`）。
@@ -581,10 +581,10 @@ export class Engine {
     let outTex = null;
     let post = { ...DEFAULT_POST };
     /**
-     * 风格包的后处理**基线**（`docs/STYLE.md`）。
+     * 风格包的后处理**基线**（`docs/spec/STYLE.md`）。
      *
      * 合并顺序是 `DEFAULT_POST → 场景 return 的 post → style.post → item.post`，
-     * 也就是风格的这几项会盖过模板默认，而时间线段级 `item.post` 优先级最高（与 `docs/STYLE.md` §5 一致）。
+     * 也就是风格的这几项会盖过模板默认，而时间线段级 `item.post` 优先级最高（与 `docs/spec/STYLE.md` §5 一致）。
      * 浅底风格（`paper`）如果不把 bloom 压下来，整片会糊成一片白。
      * 反过来，`print`（默认风格）的 `post` 是空对象，所以老任务一个像素都不变。
      */
@@ -719,7 +719,7 @@ export class Engine {
       } catch (err) {
         /**
          * 场景抛错 = **硬错误**，绝不能画一帧意思不明的纯色糊过去
-         * （`docs/history/IMPROVEMENTS-1-3.md` P0-3）。
+         * （`docs/archives/history/IMPROVEMENTS-1-3.md` P0-3）。
          *
          * 旧行为有多贵：beast 的 outro 里 `const slot = ctx.params?.slot` 遮蔽了
          * `_kit.js` 的 `slot()` 画格子函数 → TypeError。引擎 catch 住，把整帧涂成
@@ -750,7 +750,7 @@ export class Engine {
       //   第一次 `upload()` 才 `texImage2D(SRGB8_ALPHA8)` 分配出来的，没分配过的图层
       //   采样出来是**未定义的**；某些驱动/格式组合下会把整个 rect 写成 0，
       //   于是"场景只 clear 了一个颜色、一个字都没写"的那种段整帧变黑
-      //   （诊断过程见 docs/history/IMPROVEMENTS-1-3.md P0-3 的"顺带发现"：
+      //   （诊断过程见 docs/archives/history/IMPROVEMENTS-1-3.md P0-3 的"顺带发现"：
       //    `probe` / `ribbon` 两个纯 clear 的标定段在 check 里读数是 0.000，
       //    而 `xf`/`xa`/`xb`（都写了字）正常 —— 差别就在这）。
       //   判据用 `layer._uploaded`：场景调用 `text.upload()` 会把它置 true，
@@ -1079,7 +1079,7 @@ export class Engine {
          * 这一条是这一轮最重要的行为改动。"画面主体静止"的片子（图表、方波、格阵）以前
          * 每一帧都被迫跑 24 个子帧 —— 因为旧代码在 8 个子帧之后**无条件**进入下一级，
          * 而判据又永远读 0、于是 24 之后立刻"收敛"。作者实测 0.9 fps，唯一的办法是
-         * 逐段写 `maxSamples: 8`（`docs/history/HANDOFF-spectrum-friction.md` §1）。
+         * 逐段写 `maxSamples: 8`（`docs/archives/history/HANDOFF-spectrum-friction.md` §1）。
          * 现在静止帧在**第一级**就判停：8 子帧，比原来快 3 倍，而画面**一个像素都不差**
          * （静止画面求 N 次平均 = 同一张图）。
          *
@@ -1129,7 +1129,7 @@ export class Engine {
          * 症状是在**显示空间**上暗 0.73×（线性 0.5 → sRGB ≈ 0.73），而不是"看不出来"：
          * `check` 报「单子帧与多子帧亮度差了 0.73×」，而 `maxSamples: 8` 正是 HANDOFF
          * 里那个"提速旋钮"（spectrum 全片都写着它）⇒ **凡是给段写了 maxSamples: 8 的片子，
-         * 成片都比预览暗 27%**。搬运：`docs/history/HANDOFF-spectrum-friction.md` §1 的绕法用了它。
+         * 成片都比预览暗 27%**。搬运：`docs/archives/history/HANDOFF-spectrum-friction.md` §1 的绕法用了它。
          *
          * 除数与累加数必须始终一致，这是 `copyOver(1/n)` 那条注释的同一条纪律。
          */
@@ -1522,7 +1522,7 @@ export class Engine {
    * 这是导出/存图/推流给 ffmpeg 的唯一正确入口：整条渲染链都在线性光里跑，
    * 画布那条路由 `gl.blitPass` 的 shader 编码，而 readPixels 读的是编码前的值。
    * 少了这一步，导出的 PNG / mp4 会比浏览器预览暗一大截、暗部糊死
-   * （实拍：线性 0.5 若不编码导出成 128，正确是 188）。见 docs/ENGINE.md §2.3。
+   * （实拍：线性 0.5 若不编码导出成 128，正确是 188）。见 docs/spec/ENGINE.md §2.3。
    *
    * ⚠ 返回的是**复用缓冲**：下一次读回会覆盖它。要留存请 `new Uint8Array(buf)`
    * 或传 `{ copy: true }`。为什么这么设计见 `gl.js` 的 `readPixels`（1080p 每帧
@@ -1549,7 +1549,7 @@ export class Engine {
   /**
    * 扫一张**浮点**渲染目标里的非有限值（NaN / ±Inf）与"量级爆掉"的像素。
    *
-   * 为什么需要它（`docs/history/STATUS-rounds-1-6.md` §13.4）：场景 shader 一旦写出 NaN 或 Inf，引擎里
+   * 为什么需要它（`docs/archives/history/STATUS-rounds-1-6.md` §13.4）：场景 shader 一旦写出 NaN 或 Inf，引擎里
    * **没有任何一步会报错**，而两种非有限值在显示上**完全一样**——都是"整屏白 + 暗角"
    * （实测 `nan` 与 `inf` 两张 PNG 逐字节相同）。更绕的是它还会随采样数变脸：
    * `samples: 1` 直通后处理 → 整屏白；多子帧走 `_accumPass()`，那一层会把非有限值
@@ -1599,7 +1599,7 @@ export class Engine {
   }
 
   /**
-   * 扫**这一帧刚刚合成出来**的那张浮点 RT（出片路径用，`docs/BACKLOG.md` 1-4）。
+   * 扫**这一帧刚刚合成出来**的那张浮点 RT（出片路径用，`docs/status/BACKLOG.md` 1-4）。
    *
    * 与 `probeNonFinite(t)` 的唯一区别是**不额外渲一帧**：直接读当前帧的合成结果。
    * 代价因此只剩「整屏 4 通道浮点回读 + 一次 JS 扫描」—— 1080p 约 8 MB 回读，

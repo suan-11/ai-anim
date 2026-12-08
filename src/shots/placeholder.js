@@ -4,7 +4,7 @@
  *
  * 写场景之前先把意图对齐：每一段先用一张占位卡说清「主体是什么 / 屏上写什么 / 怎么动 / 拟用哪个模板」。
  * 它**不是成片画面** —— 网格底 + 大字主体 + 三行小字 + 角标（段 id 与时长），一眼能认出是草稿。
- * 协作顺序（docs/SCENE-BRIEF-TEMPLATE.md §11）：分镜表 → placeholder 时间线 → `anim board` 确认 → 逐段换真镜头。
+ * 协作顺序（docs/workflow/SCENE-BRIEF-TEMPLATE.md §11）：分镜表 → placeholder 时间线 → `anim board` 确认 → 逐段换真镜头。
  *
  * ```js
  * export default shot('placeholder', { subject: '镜组', onscreen: '穿过镜头', motion: '一台摄影机向前穿', ref: 'makeThreeShot' });
@@ -90,7 +90,7 @@ placeholderShot.defaults = DEFAULTS;
 placeholderShot.meta = {
   name: 'placeholder',
   summary: '分镜占位卡：网格底 + 大字主体 + 屏上/运动/拟用三行小字 + 角标（段 id 与时长）。写场景前先对齐意图，不是成片画面。',
-  notes: '协作顺序：分镜表 → placeholder 时间线 → anim board 确认 → 逐段替换为真镜头（docs/SCENE-BRIEF-TEMPLATE.md §11）。'
+  notes: '协作顺序：分镜表 → placeholder 时间线 → anim board 确认 → 逐段替换为真镜头（docs/workflow/SCENE-BRIEF-TEMPLATE.md §11）。'
     + 'check 遇到时间线仍含 placeholder 会 warn（--strict 进 errs）。energy=none、fits 恒 false ⇒ 选型永远抽不到它。',
   use: '写场景前的分镜占位（对齐主体/屏上文字/运动/拟用模板）',
   energy: 'none',

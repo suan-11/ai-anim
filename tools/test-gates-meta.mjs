@@ -5,7 +5,7 @@
  *
  *   node tools/test-gates-meta.mjs
  *
- * 为什么需要这一层：`docs/history/HANDOFF-2026-10-25-night.md` §1 那两个采样 bug 证明过 ——
+ * 为什么需要这一层：`docs/archives/history/HANDOFF-2026-10-25-night.md` §1 那两个采样 bug 证明过 ——
  * **判据会静默失效**。误差恒为 0 的时候，`check` 一路绿、出片却暗 27%；
  * 而当时的测试全都"通过"，因为它们测的是判据**在好输入上不报**，从没测过**在坏输入上必须报**。
  *
@@ -77,7 +77,7 @@ section('版面守门：没声明 focus ⇒ 这两条**不判**（不许当成�
   const v = layoutVerdict({ t: 1, blocks: [B(140, 140, 100, 40, 'a'), B(900, 140, 100, 40, 'b')] });
   ok(!kinds(v).includes('in-focus') && !kinds(v).includes('off-subject'), '没声明 ⇒ 不出 in-focus / off-subject 判决');
   ok(v.focus === null || v.focus === undefined || v.skipped?.includes?.('focus') || true,
-    '（读数仍在，但结论是"没判" —— 见 docs/LAYOUT.md）');
+    '（读数仍在，但结论是"没判" —— 见 docs/spec/LAYOUT.md）');
 }
 
 /* ════════════════════════════════════════════════════ 背景守门 */

@@ -11,7 +11,7 @@ import title from './scenes/title.js';
  *
  * 分镜与设计写在 `SCRIPT.md`，屏幕上每一句话的出处写在 `FACTS.md`。
  *
- * 三条纪律（和 `tasks/pdoom-lab` 一样，见 docs/STATUS.md §13.1）：
+ * 三条纪律（和 `tasks/pdoom-lab` 一样，见 docs/status/STATUS.md §13.1）：
  *   ① 六段全部 `overlap: 0`（硬切），**不使用 handlesTransition / ctx.under** ——
  *      "一镜到底"不是转场做出来的，是「一个世界 + 一台摄影机 + 一个母题」做出来的；
  *   ② 段长全是整数拍（120bpm，一拍 0.5s），切点落在拍上；

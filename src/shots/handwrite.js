@@ -262,7 +262,7 @@ handwriteShot.meta = {
 };
 
 /**
- * 声明式 spec（docs/ENGINE.md §14.9）。
+ * 声明式 spec（docs/spec/ENGINE.md §14.9）。
  *
  * requires: [] —— 只读 f.p / f.lt / f.t 与参数；背景由本段自己的 Pass 铺满整帧。
  * outputs.visual = 'full-frame' —— 白板/纸底整帧覆盖。

@@ -18,7 +18,7 @@
  *   或时间线段上的 `focus`；`'center'` 是一个现成的中心区）。声明之后：主体区**里面**还有别的
  *   信息块 ⇒ 抢视线；主体区**外面**的信息块超过上限 ⇒ 一屏多头。
  *   没声明不是"通过"，是**没判**（`noFocus`）—— 与 `under` / `world` 的既有哲学一致
- *   （「空 ≠ 干净」，见 `docs/DIAGNOSIS.md` §3）。
+ *   （「空 ≠ 干净」，见 `docs/reference/DIAGNOSIS.md` §3）。
  *
  * ## 为什么"块"要按间距合并（而不是数调用次数）
  *
@@ -53,7 +53,7 @@
 /**
  * 默认阈值。**刻意宽松**：这一层是"先报不改退出码"（默认 warn，`--strict` 才进 errs），
  * 所以阈值既要动得动、又要能把 sodium 那种一屏 8+ 块的点出来。
- * 任务可以用 `layout: { maxBlocks: 8 }` 覆盖（见 `docs/LAYOUT.md`）。
+ * 任务可以用 `layout: { maxBlocks: 8 }` 覆盖（见 `docs/spec/LAYOUT.md`）。
  * @type {LayoutLimits}
  */
 export const LAYOUT_LIMITS = {

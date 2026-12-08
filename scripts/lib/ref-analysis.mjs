@@ -6,7 +6,7 @@
  * （tools/test-ref.mjs 用合成序列测）。解码抽帧在 scripts/cmd/ref.mjs（复用 diff-series 的帧差口径）。
  *
  * 四个读数：①场景切点表 detectCuts ②BPM 候选 bpmCandidates ③每段运动量 segmentMotion ④运动热图 motionHeat / aggregateCellHeat。
- * 设计依据 docs/REFERENCE-garden-skills.md §3.2：不造新算法，只把「对标」从形容词变成可量的数。
+ * 设计依据 docs/reference/REFERENCE-garden-skills.md §3.2：不造新算法，只把「对标」从形容词变成可量的数。
  */
 
 /** 帧间差低于它算「没动」（与 tools/lib/diff-series.mjs 的 STATIC_DIFF 同口径） */

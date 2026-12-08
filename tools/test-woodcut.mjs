@@ -139,7 +139,7 @@ t('夹具在（_hatch-lab 多方向 / _hatch-lab-eng 单方向，两份只差 st
 });
 
 t('文档点了名（不然这套东西没人知道存在）', () => {
-  assert.ok(/woodcut|多方向排线/.test(read('docs/COOKBOOK.md')), 'COOKBOOK 里没提多方向排线');
+  assert.ok(/woodcut|多方向排线/.test(read('docs/guides/COOKBOOK.md')), 'COOKBOOK 里没提多方向排线');
 });
 
 /* ═══════ 汇总 ═══════ */

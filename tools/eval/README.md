@@ -9,7 +9,7 @@ This directory holds a 10-task Prompt/Skill evaluation suite with a strict **6:4
 
 ## Train/Test Hill-Climbing Rules
 
-When iterating on `AGENTS.md`, `docs/CRAFT.md`, or `skills/`:
+When iterating on `AGENTS.md`, `docs/workflow/CRAFT.md`, or `skills/`:
 
 1. **Only inspect `train` failures** while diagnosing root causes and drafting edits. Do **not** inspect `test` failure details or tune rules/examples specifically for `test` cases.
 2. **Verify generalization on `test`** after applying edits by re-running the full 10-case suite and saving the before/after summaries.

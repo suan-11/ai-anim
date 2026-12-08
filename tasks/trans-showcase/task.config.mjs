@@ -2,7 +2,7 @@
 //   node scripts/anim.mjs check trans-showcase
 //   node scripts/anim.mjs video trans-showcase --draft
 // 只用**遮挡 / 滑出 / 百叶**这一族 —— 它们是把新画面「露出来」或「滑出去」，不是把整张图拧一遍：
-//   旋转/镜碎那一族已撤（见 docs/MOTION-SPIN-SHATTER.md §7 的复盘）。
+//   旋转/镜碎那一族已撤（见 docs/reference/MOTION-SPIN-SHATTER.md §7 的复盘）。
 import { worldPass } from '../../src/kit/index.js';
 
 export const world = (ctx) => worldPass(ctx, { grid: 64, accent: ctx.P.signal });

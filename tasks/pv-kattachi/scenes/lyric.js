@@ -273,7 +273,7 @@ export default {
     comp.draw(gl, text, ctx.out, { premult: false });
     void css;
     // 错误色（色差 ca）：每拍随 kick 抖一下；glitch 段更狠。
-    // ⚠ post 的 ca 与 radialBlur 二选一（这里不用径向模糊），见 docs/ENGINE.md §8。
+    // ⚠ post 的 ca 与 radialBlur 二选一（这里不用径向模糊），见 docs/spec/ENGINE.md §8。
     const caBase = mode === 'glitch' ? 0.85 : mode === 'split' ? 0.45 : 0.22;
     return {
       bloom: 0.26 + 0.22 * pump,

@@ -229,9 +229,9 @@ t('regress-all 挂上了这条回归（加测试只改清单）', () => {
     'regress-all.mjs 里没有 test-transition-modes');
 });
 
-t('两份文档都点了名（AGENTS.md 的 transition 字段 + docs/MOTION.md）', () => {
+t('两份文档都点了名（AGENTS.md 的 transition 字段 + docs/guides/MOTION.md）', () => {
   assert.ok(/wipe/.test(read('AGENTS.md')), 'AGENTS.md 里没提新的转场模式');
-  assert.ok(/wipe|iris/.test(read('docs/MOTION.md')), 'docs/MOTION.md 里没提新的转场模式');
+  assert.ok(/wipe|iris/.test(read('docs/guides/MOTION.md')), 'docs/guides/MOTION.md 里没提新的转场模式');
 });
 
 /* ═══════════════ 汇总 ═══════════════ */

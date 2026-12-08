@@ -118,7 +118,7 @@ export function counterShot(opts = {}) {
       // 2) 文字层
       text.clear();
 
-      // 眉标：页眉保留带内（不计入"一屏几块字"，docs/LAYOUT.md）
+      // 眉标：页眉保留带内（不计入"一屏几块字"，docs/spec/LAYOUT.md）
       const sub = String(o.sub == null ? '' : o.sub);
       if (sub) {
         const typed = Math.floor(ease.outCubic(prog(t, 0.15, 1.3)) * sub.length);
@@ -188,7 +188,7 @@ counterShot.meta = {
   notes: '数字在段内 t=0.35 起步、2.3 秒到位（outExpo）；段长不足约 2.6 秒会看到"没滚完就切了"。'
     + 'unit 的位置按**目标值**的宽度预留（slot），所以数字位数变化时 unit 不会左右跳。'
     + '千分位是手写的正则，刻意不用 toLocaleString（它随 ICU 版本变，会破坏跨机器一致性）。'
-    + '⚠ 这个模板画的是"算出来的数"：写任务时画面上的数字要有出处（docs/FACTS-TEMPLATE.md ★）。'
+    + '⚠ 这个模板画的是"算出来的数"：写任务时画面上的数字要有出处（docs/workflow/FACTS-TEMPLATE.md ★）。'
     + '背景是本模板自带的整帧 Pass（key shot_counter_bg），不需要时间线的 world。',
   // ⚠ params 的 name 集合必须与 DEFAULTS 的键集合**完全相等**（tools/test-shots.mjs 会断言）
   use: '一个数字从 A 滚到 B，让这个读数当画面主角',
@@ -207,7 +207,7 @@ counterShot.meta = {
 };
 
 /**
- * 声明式 spec（docs/ENGINE.md §14.9；anim shots --json 与 check 的依赖前置校验读它）。
+ * 声明式 spec（docs/spec/ENGINE.md §14.9；anim shots --json 与 check 的依赖前置校验读它）。
  *
  * requires: [] 的依据：render() 只读 f.lt / P / 参数与自带的背景 Pass ——
  * 数字是 t 的纯函数（outExpo 的缓动），不读 ctx.music、不读 ctx.under。
