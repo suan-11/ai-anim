@@ -48,7 +48,7 @@
 
 **其它结果**：
 
-- 记录不成立（缺字段 / 未知 judge / segments 写错 / 逐字复用）⇒ `check` 报错（floor，退出码 1）；复用单独记一条 reflex（`--strict` 当门）。
+- 记录不成立（缺字段 / 未知 judge / segments 写错 / 逐字复用）⇒ `check` 报错（`waiver.invalid`，floor，普通模式即退出码 1）。逐字复用的每条记录都进入 invalid；另记的 `waiver.reused` 属 reflex，`--strict` 会再计入错误，但不是复用失败的唯一入口（`scripts/lib/waivers.mjs`、`scripts/cmd/check.mjs`）。
 - 同一判据豁 ≥3 次 ⇒ `house style`（finish，只报）：它不是错误，是这支片子的风格，**要写进 design.md 正视它**。
 - 记录在、但判定点已经没了（`allowOverlap` 空了、也没有 `world: false` 交叠段）⇒ `waiver.stale`（finish）：可能已经不需要，删掉比留着诚实。
 
@@ -100,7 +100,7 @@ node scripts/anim.mjs waivers <任务> --strict                         # house 
 ## 5. 欠账（还没接线的，别假装豁过了）
 
 - `hashes.baseline`：`anim hashes --accept --note` 仍然只写 note，不读 `waivers.json`。
-- `anti-ppt`：`lint-anti-ppt` 的 C1–C7 仍然只按 `--strict` 判，不读豁免记录。
+- `anti-ppt`：`lint-anti-ppt` 不读豁免记录；**普通模式只要 `problems` 非空也退出码 1**。`--strict` 主要把 C1 状态差声明率从 ≥70% 提到 100%、C5 其余窗口的漏钩子容差从 ≤25% 收紧到 0；C6 声音层始终是信息项，C7 没有可读成片时标为没跑（`tools/lint-anti-ppt.mjs`）。分层显示不会改变这条独立工具的退出码。
 - **其它 reflex 判据**（卡点 / 色系 / 事件密度 / 版面超限 ……）：在 `waivers.json` 里写一条**不会**让它们变成 `waived` —— 当前只有 §2 那两个判定点按记录放行。要豁免别的判据，先按判据本身改（或先把它接进 check 的判定点，再登记新的 judge id）。
 
 这条纪律的理由：hallmark 的豁免是「gate + guard + reason」，**gate 必须先存在**。没有判定点的豁免记录只是给未来的自己挖坑。

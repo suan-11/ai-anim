@@ -9,10 +9,10 @@
 `tasks/<任务>/STATE.md` **必须使用 `.md` 扩展名，绝不能写成 `.json`**：
 
 1. **`render-stamp.json`（`scripts/lib/render-stamp.mjs`）**：`taskSig()` 的源码过滤正则为 `SOURCE_EXT = /.(js|mjs|json|css|html|woff2?|ttf|otf)$/i`。任务目录下的任何 `.json` 文件（除 `render-stamp.json` 自身）都会进入 `taskSig`，导致只记录进度就触发 `scene-drift`。
-2. **`--segments` 分块缓存（`scripts/lib/cli/sources.mjs`）**：`sceneSignature()` 同样只扫描 `SOURCE_EXT = /\.(js|mjs|json|css|woff2?|ttf|otf)$/i`。写入 `.json` 会让已渲染的分块指纹失效，迫使 `--segments` 整批重渲。
-3. **`opening/review.json` 开头评审签名（`scripts/lib/opening.mjs`）**：`openingSourceSignature()` 既调用 `taskSig()`，也在 `openingDependencies()` 中扫描任务目录并用 `SOURCE = /[.](?:[cm]?js|tsx?|jsx|json|css|html)$/i` 追踪依赖。写入 `.json` 会直接使已通过的开头评审签名失效（`stale`）。
+2. **`--segments` 分块缓存**：legacy 的 `scripts/lib/cli/sources.mjs` 中，`sceneSignature()` 扫描 `SOURCE_EXT = /\.(js|mjs|json|css|woff2?|ttf|otf)$/i`；根目录里的状态 `.json` 会改变任务源指纹，未能定位段依赖时会扩大失效范围。Remotion 的 `scripts/lib/cli/remotion.mjs` 则把整体内容源签名放进分块缓存键，状态 `.json` 会直接切换整套缓存键。
+3. **`opening/review.json` 开头评审签名（`scripts/lib/opening.mjs`）**：`openingSourceSignature()` 基于 `openingContentSignature()`；后者既调用 `taskSig()`，也通过 `openingDependencies()` 收集任务目录中的源码、素材和文档。`SOURCE = /[.](?:[cm]?js|tsx?|jsx|json|css|html)$/i` 只用于选择继续解析依赖的源码，不是初始文件收集的过滤器；`filesIn()` **显式排除文件名 `STATE.md`**（及版本戳）。其它 Markdown 并不因扩展名而自动免责，写成 `.json` 也会纳入签名。
 
-`.md` 不在上述任何签名与缓存扫描的扩展名集合中，因此**创建、编辑或追加 `tasks/<任务>/STATE.md` 永远不会使版本戳、分块缓存或开头评审签名失效**。
+`tasks/<任务>/STATE.md` 不进入版本戳的源码扩展名集合、legacy 分块的源文件扫描，并被开头内容签名的目录收集明确排除；因此按这个**固定文件名与位置**记录状态不会使这些签名或 Remotion 分块缓存因状态内容变化而失效。不要把它推广成“任意 `.md` 都不影响签名”，也不要让场景代码显式导入状态文件。
 
 ---
 

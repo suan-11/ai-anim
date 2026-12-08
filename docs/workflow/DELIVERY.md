@@ -33,7 +33,7 @@ node scripts/anim.mjs verify <任务>   # 成片抽帧 vs 同 t 重渲，逐像�
 node scripts/anim.mjs qa <任务>       # 纯 ffmpeg 读数：解码 / 黑场 / 静帧 / 音量（--strict 才当门）
 ```
 
-`video` 收尾自己会用 ffprobe 复核产物（帧数不符就删废文件），所以「只渲染了 N/M 帧」是**渲染期写了仓库文件**导致的，不是编码器问题。
+`video` 收尾会用 ffprobe 复核产物，帧数不符会拒绝发布。legacy 路径的「只渲染了 N/M 帧」表示收帧未完成，不能单凭这句话归因：先读 ffmpeg 退出码与「最近一次进展」，区分编码器/参数/写盘导致的 ffmpeg 提前退出、页面断流/崩溃（含 HMR），以及 `--nf-stop` 扫到非有限值后的主动停止（有单独提示）。按原始诊断与 [`DIAGNOSIS.md`](../reference/DIAGNOSIS.md) 定位，再决定是否重跑；产物守门还会区分拼接/封装错误与未知原因（`scripts/cmd/video.mjs`、`scripts/lib/cli/gates.mjs`）。
 
 ### §10.10 版面守门的两个前提
 
@@ -80,7 +80,7 @@ node scripts/anim.mjs qa <任务>       # 纯 ffmpeg 读数：解码 / 黑场 / 
 
 - 写了 `layout.allowOverlap`，或**交叠段**的 `world: false` ⇒ `check` 会报「无痕豁免」。
   按提示记录：`node scripts/anim.mjs waivers <任务> --add --judge … --guard … --reason … [--segments 段1,段2]`。
-- 记录不成立（缺字段 / 未知 judge / 理由逐字复用）⇒ floor 或 reflex（看 `check` 那一行）；
+- 记录不成立（缺字段 / 未知 judge / 理由逐字复用）⇒ `waiver.invalid`（floor，普通 `check` 即失败）；复用另有 reflex 读数；
   stale（判定点没了）与 house style（同判据豁 ≥3 次）只报（finish），但要正视。
 - 其它 reflex 判据的豁免**还没接线** —— 在 `waivers.json` 里写一条不会让它们变 waived（[WAIVERS.md](WAIVERS.md) §5）。
 
@@ -122,7 +122,7 @@ node tools/regress-all.mjs --ci                 # CI 那批（unit:/meta:/harnes
 
 ### 分块渲染的判断粒度
 
-切点只落在段边界、避开转场。**块级判断**（BACKLOG 1-45）：
+**legacy** 的切点按段边界避开转场，以下是它的**块级判断**（BACKLOG 1-45；`scripts/lib/blocksig.mjs`），依赖无法解析时保守扩大重渲范围：
 
 | 改了什么 | 重渲范围 |
 |---|---|
@@ -133,21 +133,24 @@ node tools/regress-all.mjs --ci                 # CI 那批（unit:/meta:/harnes
 
 > ⚠ 这条管的是**正在渲的那一支**，不是已交付的成片 —— 见 `anim stamp`（`engine-drift` 不需要重渲）。
 
+**Remotion** 分块也避开交叠窗，但缓存键包含**整体内容源签名**以及渲染参数、区间等；任一纳入签名的源码或素材变动都会切换缓存键，不能套用上表的按块 import 图收窄。它在加载任务前取得源签名，在渲染、复用块及发布前核对；签名变动就拒绝发布，旧成片保持原样（`scripts/lib/cli/remotion.mjs`、`scripts/lib/render-output.mjs`）。
+
 ### 为什么渲染期间一个文件都不能写
 
-CLI 起私有 Vite，文件一改就 HMR 重载 → WebSocket 断流。`watch.ignored` 挡不住编辑器的**原子写**
-（会留下 `.xxx.tmpdir/…tmp`，不以 `.md` 结尾），Vite 撞 `EBUSY` 直接崩。唯一被实测挡住的是 `out/**`。
+**legacy** CLI 起私有 Vite，文件改动可能触发 HMR 重载 → WebSocket 断流。`watch.ignored` 挡不住编辑器的**原子写**
+（会留下 `.xxx.tmpdir/…tmp`，不以 `.md` 结尾），Vite 撞 `EBUSY` 会崩；`out/**` 已在监听排除表内。
+**Remotion** 的限制来自加载前内容签名与发布前复核：改动纳入签名的源码/素材会使本轮拒绝发布，见上一节。并发产出仍先落 `out/_staging/`，完成渲染后再集成。
 
 ### 出片速度与运动模糊
 
-本机实测 1080p60 / `samples=1`：**7.5 fps**；raymarch 类加 `--gpu high` 再翻倍；传输 NV12（3.11MB/帧）。
-运动模糊逐帧自适应：静止帧 8 子帧、普通运镜 24、甩镜/砸字 72 或 216（`--samples 1` 关掉、`--shutter 0.2` 调窄）。
-读数与瓶颈见 [`PERF.md`](../reference/PERF.md) §5.3–§5.4。
+速度实测、传输瓶颈与采样档位统一见 [`PERF.md`](../reference/PERF.md) §5.3–§5.4。
+legacy 通过 NV12 推流到 ffmpeg，运动模糊由引擎逐帧自适应（`--samples 1` 关闭，`--shutter` 调快门）。
+Remotion 不走这条 NV12/WebSocket 推流链；其中 task-eval 的 `EngineBridge` 仍调用引擎的 `render(t, { samples, shutter })`，可使用同一套自适应采样，config-only 当前只支持 `samples=1`。
 
 ### 4K / 竖屏
 
-`--scale 2` 出真 4K（shader 里别拿物理像素当逻辑像素）；`width: 1080, height: 1920` 即竖屏（引擎自动换栅格 + 字号 ×1.35，
-字幕抬到 61%–70% 避开 B 站 UI）。写竖屏前读 [`LAYOUT.md`](../spec/LAYOUT.md) §6.5。
+**legacy** 下 `--scale 2` 按物理分辨率渲染（1920×1080 放到 3840×2160，shader 里别拿物理像素当逻辑像素）。**Remotion 的 task-eval / `EngineBridge` 路径**内部仍以 `scale: 1` 渲染，`--scale 2` 只是放大位图，不能称为真 4K；需要真 4K 时显式用 `--renderer legacy --scale 2`。
+legacy 下 `width: 1080, height: 1920` 即竖屏（引擎自动换栅格 + 字号 ×1.35，字幕抬到 61%–70% 避开 B 站 UI）；写竖屏前读 [`LAYOUT.md`](../spec/LAYOUT.md) §6.5。
 
 ### BT.709 色彩标签
 

@@ -702,3 +702,10 @@ hyperframes 有两条路：引擎的 `motionBlur` 渲染选项与 `motion-blur` 
 - 单位成本最低：规则集可以一条一条加，每条都是独立的、可回归的、不需要 GPU 的纯逻辑。
 
 紧接着做第二件：**注册表**（§4.1），因为它把"8 个硬编码模板"的复用价值从仓库内部释放到仓库外部，而且 anim 的 `shot(type, params)` 已经是比 hyperframes 更适合做这件事的接口。第三件：**"数字来自脚本"写成 FACTS 约束 + 交付自检**（§4.3），成本最低、伤害面最大。
+
+## 落地状态（2026-12-08 订正）
+
+- **结论：核心规则已吸收。** [已完成账本](../archives/history/BACKLOG-done-2026-10.md) §4.3 及完成表对应 `1-18` 语义断言、`1-19` skipped、`1-21` spec、`1-22` 数字出处、`1-27` 运动规则。实现分别在 [timeline.js](../../src/timeline.js) 的 `planMotionAssertions` / `motionVerdict`、[app.js](../../src/app.js) 的 `motionAudit`、[check.mjs](../../scripts/cmd/check.mjs)、[镜头登记](../../src/shots/index.js)、[lint-fabricated-numbers.mjs](../../tools/lint-fabricated-numbers.mjs)、[motion.js](../../src/kit/motion.js)。`1-33` 的错峰/显式 halo 峰值扫描已在 [lint-motion-caps.mjs](../../tools/lint-motion-caps.mjs)，碰撞比例在 [trans.js](../../src/core/trans.js) 的 `planCollision`；[MOTION](../guides/MOTION.md) 是现行规则入口。
+- **仍开放：** [BACKLOG](../status/BACKLOG.md) `1-31` / `1-32` 保留数字 lint 的纯数字数组漏检与补零误报；`1-33` 剩我方 A/B 标定，不能再描述为“三条运动上限都没接线”；`1-87` 仍是完整反 PPT 判据与成片静/动读数统一落盘。外部包安装生态不等于现有本地 spec/选型，本轮未发现它是当前已排期任务。
+- **过期判断（原文行号）：** 18、338–343、380–385、413、415–440、486、516–518、522、540–554、695–704 行的“无语义门 / 无契约 / 无发现 / 无数字约束 / 无运动规则”均不能再整体当现状。模板已具有 spec、tags/w/fits 与检索；并非原提案的远程 registry/add 生态已全部落地。**边界：** `before` 是段级起止顺序，`appearsBy` 是基线帧差；`noEdgeContent` 只用 `gl.paint.blocks` 检查**文字块 bbox** 是否压入默认 3% 边缘带，**没有核实为所有硬图形的像素梯度检查**。WCAG 聚类/建议色、遮住一切的全屏层、整数吸附等原提案的完整覆盖仍**未核实**；不能用部分语义断言替它们销账。
+- **引用保护：仍大量按行号和章节引用，不能改正文。** [motion.js](../../src/kit/motion.js) 与 [kit 出口](../../src/kit/index.js) 指向 516、522、535、550、552 等行；[trans.js](../../src/core/trans.js) 多处指向 518 行；[test-motion.mjs](../../tools/test-motion.mjs)、[test-transition-collision.mjs](../../tools/test-transition-collision.mjs) 校验出处文字，[test-motion-assert.mjs](../../tools/test-motion-assert.mjs) 引用 §4.2。所有原文行号（含 516–556）保持原位，本节只在末尾追加。

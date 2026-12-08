@@ -76,8 +76,8 @@ node tools/lint-fabricated-numbers.mjs <任务> --explain # 连找到出处的�
 ⚠ **算出来的数**（模板串插值 / 字符串拼接 / `String()` / `.padStart()` / `.toFixed()`）不进「有出处」
 那一档 —— 它们被单列成「算出来的值：N 处 …… 这一项**没验**」，按上面第 5 条处理。
 
-⚠ **没有 `FACTS.md` 的任务会被工具安静跳过**，并且明确打一行「没有事实表 ⇒ 这一项没验」。
-那是**没验**，不是**通过**（`docs/reference/DIAGNOSIS.md` §3「空 ≠ 干净」）。
+⚠ **没有 `FACTS.md` 的任务只跳过字面量数字的出处匹配**，会明确打印「没有事实表 ⇒ 这一项没验」。
+算出来的显示值（判据 ③）仍逐条扫描和报告，JSON 中在 `skippedComputed`；它们同样需要人工登记口径或使用占位符。跳过出处匹配是**没验**，不是**通过**（`tools/lint-fabricated-numbers.mjs`、`docs/reference/DIAGNOSIS.md` §3「空 ≠ 干净」）。
 
 
 ---

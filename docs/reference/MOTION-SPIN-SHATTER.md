@@ -1,5 +1,11 @@
 # 旋转式转场 × 镜碎（设计稿）
 
+> ⚠ **状态：废弃设计稿，以下 API 与 shader 草稿按历史原文保留，不作为当前接入规范。**
+> `spin` / `carousel` / `swirl` / `shatter` 已从转场模式表删除，不能再作为 `transition` 值；
+> `sweep` 仍在 `src/core/trans.js` 的 `TRANSITION_MODES` 中。
+> **镜头级 `shatterIn(ctx, opts)` 仍可用**，实现见 [src/kit/shatter.js](../../src/kit/shatter.js)。
+> 撤回原因与失败尝试见 **§7 复盘**；当前转场模式请查 [MOTION.md](../guides/MOTION.md) §3.6。
+
 > 这两个是**同一族**：只对「整层像素」做几何变换，不碰内容。所以它们是 transition 的新模式
 > （复用 transition-frag.js 的 under 纹理），**不要**写进场景里自己转 ctx.out —— 那会和全片共用背景/摄影机打架
 > （AGENTS.md §4.5 的四条配方）。

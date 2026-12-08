@@ -110,3 +110,10 @@ motion: { personality: 'premium', emotion: 'calm' },   // 或 playful / corporat
 | 嵌套括号 | 正则 `/prog\(([^)]*)\)/` 在第一个 `)` 处断 ⇒ 写对的缓动名被误报 D1 | 按括号深度切参（同 `lint-prog-range.mjs` 的 `argsOf`） |
 
 ⚠ 它是**方法论**，不是引擎契约。任何与 `AGENTS.md` / `docs/guides/MOTION.md` 冲突的地方，**以我们的判据为准**。
+
+## 落地状态（2026-12-08 订正）
+
+- **结论：原 91–110 行列出的三条已落地，本轮静态复核成立。** [motion-persona.js](../../src/kit/motion-persona.js) 提供四种人格与参考区间；[lint-motion-persona.mjs](../../tools/lint-motion-persona.mjs)、[lint-easing-direction.mjs](../../tools/lint-easing-direction.mjs)、[lint-concurrency.mjs](../../tools/lint-concurrency.mjs) 分别实现人格、行内缓动方向和成片变化面积/连通块检查。三条默认只报告、显式 `--strict` 才当门，可选声明/豁免按各工具契约执行。[现行用法](../guides/MOTION-PERSONA.md) 与原有补记一致。
+- **仍开放 / 未核实：** [BACKLOG](../status/BACKLOG.md) 当前未为本文“审美症状表 / 无动效版导出”单列可销账编号，是否完整落地本轮**未核实**，不把原文建议当新增待办；相关外部数值的我方标定仍见 `1-33`，完整成片节奏统一验收见 `1-87`。不得凭三条 lint 已存在就声明全文所有建议完成。
+- **过期判断（原文行号）：** 28–32、35、44–61 行的“无人格 / 无缓动判据 / 没人量 / 需新增并发探针”已被 91–110 行及代码更新。**1/3 的落地口径是变化面积占比和运动块连通分量，不能当成已识别屏上对象身份、精确计算运动对象数 ÷ 总对象数**；缓动方向只做同语句共现扫描，表达式与真实意图仍有判不了的边界。UI 区间换算不构成普遍影片审美定律。
+- **引用保护：** 本轮对 `src` / `scripts` / `tools` / `packages` / `tasks` 的源码检索未发现本文的具体行号或章节引用（实现另有上游 skill 来源说明）。保留既有方法论、补记和全部原行，**不得改正文**。

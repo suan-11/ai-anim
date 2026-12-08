@@ -187,7 +187,7 @@ export const world = (ctx) => worldPass(ctx, { grid: 60, accent: ctx.P.cyan });
 
 export default {
   title: '我的片子',
-  width: 1920, height: 1080, fps: 60, scale: 1,   // scale 1..4（2 = 真 4K）
+  width: 1920, height: 1080, fps: 60, scale: 1,   // scale 1..4（legacy 下 2 = 真 4K；Remotion 的 task-eval 桥是位图放大）
   palette: {},                                    // 可覆盖调色板，如 { signal: '#00e0ff' }
   // audio: './audio/track.mp3',                  // 有音乐就能踩拍子
   // fonts: './fonts/brand.css',                  // 任务自带字体（不必去改全局 public/fonts/）
@@ -486,9 +486,9 @@ captions: true,                    // ← 就这一行；场景里一个字都�
 2. **字幕带是保留区**：别把面板/计量条放进去 —— kit 的 `assertInBand()` 压上时警告，`check` 会打出来
    （走 `ctx.warnings`，不是 `console.warn` —— 它每帧都会发生）。
 3. **别手打换行**：断行（行首禁则 / 不拆词 / 两行平衡 / 超长句不丢字）交给 `src/core/cjk.js`（`docs/spec/CAPTIONS.md` §3.5）。
-4. **别做逐词高亮**（`karaoke: true` 要显式开）：96 人对照实验里字幕本身无害，**关键词突显是负效应**。
+4. **别做逐词高亮**（`karaoke: true` 要显式开）：字幕本身无害，**关键词突显是负效应**（出处与“96 人对照实验未核到、不再转述”的说明见 `docs/spec/CAPTIONS.md`）。
 
-平台字幕（上传用）：`node scripts/anim.mjs subs <任务>` → `out/<任务>/*.srt|.ass`（每行 ≤16 字、最多 2 行）。
+平台字幕（上传用）：`node scripts/anim.mjs subs <任务>` → `out/<任务>/*.srt|.ass`（按标点分行、目标每行 ≤16 字；无标点的超长片段不会硬拆）。
 **开了 `captions: true` 就别再烧一遍 `.ass`** —— 那是两层字幕。
 
 ---
@@ -574,7 +574,7 @@ node scripts/anim.mjs check <任务>
 | 拖影有台阶 | **先调小 `--tol`**（默认 2.5，比加 `--samples` 便宜）→ 再调小 `--shutter`；也可能是场景里有随时间连续变化的噪声（改用 `f.idx` 播种） |
 | 音频解码失败 | 跑 `analyze` 生成预计算 json；或换成 mp3/m4a |
 | `task.config.mjs` 报"取不到镜头模板" | 配置档节点写错了（模板名 / 参数名拼错），报错里就列了可用项，见 §3.2 |
-| `video` 报「只渲染了 N/M 帧」 | 渲染期间写了仓库里的**任何**文件（见 §7）。长片子用 `--segments` |
+| `video` 报「只渲染了 N/M 帧」 | 先读退出码与分类诊断（ffmpeg 提前退出 / 页面断流崩溃 / 非有限值主动停止）；常见原因之一是渲染期间写了仓库里的文件（见 §7）。长片子用 `--segments` |
 | `video` 报「产物验收不通过」 | 先读分类头：**已知原因**（确定性）⇒ 照「下一步：①…」做，**别直接重跑**；**原因未知** ⇒ 看原始 `·` 行、查磁盘与 `out/` 是否被别的进程碰过。逐条见 `docs/reference/DIAGNOSIS.md` §1.5 |
 
 > **看到输出里不认识的词**（`非有限值：NaN n / Inf n`、`背景守门`、`空档`、`段内亮度不均`、`压进了**字幕保留带**`…）→ 查 **`docs/reference/DIAGNOSIS.md`**：`输出词 / 含义 / 修法` 三列，每条带 `文件:行号` 证据（词是从代码里 grep 出来的，能反过来验证）。
@@ -665,7 +665,7 @@ node scripts/anim.mjs check <任务>
 11.56 **别让它变成 PPT**：每段声明 `state.diff` 与 `relayTo`，跑 `tools/lint-anti-ppt.mjs`（状态差 / 接力物 / 淡出转场 / 时长 CoV / 钩子 / 匀速漂移）。
 11.6 **每一秒都有东西看**：`check` 的事件密度（最长静止 ≤3.5s、稀薄窗口 ≤25%）；补**大面积持续运动**，别补 2px 游标。
 11.7 提交前钩子：`tools/install-git-hooks.mjs` 装一次，`git commit` 会对改到的任务跑 `anim report`；绕过 `--no-verify`。
-11.8 机器判据过了之后，人再过一遍 `docs/workflow/RULES.md`（R/Q/S/C/P 十二条判例准则）。
+11.8 机器判据过了之后，人再过一遍 `docs/workflow/RULES.md`（R/Q/S/C/P 十七条判例准则）。
 12. **自检最多 3 轮**，3 轮不过就交人；发布前按双轨派独立审查（单 CLI 用同档只读子代理 `Model: "inherit"`，多 CLI 用[外部独立评审](docs/workflow/INDEPENDENT-REVIEW.md)盲看当前候选），交回按时间码排序的问题清单 + 证据。
 13. **豁免要留痕**：写了 `layout.allowOverlap` 或 交叠段的 `world: false`，就要有 `tasks/<任务>/waivers.json` 记录（judge + guard + reason）。`check` 报「无痕豁免」时**补记录**，不是补一句解释；收尾「判据分层」行里 **Floor 必须是 0**（reflex 请用 `--strict` 再跑一次）。读法：`docs/workflow/WAIVERS.md`。
 14. **风格与手艺过线**：讲解片需跑 `anim review <任务>` 产出评审包，单 CLI 由**独立审查者**按 `docs/workflow/CRAFT-RUBRIC.md`（并核对叙事四问）评分过线，多 CLI 按[独立评审规章](docs/workflow/INDEPENDENT-REVIEW.md)盲看并评分过线；`node tools/lint-craft.mjs <任务>` 在主角段上无发现（`anim brief` 全绿）。

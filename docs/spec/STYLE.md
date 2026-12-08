@@ -15,8 +15,8 @@
 > `node scripts/anim.mjs still <任务> -t … --style <名字>`（临时覆盖，不改文件）·
 > `worldPass(ctx, { motif })` / `motif: 'auto'`（`src/kit/world.js`）·
 > `src/core/captions.js` / `src/kit/bands.js` / `anim subs` / `lint-narration-dup`。
-> 字幕 `karaoke` 的默认值曾与 `src/core/captions.js` 漂移过（本文写第一版时抓到），**现已核实一致**：
-> 四套风格与引擎默认**都是 `false`**，由 `tools/test-style.mjs` 的断言守着 —— 见 §5 末尾。
+> 字幕默认值与各风格的微调统一见 [`docs/spec/CAPTIONS.md`](./CAPTIONS.md) §3.1 / §3.4；
+> 风格包和引擎字幕默认值的一致性由 `tools/test-style.mjs` 检查。
 
 ---
 
@@ -66,7 +66,7 @@ export default {
 风格名写错会抛错，报错里列出全部可用名字：
 
 ```
-未知的风格 "papper"。可用的：print / blueprint / paper / terminal / noir
+未知的风格 "papper"。可用的：mg-cel / mg-isometric / mg-flat-vector / mg-lineart / mg-soft3d / mg-morph / mg-sticker / mg-hud / mg-collage / mg-aurora / mg-bauhaus / mg-vhs / mg-pixel / mg-liquid / mg-variety / h-biennale / h-blockframe / h-blue / h-coral / h-forest / h-broadside / h-cartesian / h-capsule / h-poster / h-riso / h-vhs / print / blueprint / paper / terminal / flat / noir
 （看说明：node scripts/anim.mjs styles）
 ```
 
@@ -79,7 +79,7 @@ node scripts/anim.mjs still _style-sampler -t 1.8,6,9.6 --style noir
 ```
 
 `tasks/_style-sampler/` 就是为这件事建的：同一段画面在几套风格下各长什么样，一眼比出来，
-比读五个 `note` 快得多。**优先级一句话**：`style: false` > 任务里单独写的字段 > 风格包 > 引擎默认（§5）。
+比逐条读 `note` 快得多。**优先级一句话**：`style: false` > 任务里单独写的字段 > 风格包 > 引擎默认（§5）。
 
 ---
 
@@ -112,14 +112,9 @@ node scripts/anim.mjs still _style-sampler -t 1.8,6,9.6 --style noir
 —— 换了风格必须一眼看得出来」）。实测：`pad` 84（terminal）/ 120（print・blueprint）/ 140（paper）/ 160（noir）；
 `top` 92 / 76（terminal）/ 110（noir）。
 
-**字幕样式各风格怎么微调** —— `CAPTIONS_BASE` **直接引用** `src/core/captions.js` 的
-`DEFAULT_CAPTION_STYLE`（`const CAPTIONS_BASE = { ...DEFAULT_CAPTION_STYLE }`），
-四套风格只在它上面改"长什么样"的几项：`blueprint` `size 42 / bg 0.44`；
-`paper` `size 46 / bg 0.0 / dim 0.5`；`terminal` `size 40 / bg 0.62 / weight 500`；
-`noir` `size 44 / weight 500 / bg 0.34`。
-**其余默认值只有一处定义**（`hold` 1.06 / `fade` 0.16 / `karaoke` false / `maxCharsPerLine` 16 /
-`maxLines` 2 / `position: 'top'`），由 `tools/test-style.mjs` 的断言钉住 ——
-同一默认值再写在两个地方会当场红。
+**字幕样式与默认值**统一见 [`docs/spec/CAPTIONS.md`](./CAPTIONS.md) §3.1 / §3.4。
+`CAPTIONS_BASE` 从 `src/core/captions.js` 的 `DEFAULT_CAPTION_STYLE` 复制基线，
+风格包只覆盖外观；`resolveCaptionStyle()` 再补齐默认字段。
 
 ## 3.1 版式风格（2026-10-30 新增 11 套：`src/style/panels.js`）
 
@@ -234,8 +229,8 @@ node scripts/anim.mjs still _style-sampler -t 2.4 --style h-poster
 | `fonts` | 字体栈（覆盖 `src/core/text.js` 的 `FAMILIES`，键 `sans` / `mono` / `serif`） | `TextKit.font()`。例：`terminal` 把 `sans` 和 `serif` **都**设成等宽 |
 | `post` | 后处理**基线**（泛光/颗粒/暗角/色差…，字段见 `AGENTS.md` §5 与 `docs/spec/ENGINE.md` §8） | `src/core/engine.js` 的 `post` 合并 |
 | `grid` | 版面栅格：`pad` `top` `footerLineY` `footerY` `captionLineY` `captionY` `contentBottom` `captionBand` | `src/kit/bands.js` 的 `bands()` + 字幕层（条带含义见 [`docs/spec/CAPTIONS.md`](./CAPTIONS.md) §4） |
-| `gridPortrait` | **竖屏栅格**（1080×1920 基准）：默认 = `GRID_PORTRAIT`（`pad 88` / 字幕带 `[1180,1344]` / `footerY 1622`）。`H > W` 时由 `fitStyleToFrame()` 换上来，按短边（宽）缩放 | `src/style/index.js` 的 `fitStyleToFrame()` → `ctx.grid`、字幕带、kit 条带。见 [`docs/spec/LAYOUT.md`](./LAYOUT.md) §6.5 |
-| `captions` | 字幕样式：`position` `size` `weight` `maxCharsPerLine` `maxLines` `bg` `padX` `padY` `lineHeight` `hold` `fade` `karaoke` `dim` `color` `sungColor` | `src/core/captions.js`。⚠ **`print` 的这一项是 `false`**（这套风格默认不开字幕）；其余四套 = `{ ...DEFAULT_CAPTION_STYLE, 各自的微调 }`（微调值见 §3 末尾） |
+| `gridPortrait` | **竖屏栅格**（1080×1920 基准）：默认 = `GRID_PORTRAIT`（`pad 88` / 字幕带 `[1180,1344]` / `footerY 1622`）。`H > W * 1.05` 时由 `fitStyleToFrame()` 换上来，按短边（宽）缩放 | `src/style/index.js` 的 `fitStyleToFrame()` → `ctx.grid`、字幕带、kit 条带。见 [`docs/spec/LAYOUT.md`](./LAYOUT.md) §6.5 |
+| `captions` | 字幕样式：`position` `size` `weight` `maxCharsPerLine` `maxLines` `bg` `padX` `padY` `lineHeight` `hold` `fade` `karaoke` `dim` `color` `sungColor` | `src/core/captions.js`。开关语义、默认值及各风格的外观微调见 [`docs/spec/CAPTIONS.md`](./CAPTIONS.md) §3.1 |
 | `motif` | 背景**母题名**：`grid` / `blueprint` / `paper` / `scan` / `noir` / `flat`（纯色，不画母题） | `src/kit/world.js` 的 `worldPass`（`motif: 'auto'` 时读 `ctx.style.motif`） |
 | `tokens` | **设计 token**：字号阶梯 / 线宽三档 / 动效配方 / 边距 / 质感（2026-10-25 起，来自 `src/style/tokens.js`） | `ctx.style.tokens`（场景读它：**写 `size: T.type.hero` 不写 `size: 24`**）；**`type.write` 的语义字号**也读它（见 §4.1）。纯被动字段，老任务不变 |
 | `view` | **整片介质**（2026-10-30，默认 `null` = off）：把 `src/kit/views.js` 的九种成像之一提成这套风格的默认观感 —— `'halftone'` 字符串，或 `{ mode, cell, passes, misreg, paper, ink, accent, … }`。`halftone` 加 `passes: 2..4` = **N 版套印**（riso），`crt` = 录像带 | `src/style/index.js` 的 `resolveView()`（模式名写错**当场抛**）→ `src/core/engine.js` 在「全部段合成完 → post 之前」把整帧换成像。**字幕画在后处理之后，所以字幕永远清晰** |
@@ -332,16 +327,13 @@ type.write('FOURIER · 4 项', 140, 176, { size: 'label', family: 'mono', color:
 3. **`captions: false` 是特例** —— 它要能**覆盖掉**风格包里的字幕样式，而不是被 merge 成对象
    （`resolveStyle()` 里专门有一条注释处理这件事）。
 
-**不写 `style` = `print`**（引擎默认风格包：自包含墨黑/骨白/信号橙调色板、`SANS`/`MONO`/`SERIF` 字体栈、独立 `post` 基线、`motif: 'grid'`、**`captions: false`**）。
+**不写 `style` = `print`**（引擎默认风格包：自包含墨黑/骨白/信号橙调色板、`SANS`/`MONO`/`SERIF` 字体栈、独立 `post` 基线、`motif: 'grid'`）。
+字幕开关的默认行为见 [`docs/spec/CAPTIONS.md`](./CAPTIONS.md) §3.1。
 风格包、模板与引擎默认值均以画面效果优先持续改进，不要求老任务逐像素锁死；想对比改前改后变化时可用 `node scripts/anim.mjs hashes <任务>` 对照。
 
-> **字幕 `karaoke`（"唱到哪亮哪"）默认是 `false` —— 四套风格与引擎默认一致。**
-> 依据是一项对照实验：它研究的正是"**偶尔出现的关键词**"这类字幕增强，方向是关键词突显对学习不利
-> （Cojean & Martin 2021，*L'Année psychologique* 121(4):417-442，DOI 10.3917/anpsy1.214.0417；
-> ⚠ 我们只核到书目信息与标题，**样本量未核实**，细节见 [`docs/spec/CAPTIONS.md`](./CAPTIONS.md) 附注）。
-> **要开只能显式写**：`captions: { karaoke: true }`。
-> 这条默认值由 `tools/test-style.mjs` 的断言守着（`node tools/test-style.mjs` 可复现），
-> 未来再漂移会被它抓到 —— 更详细的口径见 [`docs/spec/CAPTIONS.md`](./CAPTIONS.md) §3.4。
+> **字幕默认值与逐词高亮的开关、依据和证据边界**统一见
+> [`docs/spec/CAPTIONS.md`](./CAPTIONS.md) §3.1 / §3.4 / 附注；这里不再重复字幕参数表。
+> `tools/test-style.mjs` 检查各风格归一化后的字幕默认值与引擎基线是否一致。
 
 ---
 
@@ -448,7 +440,7 @@ Cleo Abram / MKBHD / Fireship）逐帧反推的测量：
 来源：[We measured 9 top YouTube videos. None of them burn captions.](https://www.writepanda.ai/blog/youtube-videos-dont-burn-captions-study/) ·
 **【从业者测量】**（n=9 / 3 个频道；作者写明是观察性数据、不能说明改了会怎样）
 
-**怎么用**：本引擎的字幕层**默认关闭**（`print` 的 `captions` 就是 `false`），与这条一致。
+**怎么用**：字幕层的默认开关与打开方式见 [`docs/spec/CAPTIONS.md`](./CAPTIONS.md) §3.1。
 中文技术科普静音自动播放占比高，打开字幕层常常是对的；但**打开之后画面文字必须从"复述"退回到"标注"**
 —— 否则就是在一个屏幕上同时付两份冗余的注意力成本。**"要不要字幕"和"画面能不能再复述一遍"是两个独立决定。**
 
@@ -491,7 +483,7 @@ Cleo Abram / MKBHD / Fireship）逐帧反推的测量：
 | **A 档镜头模板的背景换不掉** | `src/shots/` 的 29 个模板**每个都自己铺满整帧**（`docs/spec/ENGINE.md` §14.4：这是设计意图 —— 它们要"取一个整镜头"，不能依赖外面的背景）。所以 `motif` 只对**手写场景 + `world: 'auto'`** 那条路有效 | 换背景母题就**手写场景**（`makeShot`），任务里写 `export const world = (ctx) => worldPass(ctx, { motif: 'auto' })`；模板镜头就接受它自带的背景 |
 | **模板的版面坐标是固定的** | 29 个模板的 x/y 是硬编码的（例如 `chart` 的柱子位置），`style.grid.pad` **不会**移动它们 | `style.grid` 只对 `src/kit/` 的版面元件（`bands()` / `captionNote()`）与字幕层生效；要换版面就手写场景 |
 | **`paper` 这类浅底风格不是"安全的"** | 浅底最怕泛光（代码注释原文）。场景里任何高 `bloom`、`mul(col, 1.6)` 的发光写法都会在浅底上糊掉 | 用 `paper` 时把泛光留给**信号色**，正文一律不发光（`AGENTS.md` §5） |
-| **`motif` 只有五档** | `MOTIF_ID` 里是 `grid` / `blueprint` / `paper` / `scan` / `noir`；名字不认识会落到第 0 档（`grid`），**不报错** | 要第六种母题就在任务自己的 `scenes/_world.js` 里写一个局部背景 Pass，让 `cut(shot, { world: … })` 用它 |
+| **`motif` 只有六档** | `MOTIF_ID` 里是 `grid` / `blueprint` / `paper` / `scan` / `noir` / `flat`（纯色，不画母题）；名字不认识会落到第 0 档（`grid`），**不报错** | 要这六档之外的母题，就在任务自己的 `scenes/_world.js` 里写一个局部背景 Pass，让 `cut(shot, { world: … })` 用它 |
 | **风格包不改变"事实纪律"与"确定性"** | 它只是一个数据对象 | 见 [`docs/workflow/SCENE-BRIEF-TEMPLATE.md`](../workflow/SCENE-BRIEF-TEMPLATE.md) §4 的分级 |
 
 ---

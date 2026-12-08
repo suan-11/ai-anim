@@ -2,7 +2,7 @@
 
 ![写代码，就是做动画](docs/images/demo-title.webp)
 
-**写代码就是做动画。它不是一个剪辑软件，也不是一个扩散模型 —— 画面是代码算出来的。** 没有图片素材、没有视频素材：每一个像素都由 WebGL2 着色器与几何实时算出来。导出时用无头 Chrome 逐帧渲染，ffmpeg 编码成 mp4。
+**写代码就是做动画。它不是一个剪辑软件，也不是一个扩散模型 —— 画面是代码算出来的。** 默认不需要图片或视频素材：画面由 WebGL2 着色器与几何实时算出来；需要时，真 logo、截图、照片和视频帧序列也可以作为图层使用。导出时用无头 Chrome 逐帧渲染，ffmpeg 编码成 mp4。
 
 这个项目是**为 AI agent 设计**的：`AGENTS.md` 是写给模型看的操作契约，它能自己读代码、渲染、看图、改，直到片子对为止。
 
@@ -22,7 +22,7 @@
 
 | 需要什么 | 为什么 | 怎么确认 |
 |---|---|---|
-| **Node ≥ 20.10** | 引擎与 CLI 都跑在 Node 上 | `node --version` |
+| **Node ≥ 22.13** | 引擎与 CLI 都跑在 Node 上 | `node --version` |
 | **Google Chrome（官方版）** | ⚠ **必装**。`playwright-core` **不会**替你下载浏览器 —— 代码走的是 `channel: 'chrome'`，用的是**你系统里装好的官方 Chrome**。没装就是一句 "Chromium distribution 'chrome' is not found" | 打开 `chrome://version` 能看到版本号即可 |
 | **ffmpeg 与 ffprobe** | 编码成片与核对产物。**两个都要，且都要在 PATH 里** | `ffmpeg -version` 和 `ffprobe -version` 都能打印 |
 | **可用的 GPU / WebGL2** | 无头 Chrome 需要真的 WebGL2 环境；纯软件渲染（SwiftShader）会极慢甚至直接跑不起来 | `node scripts/anim.mjs gpu demo` 打印 GPU 信息（`gpu` 要求带上一个任务名） |
@@ -84,7 +84,7 @@ node scripts/anim.mjs qa paperfold --expect-fps 24 --audio required --strict
 
 > ⚠ **坑**：如果这个音频缺失，`anim video beat` 会**静默地**产出一个**没有声音的 mp4 并且退出码是 0**（`findAudio()` 找不到文件就当作"这个任务没有音频"，`withAudio` 变 false，不报错）。成片出来发现没声音，先去看 `tasks/<任务>/audio/` 里到底有没有文件。
 
-**依赖**：第一次会给 `playwright-core`、`vite` 和 `three` 装包 —— 其中 `three` 只有写 **Three.js 镜头**（第 3 种 3D：真网格，见 `docs/guides/THREE.md`）时才用得到，而且是动态 import：不用它的任务不会被它拖进模块图。画面本身仍然是**代码算出来的**（没有图片素材、没有视频素材、没有扩散模型），3D 几何也全部是程序化生成的。
+**依赖**：第一次 `npm install` 会安装根目录依赖（如 `playwright-core`、`vite`、`three`）以及 `packages/*` 工作区（含 Remotion）的依赖 —— 其中 `three` 只有写 **Three.js 镜头**（第 3 种 3D：真网格，见 `docs/guides/THREE.md`）时才用得到，而且是动态 import：不用它的任务不会被它拖进模块图。画面本身仍然是**代码算出来的**（没有图片素材、没有视频素材、没有扩散模型），3D 几何也全部是程序化生成的。
 
 ---
 

@@ -7,7 +7,7 @@
 >
 > 这份文档写两件事：**一条纪律**（每屏只让观众看一件事）与**它的机器判据**（`anim check` 的
 > 「版面守门」那一段）。判据的代码在 `src/layout.js`（纯函数）+ `src/app.js` 的 `layoutRows()`
-> + `scripts/anim.mjs` 的 `cmdCheck()`；离线单测 `tools/test-layout.mjs`（46 项）。
+> + `scripts/cmd/check.mjs` 的 `cmdCheck()`（总入口 `scripts/anim.mjs` 负责分发）；离线单测 `tools/test-layout.mjs`（46 项）。
 
 ---
 
@@ -38,7 +38,8 @@
 为什么以前看不出区别：《把信号拆开》（`tasks/spectrum`）每一段的主体都是图形，读数一直是
 「主体区 0 块」—— 不报错（判据 ③ 在 0 块时恒成立），但看起来像"没画东西"。读数的判读在纯函数
 `layoutVerdict()` 的 `focusNote` 里（`'graphics'` / `'empty'` / `'text'` / `'undeclared'` / `'unjudged'`），
-打印在 `scripts/anim.mjs` 的 `focusReading()`，两处都被单测钉着。
+由 `scripts/lib/cli/gates.mjs` 的 `focusReading()` 格式化，再在 `scripts/cmd/check.mjs` 中打印；
+判读与格式化都有单测。
 
 那个量取自**同一本绘制账**（`gl.paint`，`src/core/gl.js` 的 `beginPaint()`）：
 
@@ -269,7 +270,7 @@ node scripts/anim.mjs check sodium --strict
 
 判据本身**不跟着画幅改**（`maxBlocks` / `maxOffSubject` / `maxInFocus` 数的是"看的地方"，
 与画幅无关），但几何量（主体矩形、字幕带）必须按画幅换一套。做法写在
-`src/style/index.js` 的 `fitStyleToFrame()`：`H > W` 时把栅格换成 `GRID_PORTRAIT`（1080×1920 基准、
+`src/style/index.js` 的 `fitStyleToFrame()`：`H > W * 1.05` 时把栅格换成 `GRID_PORTRAIT`（1080×1920 基准、
 按 **短边 = 宽** 缩放），字号阶梯 ×1.35。
 
 实测（夹具 `tasks/_portrait-lab/`，`flat` 风格、两段、1080×1920、开字幕）：

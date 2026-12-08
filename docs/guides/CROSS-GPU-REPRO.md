@@ -63,5 +63,5 @@ node tools/cross-gpu-repro.mjs
 - **两层真正判据**：
   1. **同会话乱序同帧确定性**：Machine B 同一会话内重复渲染的同一帧（`paperfold` `204, 48`；`_three-lab` `339, 120`）必须 **SHA-256 逐字节完全一致**。
   2. **跨驱动像素与媒体规格容差**：
-     - 固定帧 PNG：若 SHA-256 一致为 `exact`；否则要求 RGBA 平均绝对差 `mean <= 3.0` 且单通道差值 `> 8` 的像素占比 `<= 2.0%`（可用 `--tol` / `--png-mean-tol` / `--png-over-tol` 调整）。
-     - 草稿 MP4：要求 `ffprobe` 宽/高/fps/总帧数/时长/音轨数/编码器一致，且抽取的关键帧 RGBA `mean <= 6.0`、`d > 16` 占比 `<= 5.0%`（可用 `--video-mean-tol` / `--video-over16-tol` 调整）。
+     - 固定帧 PNG：若 SHA-256 一致为 `exact`；否则要求 RGBA 通道字节的平均绝对差 `mean <= 3.0` 且差值 `> 8` 的通道字节占比 `<= 2.0%`（分母为全部 RGBA 字节数，并非像素数；可用 `--tol` / `--png-mean-tol` / `--png-over-tol` 调整）。
+     - 草稿 MP4：要求 `ffprobe` 宽/高/总帧数/音轨数一致；基线记录了编码格式（`codecName`）时也要求一致；fps 允许绝对偏差 `<= 0.05 fps`，时长允许绝对偏差 `<= 0.05s`。抽取的关键帧要求 RGBA 通道字节平均绝对差 `mean <= 6.0`、差值 `> 16` 的通道字节占比 `<= 5.0%`（可用 `--video-mean-tol` / `--video-over16-tol` 调整；判据实现见 [`tools/cross-gpu-repro.mjs`](../../tools/cross-gpu-repro.mjs)）。

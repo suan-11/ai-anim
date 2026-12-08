@@ -331,3 +331,10 @@ const VOX = (i, j) => …                  // 第 i 句第 j 个词
 | 截图脚本 | `out/_refs/shoot.mjs`（内嵌静态服务器 + 无头 Chrome + `player.still`） |
 | 内联原始源码提取（160 份，含被构建剥掉的注释） | `out/_refs/src-glob/`（`extract-glob.mjs` 生成） |
 | 子系统深读报告（子代理） | `out/_staging/world-execute/{A-visuals,B-player,C-engine,D-data-ai}.md` |
+
+## 落地状态（2026-12-08 订正）
+
+- **结论：原 BACKLOG §1.A 全部吸收，§7 是历史建议。** [已完成账本](../archives/history/BACKLOG-done-2026-10.md) §4.2 已销账 `1-11～1-15`：仪器视图见 [views.js](../../src/kit/views.js)，相机接力见 [relay.js](../../src/core/relay.js) / [engine.js](../../src/core/engine.js)，参数化转场见 [trans.js](../../src/core/trans.js) / [transition-frag.js](../../src/core/transition-frag.js)，零状态粒子见 [particles.js](../../src/kit/particles.js)，段间引用见 [engine.js](../../src/core/engine.js) 的 `renderShotAt` / `ctx.renderShot`。AgX/ACES、TPDF、Karis bloom 已在 [post.js](../../src/core/post.js)，不能再当作缺失项。
+- **仍开放 / 未核实：** 本文直接对应的 §1.A 无开放项；母题进一步抽取见 [BACKLOG](../status/BACKLOG.md) `1-49`，参考歌曲缺失的外部资产见 `1-89`（当前冻结）。§7 的 onset / 可替换剪辑表等更广设想，本轮未逐项核实完整落地，记**未核实**；没有现行编号的建议不得由 §7“待确认”自行转为任务入口，任务只从 BACKLOG 接。
+- **过期判断（原文行号）：** 148–151、171、243、245–246、254、292–315 行的“无三维接力 / 无 tonemap 与 dither / 段间隔离 / 仅八模板 / 待加 relay 和引用”已过期。`relay` 的实际协议是 `relayPose(ctx)` / drive 接线，**没有照搬上游抛 Symbol 的通用探针**；文字随段交叉淡入，不等于文字层已独立完整交接。4、9–10、32、53、325–333 行所列 `out/_refs/world-execute-web`、shots、src-glob、`out/_staging/world-execute`、`out/_postlab` 当前均不存在，临时证据已清理；本轮只核代码与账本，未重现 305 镜等上游实测，不把历史截图路径说成可打开的证据。
+- **引用保护：** [relay.js](../../src/core/relay.js) 引用本文 §4②，[trans.js](../../src/core/trans.js) 引用 §4④；本轮源码检索未见本文具体行号引用。**原文作为机制来历留存，所有行/章节不改，尤其不能把 §7 改写成当前待办**。

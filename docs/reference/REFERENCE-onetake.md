@@ -201,3 +201,10 @@ onetake 用 carry score 把同类思想落到了"连贯"这一个维度上，并
 | 架构同构度 | 高（纯函数 + seek + 快门模糊） | 低（DOM + GSAP） | 中 |
 | 交叉印证 | "像 PPT"可度量（carry score）；节奏与连贯是两个腿 | 语义层规则可 gate | 「空 ≠ 干净」也适用于 carry 报告 |
 | 许可证 | **PolyForm Noncommercial —— 代码不可抄** | Apache-2.0 | MIT / Apache-2.0（有附加条件） |
+
+## 落地状态（2026-12-08 订正）
+
+- **结论：原 BACKLOG §1.D（1-34～1-38）全部吸收。** [已完成账本](../archives/history/BACKLOG-done-2026-10.md) §4.4 已逐项销账。carry 计划/块匹配分类/汇总与 CoV、静动分段纯函数在 [timeline.js](../../src/timeline.js)；命令在 [carry.mjs](../../scripts/cmd/carry.mjs) / [rhythm.mjs](../../scripts/cmd/rhythm.mjs)；`morphRect` / `iris` / `zoomThrough` / `hop` / `gather` / `operatorCam` 在 [carry.js](../../src/kit/carry.js)；动作六帧和数值微分速度图册工具在 [carry-sheet.mjs](../../tools/carry-sheet.mjs)。工具存在不代表当前临时产物仍存在或本轮已重渲。
+- **仍开放：** §1.D 无遗留开放编号；更广的统一成片节奏落盘见 [BACKLOG](../status/BACKLOG.md) `1-87`，外部运动上限的我方 A/B 标定见 `1-33`。多语言完整制作流程在 §1.C 仍开放（未单列编号），不能用已完成的 `1-23` 当成多语言 timeWarp 已完成。
+- **过期判断（原文行号）：** 23–32、50–51、93–97、146、179–189 行的“无连贯量具 / 无动作词表 / 无操作员包装 / 无速度图册 / 名字零命中”已失效。量具仍需守边界：0 边界要明确无可判对象，不能当审美 PASS；跨元素替换仍可能与人眼判断不同。154–160 行外部阈值来自少量片子/版本，**不能当普遍审美定律**；本轮未重验其人审数据，也未建立更大我方样本。
+- **引用保护：仍被代码与测试按章节引用。** [timeline.js](../../src/timeline.js)、[carry.js](../../src/kit/carry.js)、[carry.mjs](../../scripts/cmd/carry.mjs)、[rhythm.mjs](../../scripts/cmd/rhythm.mjs) 引用 §2 / §3 / §4，[test-carry.mjs](../../tools/test-carry.mjs) 检查出处文字。本轮源码检索未见本文具体行号引用；**出处文字、章节和原行仍不可改**。

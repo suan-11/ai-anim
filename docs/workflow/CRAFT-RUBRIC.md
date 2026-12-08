@@ -7,7 +7,7 @@
 
 ## 零、L1 确定性门与 L2 二元硬门（进入评分前先过）
 
-- **L1 确定性硬指标（自动化脚本，零歧义，禁止用主观打分替代）**：`anim brief <任务>`、`node tools/scene-harness.mjs <任务>`、`anim check <任务>`、`anim qa <任务>`、`tools/lint-craft.mjs`、`tools/lint-narration-dup.mjs`。
+- **L1 确定性硬指标（自动化脚本，零歧义，禁止用主观打分替代）**：`anim brief <任务>`、`node tools/scene-harness.mjs <任务>`、`anim check <任务>`、`anim qa <任务>`、`tools/lint-craft.mjs`、`tools/lint-narration-dup.mjs`。其中 `tools/lint-craft.mjs` 默认只报读数，须加 `--strict` 才会因发现问题返回非零退出码；默认退出码 0 不代表没有手艺问题。
 - **L2 视觉与表达二元硬门（Pass / Fail，6 条必须全 Pass；任一 Fail 直接打回，不靠模糊打分扯皮）**：
   1. **安全区与无裁切**：全部文字、标注与字幕均在安全带内，无越界、无截断、无互相压字。
   2. **对比度与防白压白**：正文/标注与背景或 3D 主体对比清晰可读，无裸白字压高亮 3D 核心。

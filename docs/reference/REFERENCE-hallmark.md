@@ -103,3 +103,10 @@ ai-anim 是**动画引擎** —— 它那 85 条具体门（`overflow-x: clip`�
 - 上游 README 标 **Together AI** 出品；仓库根 `LICENSE`（`skills/hallmark/LICENSE`）。
 - 本次拆解读的是 `skills/hallmark/SKILL.md` + `references/gates.md` 的 §1–§4；其余 references 未逐份读透（需要时可再展开）。
 - 与 [REFERENCE-garden-skills.md](REFERENCE-garden-skills.md) 同类：**学入口，不学结构**。
+
+## 落地状态（2026-12-08 订正）
+
+- **结论：补记 1-81 已完成。** [BACKLOG](../status/BACKLOG.md) §1.H 的 `1-81` 已销账；[variety.mjs](../../scripts/cmd/variety.mjs) 提供 `anim variety <task> [--save --last 3 --strict]`，调用 [structure-fingerprint.mjs](../../scripts/lib/structure-fingerprint.mjs) 比较最近历史指纹，五维中至少四维同构时报收敛。单段连续片明确“不适用”，没有历史参照时提示先保存。
+- **仍开放：** `1-81` 无独立开放项。原提案中的“每段运动量向量”未成为当前五维之一；实际五维是**段数、总时长、段长 CoV、转场分布、段长离散度**，不得写成已量逐段运动。更广的成片节奏统一落盘仍见 [BACKLOG](../status/BACKLOG.md) `1-87`，不是 `1-81` 未完成。
+- **过期判断（原文行号）：** 54、67–72、96 行把结构反收敛列为缺口/待办的判断已过期。95–97 行原有补记全部保留；`1-80` / `1-82` 仍以该处与账本中的完成记录为准，本节仅补 `1-81` 状态。结构阈值的普遍审美有效性本轮**未核实**。
+- **引用保护：** 本轮对 `src` / `scripts` / `tools` / `packages` / `tasks` 的源码检索未发现本文的按行号或章节引用；这不构成重排许可，**仍不得改动正文**。

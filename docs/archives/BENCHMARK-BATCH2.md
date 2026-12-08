@@ -1,5 +1,7 @@
 # B站标杆第二批 · 近期热门AI科普注意力分析（2026-11-23）
 
+> **归档状态：本报告的浅蹲/高位保持推广建议已被修正，见 [BENCHMARK-WEIGHTED](../reference/BENCHMARK-WEIGHTED.md)。** 本文保留第二批采样与当时推论，不能按其建议统一上移所有引擎短片的曲线。原始 `out/_benchmark/` 数据当前缺失，数值未重算；工具虽共享测量函数，外部视频按相邻抽样帧差分，与引擎固定回看 0.15 秒及半秒窗验收不同。现行双档、六窗、最低 70 分和 strict 行为统一见 [RHYTHM-EVALUATION](../workflow/RHYTHM-EVALUATION.md) §3、§5，权威以代码为准。
+
 > 工具：`scripts/analyze-video-attention.mjs`（ffmpeg 抽帧 0.5s + measureAttention，与引擎同口径）。
 > 样本：近 3 个月（2026-08 起）发布、按播放量排序的 AI 科普/AI 生成科普 10 支，全部 480p 免登录下载。
 > 产物：`out/_benchmark/<slug>.mp4` + `<slug>-attn.json` + `batch2-meta.json`（BV/标题/播放/日期）。

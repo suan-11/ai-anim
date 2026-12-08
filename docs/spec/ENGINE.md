@@ -525,6 +525,8 @@ render(ctx) {
 | `'wipe' / 'iris' / 'sweep' / 'turn' / 'glitch' / 'pixel' / 'dissolve'` | `transitionPass({ mode })` | `src/core/transition-frag.js` |
 | `'diamond' / 'frame'` | `transitionPass({ mode })`：菱形 / 方框**从中心张开**旧画面 | 纯遮挡（mask），`k` 的端点显式返回原帧/全透明 |
 | `'split' / 'slats'` | `transitionPass({ mode })`：两半对开 / 多条交错滑出 | 纹理按原比例平移，空隙露出下一镜头；运动轴取 `dir` 主方向 |
+| `'corners' / 'seam'` | `transitionPass({ mode })` | `src/core/transition-frag.js` 的同名 shader |
+| `'relay'` | 引擎的相机接力与内容换手分支（§3.7.7），不走 `transitionPass` | — |
 
 - 模式名在 `TRANSITION_MODES`（`src/core/trans.js`）里定义**一次**，写错当场抛并列出可用值。
 - 转场 shader 共用六个基础 uniform：`under` / `k` / `dir` / `push` / `blur` / `fadeAt`；
@@ -533,20 +535,10 @@ render(ctx) {
   ⚠ **`'slats'`** 的条数走 `bands`（`transitionOpts.bands`，默认 8）；它和 `turn` 的 `cols` **各管各的**（一个平移、一个旋转）。
   ⚠ **`'turn'`（百叶翻面）** 有两个旋钮：`cols`（竖条数，默认 10）/ `stagger`（错峰，默认 0.35）。**不做整帧旋转** ——
   整帧旋转是把一张图拧一遍（用户原话「旋转指画面切换」）；竖条各自绕自己的轴转，才有「一片片翻过去」的观感。
-- **旋转族与镜碎的旋钮**（段上写 `transitionOpts`，默认值 = 现状，不改就是逐像素不变）：
-
-  | 键 | 作用 | 默认 | 谁用 |
-  |---|---|---|---|
-  | `turns` | 转几圈 | `1` | `spin` |
-  | `tilt` | 圆筒压到多深（×90°） | `1` | `carousel` |
-  | `swirlAmount` | 卷多狠 | `1` | `swirl` |
-  | `shards` | 镜碎每边片数 | `7` | `shatter` |
-  | `seed` | 碎片形状的随机源（同 seed 同形状） | `7` | `shatter` |
-  | `power` | 飞散强度 | `0.8` | `shatter` |
-
-  ⚠ 这些值在**创建 Pass 时**烘进 uniform，所以引擎的缓存键带上了 `mode#shards/seed/power` —— 逐段改设置才会生效。
-  ⚠ 新旋钮的默认值必须等于「现在这支片子的样子」：`turns` 默认给 0.9 就等于把已提交的画面改成转 324°。
-  ⚠ `push` 的源码被 `tools/test-transition-collision.mjs` 用字符串钉着（已交付画面）—— 加旋钮只许改**目标那一支**的声明行。
+- **已移除的旋转族与镜碎转场**：`spin` / `carousel` / `swirl` / `shatter` 已从 `TRANSITION_MODES` 删除，传入这些模式名会当场抛错。
+  旧参数 `turns` / `tilt` / `swirlAmount` 已不是这些转场的可用旋钮；`shards` / `seed` / `power` 在 `transitionPass` 内仅为兼容保留 uniform，当前转场 shader 不读取它们。
+  删除原因与尝试记录见 [旋转与镜碎复盘](../reference/MOTION-SPIN-SHATTER.md#7-复盘2026-11-09这一族为什么被删了) §7；该文前面的 API 与参数属于历史设计，不能当作当前模式表使用。
+  ⚠ `push` 的源码仍由 `tools/test-transition-collision.mjs` 用字符串钉着（已交付画面）。
 - 引擎按模式缓存 Pass（`this._transPasses`）—— 别在场景里每帧新建 `Pass`，编译一次几十毫秒。
 - `split` / `slats` 由几何边界退出，不叠全局淡出，`fadeAt` 不参与这两支 shader。样片 `tasks/_trans-structure/`；GPU 回归 `node tools/probe-slide-transitions.mjs` 验首尾、覆盖单调、UV 不拉伸和乱序 seek（横竖屏 × 四个方向）。
 - 模板自带 `handlesTransition: true` 时，时间线可显式写 `handlesTransition: false` 把衔接交给引擎；此时场景的 `ctx.under` 为空，避免模板再叠一次甩镜。不写这个覆盖值，保持模板原行为。
@@ -1454,10 +1446,11 @@ result = mean(render(subT) for each subT)
 
 ### 11.2 收敛判据
 
-- 起始 `BASE_SAMPLES = 8`，硬上限 `MAX_SAMPLES = 216`。
-- 每次加倍采样数（×3，见下）后算一次误差：
-  `err = max over 缩略图( |A - B| )`，其中 `A`/`B` 是「前一组子帧均值」与「新一组子帧均值」投到显示空间（`pow(1/2.2)`）后的值，返回 0..1。
-- `err < tol`（`DEFAULT_TOL = 2.5`，即显示空间 0..255 里的 2.5 级）就停。
+- 起始 `BASE_SAMPLES = 8`，硬上限 `MAX_SAMPLES = 216`。第一级先比较前后两半各 4 个子帧的均值；达标就以 `static` 停止。
+- 后续每次把总采样数增至 **3 倍**，比较「此前已有子帧的均值」与「本级新增子帧的均值」。两边先夹到 0..1，再以 `pow(1/2.2)` 投到显示空间。
+  缩略误差图每格取 4×4 个采样点的 RGB 最大绝对差，再对所有格子的 8bit 直方图取 **99 分位**（`ERROR_QUANTILE = 0.99`），并除以 255 得到 `err`（0..1）；不是对整张缩略图取 max。
+- `err * 255 < tol`（`DEFAULT_TOL = 2.5`，即显示空间 0..255 里的 2.5 级）就以 `tol` 停止；达到 `maxSamples` 则以 `cap` 停止。
+- **停滞熔断**：最近连续两次升级的误差都 `> 上一级误差 × 0.7`（`STALL_LEVELS = 2` / `STALL_RATIO = 0.7`）时以 `stall` 停止，避免对子帧间持续跳变的高频噪声无效加样本。判据实现见 `src/core/sampling.js` 的 `samplingVerdict()`；`stall` / `cap` 不代表误差已达标。
 
 于是**采样数只可能是这些值：8 → 24 → 72 → 216**：
 
@@ -1528,6 +1521,9 @@ jitterOffset(i) = JITTER_GRID[i % 4]
 ## 12. CLI 全部命令与参数
 
 入口：`node scripts/anim.mjs <命令> [参数]`。无参数时打印文件头部的用法。出图/出片都落在 `out/<任务名>/`（`still` 在 `out/<任务名>/stills/`）；只有 `analyze` 把 json 写回 `tasks/<任务>/audio/`。
+
+**渲染器边界（Remotion 默认 vs Legacy）**：`packages/remotion/registry.json` 中已登记的任务（含 `anim new` 创建并登记的任务），在 `still` / `shot` / `video` / `check` / `review` / `verify` / `qa` 下默认走 Remotion。选路优先级是显式 `--renderer remotion|legacy` → `ANIM_RENDERER` → 自动选择；自动选择时，未登记任务、其他命令，或该命令不支持的旗标（例如 `still --only`、`video --variant` / `--gpu`）会回退 legacy。显式指定 Remotion 时不再自动回退，不支持的用法会报错。真值见 `scripts/lib/cli/renderer.mjs`。
+Remotion 默认文件名带 `.remotion`（自定义输出时以 `--out` 为准），`video` 自动封装可用的 mix 音轨，`--segments` 避开交叠窗并支持续跑。下表的 WebGL 子帧、私有 Vite、`window.__anim` 与推流机制属于 legacy；`npm run dev` / `npm run studio` 打开 Remotion Studio，旧引擎预览用 `npm run dev:legacy`。总操作约定见 [AGENTS.md](../../AGENTS.md) §1。
 
 | 命令 | 作用 | 关键参数（默认值） |
 |---|---|---|
@@ -1832,10 +1828,12 @@ export default shot('chart', {
   唯一来源，所以"文档里写的默认值"与"代码实际用的默认值"不可能对不上。
 - **参数名写错会抛错**，不静默忽略：`shot('chart', { value: [...] })`（少个 `s`）会点名
   「没有参数 "value"」并列出可用参数；未知模板名抛 `未知的镜头模板 "xxx"`。
-- 查询方式：`node scripts/anim.mjs shots`（列全部 25 个）、`node scripts/anim.mjs shots chart`（某个模板的全部参数与默认值）；
+- 查询方式：`node scripts/anim.mjs shots`（当前为 29 个成片模板，另列不计入其中的 `placeholder` 占位卡）、`node scripts/anim.mjs shots chart`（某个模板的全部参数与默认值）；
   **机器可读**的那一份是 `node scripts/anim.mjs shots --json`（字段契约见 §14.9）。
 
 ### 14.2 25 个模板
+
+标题文字保留供外部引用；**当前为 29 个成片模板**，另有分镜占位卡 `placeholder`（不计入 29）。模板清单、参数与默认值以 `node scripts/anim.mjs shots [名字]` 为唯一权威；下表供选型速查。
 
 | 名字 | 画什么 | 参数（默认值） |
 |---|---|---|
@@ -1864,6 +1862,10 @@ export default shot('chart', {
 | `radial` | 径向分布：中心呼吸核 + 一圈轮辐（节点/名字/沿辐条的读数条）+ 外圈慢转的缺口环 | `id` `kicker` `title` `nodes`（5 个）`weights`（读数条 0..1）`footer` |
 | `pixel` | 像素风：4–8 色调色板 + 整块栅格 + Bayer 抖出来的渐变 + 12fps 台阶的精灵队列；中文标题走引擎文字层，最后与图一起压进同一栅格（1-67） | `id` `kicker` `title` `sub` `footer` `palette`（`'gameboy'`；nes / amber / pico / bit1 或自给色表）`cell`（`8`）`crawl`（`'bot'`） |
 | `handwrite` | 手写讲解：白板 / 纸感，一笔一笔按弧长生长（落笔细、行笔粗、收笔细），每 2 帧重描；标题用手写体栈（1-69） | `id` `kicker` `title` `sub` `footer` `mode`（`'whiteboard'` / `'paper'`）`seed`（`3`）`boil`（`1.4`，0 = 一笔画完） |
+| `reveal` | 双遮挡板蓄力退开，核心从缝隙显露，文字与边缘共用动作进度 | `id` `kicker` `title` `label` `aperture`（`0.72`，范围 `0.35..1`） |
+| `cascade` | 核心触碰叶片，逐根触发翻倒与冲击环，末端重新聚拢 | `id` `kicker` `title` `label` `count`（`7`，整数 `3..12`） |
+| `transform` | 同一条闭合轮廓从圆环拉成波带，再撑成方形，最后收回核心 | `id` `kicker` `title` `label` `turns`（`2`，范围 `1..4`） |
+| `deconstruct` | 真实三维爆炸视图：27 个网格模块错峰拆开、露出核心、侧向观察，再按原拓扑重组 | `id` `kicker` `title` `label` `spread`（`2.15`；需 Chrome WebGL2） |
 
 `values` / `headline` 这类数组参数的**元素个数决定画面**（柱子数、两行大字），不是随便塞几个都行。
 
@@ -1880,14 +1882,14 @@ export default shot('chart', {
 `wave` / `pulse` / `grid` 读 `ctx.music`（§10.2）：包络数组（`rms` / `low` / `high`，每帧一个值、按 `music.fps` 索引）、
 `music.hits('kick', …)` 的**真实打击事件**、`music.bpm`。
 
-- 任务要在 `task.config.mjs` 里配 `audio`，并且**先跑一次** `node scripts/anim.mjs analyze <任务>`；
-  没有分析结果时 `music` 为空，画面会黑。
+- 任务要在 `task.config.mjs` 里配 `audio`，并且**先跑一次** `node scripts/anim.mjs analyze <任务>`，优先读取预计算特征。
+  没配音频时 `ctx.music` 是 `SILENT`（`hasAudio === false`，`f.a` 各音频特征为 0），音频响应不会动；不是 `null`，也不保证整帧全黑。已配音频但缺分析 json 时，`MusicData.load()` 会尝试浏览器现算，解码或加载失败会报错。
 - `wave` 读的是**整片时间 `f.t`**（不是段内时间 `f.lt`）——它画的是"这一刻往前 N 秒的音乐"，放在时间线哪个位置就读那一刻。
 
 ### 14.4 每个模板都自己铺满整帧（`whip` 是转场）
 
-- **25 个模板都自己画整帧背景**（`gl.clear(ctx.out, …)` 或自带的全屏 `Pass`），所以一个模板镜头就是**一段完整的画面**，
-  不要在同一个 `cut` 里把两个模板叠起来。
+- **29 个成片模板都自己画整帧背景**（`gl.clear(ctx.out, …)`、自带的全屏 `Pass` 或 Three.js `background: 'cover'`），不依赖额外的 `world` 才能铺底；`placeholder` 是另计的分镜占位卡。
+  一个完整模板镜头可以直接作为一段画面；`whip` 的语义是转场（见下），不要在同一个 `cut` 里把两个模板叠起来。
 - `whip` 用 `ctx.under`（上一段的成帧）做甩镜，所以**必须**在时间线上给它交叠与转场声明：
 
   ```js
@@ -1908,7 +1910,7 @@ export default shot('chart', {
 | 交付什么 | **画面本身**（柱子、字、背景、post 全在里面） | **骨架**：`handlesTransition`、共享背景、交叠期把上一帧甩走、`cameraPost(f.t, …)` |
 | 你写什么 | `shot('chart', { 参数 })` | `draw(ctx, { k, dx, dy, enter })` 里的前景代码 |
 | 背景 | 模板自己铺 | `makeShot` 铺（或 `cut(shot, { world: 'auto' })` 让引擎铺） |
-| 什么时候用 | 25 个常见镜头之一 | 要有新视觉，但又不想自己记那四件容易漏的事 |
+| 什么时候用 | 29 个常见镜头之一（`placeholder` 另计） | 要有新视觉，但又不想自己记那四件容易漏的事 |
 
 **不要指望把模板塞进 `makeShot().draw()`**：模板的 `render` 会自己 `gl.clear(ctx.out, …)` / 画全屏 Pass，
 覆盖掉 `makeShot` 铺的背景。要用模板就用模板，要自己画就用 `makeShot`，一段里二选一。
@@ -1974,7 +1976,7 @@ export default {
 （都来自 `listShots()`，§14.1）以固定字段名打出来：
 
 ```sh
-node scripts/anim.mjs shots --json          # 25 个模板
+node scripts/anim.mjs shots --json          # 29 个成片模板 + placeholder 占位卡（当前 count = 30）
 node scripts/anim.mjs shots chart --json    # 只给一个模板（同样是这个形状，count = 1）
 ```
 
@@ -2035,10 +2037,10 @@ node scripts/anim.mjs shots chart --json    # 只给一个模板（同样是这�
 
 三条**读法**（与字段名一样是契约的一部分）：
 
-1. **`required: true` ⟺ 缺默认值**，不代表"画面离不开它"。当前 25 个模板的每一个参数都有默认值 ⇒
+1. **`required: true` ⟺ 缺默认值**，不代表"画面离不开它"。当前 29 个成片模板及另计的 `placeholder` 的每一个参数都有默认值 ⇒
    全是 `false`：省掉任何参数都不会报错，画面就是模板自带的那一段。
 2. **缺字段 ≠ `false` / 空**：`requires` 与 `outputs` 是 **1-21 补上的声明式 spec**
-   （`src/shots/*.js` 的 `xxxShot.spec`）—— 现在 25 个模板都有了。**没有 spec 的模板，这两个键
+   （`src/shots/*.js` 的 `xxxShot.spec`）—— 当前 29 个成片模板及 `placeholder` 都有。**没有 spec 的模板，这两个键
    根本不出现**，读到"没有这个键"要理解成**"还没声明过"**，不能当成"不需要"。
    1-21 只加字段、没改任何已有字段名 ⇒ `schema` 仍是 `anim.shots/1`，老的读者不会坏。
    （`required` 已经按同一条规矩设计：模板哪天去掉某个参数的默认值，它自动变成 `true`，
@@ -2154,7 +2156,7 @@ seq([ cut(a, { dur: 4 }), cut(b, { dur: 3, overlap: 0.5 }), par(1.0, [cut(c, {du
 
 // 镜头库（A 档，§14）：一行一个整镜头；参数写错会抛错
 import { shot, SHOTS, listShots } from '../../src/shots/index.js';
-export default shot('chart', { values: [0.3, 0.7, 0.95], title: '成绩' });   // 25 个：title chart kinetic whip outro wave pulse grid quote counter compare bigtype scan device lineart morph layers isometric cel liquid lockup timeline radial pixel handwrite
+export default shot('chart', { values: [0.3, 0.7, 0.95], title: '成绩' });   // 29 个成片模板（placeholder 另计）；全表：node scripts/anim.mjs shots
 export default shot('wave', { id: 'intro' });                               // id 覆盖段名（wave/pulse/grid 需要音乐）
 
 // 配置档（B 档，§9.7 / §14.8）：时间线里直接写模板；任务可以没有 scenes/、整个文件没有任何 import

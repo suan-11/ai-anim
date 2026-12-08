@@ -4,7 +4,7 @@
 > 怎么验的 / 当前状态）。**正文已全部归档**，本页只留索引。
 >
 > **本文与代码不一致时以代码为准。**「还没做的事」只看 [`BACKLOG.md`](BACKLOG.md)；
-> 当前状态看 [`HANDOVER.md`](HANDOVER.md)。
+> 当前状态看 [HANDOVER.md 的 2026-12-06 入口](HANDOVER.md#current-status-2026-12-06)；全部归档目录见 [archives/README.md](../archives/README.md)，历史轮次详见 [history/README.md](../archives/history/README.md)。
 
 ---
 

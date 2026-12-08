@@ -21,6 +21,11 @@ API 细节以 `docs/spec/ENGINE.md` 为准；这里只讲组合方式。
 - [13. 性能优化](#13-性能优化)
 - [14. 真 3D：投影线段批 与 raymarch](#14-真-3d投影线段批-与-raymarch)
 - [15. 常用模式速查](#15-常用模式速查)
+- [16. 仪器视图：同一张画面换九种介质](#16-仪器视图同一张画面换九种介质)
+- [17. 画「面」：fillPoly / fillCircle / fillSector](#17-画面fillpoly--fillcircle--fillsector)
+- [18. 剪纸 / 纸艺层叠：一张纸要像纸的三件事](#18-剪纸--纸艺层叠一张纸要像纸的三件事)
+- [19. 像素风：调色板 / 块 / 抖动 / 12fps 台阶（`src/kit/pixel.js`）](#19-像素风调色板--块--抖动--12fps-台阶srckitpixeljs)
+- [20. 手绘笔迹：中心线 + 压力 → 轮廓多边形（`src/kit/stroke.js`）](#20-手绘笔迹中心线--压力--轮廓多边形srckitstrokejs)
 
 ---
 
@@ -131,6 +136,7 @@ export default {
 setup(ctx) {
   this.bg = new Pass(ctx.gl, /* glsl */ `
     uniform float warp;
+    uniform float noiseSeed;
     void main() {
       vec2 p = (FRAG_PX - 0.5 * RES_LOGICAL) / RES_LOGICAL.y;
       p += 0.06 * vec2(sin(t * 0.15), cos(t * 0.11));          // 缓慢漂移，仍是 t 的纯函数
@@ -144,20 +150,22 @@ setup(ctx) {
       float line = 1.0 - smoothstep(w, w * 3.0, band);
       col += mix(C_GRAPHITE, C_SIGNAL, smoothstep(0.45, 0.85, f)) * line * 0.55;
       col += C_SIGNAL * 0.05 * exp(-8.0 * dot(p, p));
-      // 极轻的噪声打散色带（注意用 t 连续播种会让运动模糊出现台阶，这里幅度很小可接受）
-      col += (hash12(FRAG_PX + fract(t) * 91.0) - 0.5) * 0.012;
+      // 打散色带：同一输出帧的全部子帧共用 f.seed，避免按连续 t 重播种
+      col += (hash12(FRAG_PX + noiseSeed) - 0.5) * 0.012;
       fragColor = vec4(col, 1.0);
-    }`, { warp: 1.1 }, { key: 'ck_flow_bg', blend: false });
+    }`, { warp: 1.1, noiseSeed: 0 }, { key: 'ck_flow_bg', blend: false });
 },
 
 render(ctx) {
   this.bg.u.warp.value = 1.0 + 0.4 * Math.sin(ctx.f.lt * 0.6);   // 每帧改 uniform 也行
+  this.bg.u.noiseSeed.value = ctx.f.seed;
   this.bg.render(ctx.gl, ctx.out, ctx.f.t, ctx.f.dt);
 }
 ```
 
-> 想让「噪声纹理」在运动模糊下不出现台阶，就用**按帧固定的种子**：
-> `col += (hash12(FRAG_PX + float(SEED)) - 0.5) * 0.02;`，其中 `SEED` 由场景用 `f.seed` 通过 uniform 传进来。
+> **连续时间驱动的平滑 fbm 漂移可以保留；高频 hash 噪声要按输出帧固定种子**，如上把 `f.seed` 传给 uniform。
+> `hash12(FRAG_PX + fract(t) * 91.0)` 会在同一帧的子帧之间跳变，不能仅凭“幅度小”就判定可接受；自适应采样可能长期不收敛，最终因 `stall` 或 `cap` 停止（`src/core/sampling.js`）。
+> 只有明确使用 `samples: 1`、不做子帧平均时，连续 `t` 重播种才不涉及采样收敛；时间上的闪烁仍需另行检查。
 
 ### 1.3 SDF 形状 + 抗锯齿（不开 MSAA）
 
@@ -1708,9 +1716,10 @@ instrumented(ctx, { mode: 'woodcut', cell: 22 }, (target) => { /* … 和 §16 �
 用 `woodcut`；只想让整片变成「一张老书插图」、且画面本来就很淡，`engrave` 更省（1 遍采样 vs 24 遍）。
 ## 17. 画「面」：fillPoly / fillCircle / fillSector
 
-引擎的矢量层只会画**线段**（胶囊）。在这之前，「一块面」只能靠 fillRect（一行行矩形）表达，
-圆、山体、扇区都只能描边逼近 —— 这是 25 个镜头模板看起来都是「线 + 矩形」的**图元原因**，
-不是审美选择。现在补了三个填充：
+引擎的矢量底层仍以**线段**（胶囊）批处理。在填充 API 加入之前，「一块面」主要靠 fillRect（一行行矩形）表达，
+圆、山体、扇区常靠描边逼近；这是早期模板偏向「线 + 矩形」的**图元限制**。
+现在可直接用下面三个填充方法。当前有 **29 个成片模板**（`placeholder` 分镜占位卡另计），
+模板清单与参数以 `node scripts/anim.mjs shots [名字]` 为唯一权威，不再用旧模板表概括当前画面：
 
 ```js
 lines.begin();

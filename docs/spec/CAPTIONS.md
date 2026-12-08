@@ -15,7 +15,7 @@
 > `ctx.captions.active(t)` / `.band` / `.style` / `.lines` · `ctx.narration.at/recent/line/durOf/lines` 与词级 `words` ·
 > `type.karaoke(...)` · `node scripts/anim.mjs subs <任务>` · `node tools/lint-narration-dup.mjs <任务>`。
 > 字幕 `karaoke` 的默认值曾与 `src/style/index.js` 漂移过（本文写第一版时抓到），**现已核实一致**：
-> 四套风格与引擎默认**都是 `false`**，并由 `tools/test-style.mjs` 的断言守着 —— 见 §3.4。
+> 各套已启用字幕的风格在归一化后与引擎默认**都是 `false`**，并由 `tools/test-style.mjs` 的断言守着 —— 见 §3.4。
 
 ---
 
@@ -119,21 +119,23 @@ export default {
 - 在**后处理之后**画 —— 字幕是**信息层**，让它吃泛光/颗粒会把字糊掉（"骨白正文永远不要 bloom"），
   字幕可读性优先于质感统一；
 - 在**字幕保留带**内自动画**当前那一句**；位置来自 `style.grid.captionBand`；
-- **"说完再留一会儿"** —— `hold`，引擎默认 **1.06s**（四套风格也是 1.06 —— 同一默认值只写一处）；
+- **"说完再留一会儿"** —— `hold`，引擎默认 **1.06s**（各套已启用字幕的风格归一化后也沿用这个值）；
 - **逐句淡入淡出** —— `fade` 默认 **0.16s**；出场淡出只发生在"停留窗口的最后一小段"里
   （话音刚落下时字幕必须还亮着）；
 - **折行** —— `maxCharsPerLine` 默认 **16 个中文字**、`maxLines` **2**（Netflix 简体中文规范）；
   太长会整体缩一号重排，**不省略号**（省略等于丢信息）；
-- **底边对齐**（不是顶边）—— 两句变一句时字幕不会"上下跳"（规范要求连续多条位置稳定）。
+- **按 `position` 固定一边** —— 默认 `'top'` 固定字幕盒顶部在 `band.y0`，行数增加时向下增长；
+  `'bottom'` 固定底部在 `band.y1`，行数增加时向上增长。
 
 **默认值只有一处定义**：`src/style/index.js` 的 `CAPTIONS_BASE` 直接引用引擎那一份
 （`const CAPTIONS_BASE = { ...DEFAULT_CAPTION_STYLE }`），所以 `hold` **1.06** / `fade` **0.16** /
 `karaoke` **false** / `maxCharsPerLine` **16** / `maxLines` **2** / `position` **`'top'`**
-在**引擎与四套风格里都是同一个值**（曾经在两处各写一份、漂移过两次；现在由
-`tools/test-style.mjs` 的断言钉住）。
-四套风格只在它上面做"长什么样"的微调：`blueprint` `size 42 / bg 0.44`；
+在**引擎与各套已启用字幕的风格的归一化结果里都是同一个值**（`resolveCaptionStyle()`
+补齐未覆盖的字段；曾经在两处各写一份、漂移过两次；现在由 `tools/test-style.mjs` 的断言钉住）。
+基础风格中，除 `print` 默认关闭外，其余五套只在基线上做外观微调：`blueprint` `size 42 / bg 0.44`；
 `paper` `size 46 / bg 0.0 / dim 0.5`；`terminal` `size 40 / bg 0.62 / weight 500`；
-`noir` `size 44 / weight 500 / bg 0.34`。
+`flat` `size 44 / bg 0.5`；`noir` `size 44 / weight 500 / bg 0.34`。
+MG 与版式风格的外观覆盖分别见 `src/style/mg15.js`、`src/style/panels.js`，未覆盖字段仍由引擎补齐。
 
 打开方式有三种（`resolveCaptionStyle()`）：`true` = 用风格包的字幕样式；
 `{ size: 40, karaoke: false }` = 风格包样式 + 局部覆盖；
@@ -182,7 +184,7 @@ captionNote(ctx, { text: '世界被切成 16 乘 16 的区块。' });           
 
 ### 3.4 别做逐词高亮（`karaoke` 默认关，要开只能显式开）
 
-**四套风格与引擎默认一致：`karaoke` 默认都是 `false`。** 依据写在 `src/core/captions.js` 的注释里：
+**各套已启用字幕的风格在归一化后与引擎默认一致：`karaoke` 都是 `false`。** 依据写在 `src/core/captions.js` 的注释里：
 
 > 「有一项对照实验研究的正是"**偶尔出现的关键词**"这类字幕增强，方向是关键词突显对学习不利
 > （Cojean & Martin 2021，*L'Année psychologique* 121(4):417-442，
@@ -279,15 +281,17 @@ node tools/lint-narration-dup.mjs --json           # 机器可读（退出码恒
 
 ```sh
 node scripts/anim.mjs subs <任务>                  # → out/<任务>/<任务>.srt 与 .ass
-node scripts/anim.mjs subs <任务> --per 20         # 每行最多几个字（默认 16）
+node scripts/anim.mjs subs <任务> --per 20         # 按标点分行的目标字数（默认 16，非硬上限）
 node scripts/anim.mjs subs <任务> --out out/sub    # 换输出目录（也可写 -o）
 node scripts/anim.mjs subs <任务> --name 字幕       # 换文件名前缀
 ```
 
 - **数据源**：`tasks/<任务>/audio/narration.json`；没有该文件时回退到 `task.config.mjs` 里内联的
   `narration: { lines: [...] }`。两处都没有会报错并提示先跑 `anim say`。
-- **断行按 Netflix 简体中文规范**：每行 ≤ **16** 字、最多 **2** 行；先按标点贪心装，
-  超过两行时在中点附近找标点切一刀，绝不把收尾标点留在行首。
+- **断行实现**（`scripts/cmd/subs.mjs` 的 `wrapCaption()`）：默认以 **16** 字为分行目标，
+  按 `，。、；：！？` 分段后贪心装行；若产生超过两行，则在原文中点附近优先找标点切成两行，
+  找不到就按中点切。**16 字不是硬上限**：无标点的超长片段不会硬拆，可能整段留在一行；
+  最后压成两行时，各行也可能超过目标字数。导出分行与引擎字幕层的 `breakCaption()`（§3.5）是两套实现。
 - **产物落在 `out/<任务>/`**（不再是 `out/_staging/`）—— 这一步现在是 CLI 的一条命令，有版本管理、
   有回归；以前那个脚本会被 `anim clean` 清掉（§1 第 2 条的病根）。
 - **无障碍的正解**：上传字幕轨 —— 观众可以开关 / 缩放 / 重设样式 / 自动翻译。

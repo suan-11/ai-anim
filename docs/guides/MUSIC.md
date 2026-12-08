@@ -15,7 +15,12 @@ node scripts/anim.mjs music <任务> [--timing] [--stems] [--font x.sf2] [--name
 |---|---|---|
 | `audio/<名字>.wav` | SoundFont 真实乐器渲染出来的音乐（48 kHz 立体声） | 否（`.gitignore` 里的 `tasks/*/audio/*.wav`） |
 | `audio/<名字>.analysis.json` | 与 `anim analyze` 同形制的分析文件；包络从 PCM 量，**拍子/小节/鼓点/段落从谱面取** | **是** |
-| `audio/timing.json`（`--timing`） | 从 `narration.json` 折出的旁白摆位表，`anim mix` 与卡点判据都要它 | **是** |
+| `audio/timing.json`（`--timing`） | 从 `audio/narration.json` 的逐句 `start/dur` 按段落 cues 折出的旁白摆位表；要求配套编号逐句 WAV，详见下文 | **是** |
+
+`--timing` 适用于已有逐句音频与准确时刻的任务：`audio/` 中须有形如 `01-01.wav`、匹配 `数字-数字.wav` 的文件，
+数量必须与 `narration.json.lines` 一致。默认按文件名排序对应各句；句内的 `file` 可以覆盖对应文件名，
+但当前实现仍先检查编号 WAV 数量，显式 `file` 不会跳过这项检查。谱面 `cues`（或 `brief.segments`）还须覆盖每句的 `start`，
+否则会报未落入任何段。它不会替任意旁白表生成或补齐音频（实现见 [`buildTiming`](../../scripts/lib/music/run.mjs)）。
 
 > `anim analyze` **不会**覆盖谱面网格：见到 `grid.provenance='score'` 就跳过（要强算设
 > `ANIM_ANALYZE_FORCE=1`）。否则"重跑一次 analyze"会把写准的拍子换回 ±4% 的估计值，卡点悄悄变歪。
@@ -76,7 +81,7 @@ export default {
 
 - 音符：`[起始秒, 时值秒, 音高, 力度]`；音高可写 MIDI 号或音名（`D4` / `F#4` / `Bb2`），和弦写数组；
   第五项是演奏法（`strum-down` / `strum-up`；VST3 音源还有 `sus/pm/ls/hp`，本项目没接 VST3）。
-- **所有时刻用 `at(小节, 拍)` 算，不手写秒数**（`compose.mjs`）。手写 5.37 这种数字，卡点会在 ±30ms 判据上翻车。
+- **本例的时刻用 `at(小节, 拍)` 算**（[`compose.mjs`](../../scripts/lib/music/compose.mjs)）。该工具固定 `BPM = 120`、每小节 4 拍，`at` 的小节和拍均从 0 开始；`BEAT = 0.5s`、`BAR = 2s`，不会随谱面的 `bpm` 自动改变。换 BPM 或拍号时须按实际节拍另算时刻与时值，并另行核对谱面网格；不能直接沿用这些常量。
 - 鼓件名见 `dsh-any-audio` 的 `DRUM_MAP`：`kick` `snare` `snare-rim` `hat-closed` `hat-open` `crash` `ride` `taiko`
   `tom-low/mid/high` `cowbell` `shaker` `tambourine` `triangle` `low-drum` `gong`（写错会抛，不会静默）。
 - 一份谱**只能有一条鼓轨**（通道 9 是固定的）；太鼓之类的并进同一轨，音高写鼓件名。

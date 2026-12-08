@@ -203,3 +203,10 @@ rAF / 定时器 / CSS 动画 / 帧间保存状态）和 `AGENTS.md` §4 铁律�
 | 风格包只有 7 个机器字段 | `src/style/index.js` §字段表（`palette/fonts/post/grid/captions/motif/view`） |
 | 合成器没共享 | `scripts/lib/` 目录清单里没有 synth/score 模块；`scripts/make-*-audio.mjs` 6 份各自 import `node:fs` |
 | 上游规模读数 | `api.github.com/repos/ConardLi/garden-skills/contents/skills/motion-showreel/...` 的 `size` 字段 |
+
+## 落地状态（2026-12-08 订正）
+
+- **结论：1-75～1-79 已按当前账本收口。** [BACKLOG](../status/BACKLOG.md) §1.G 已逐项销账：`1-75` 的 top 8 风格辨识信号 / 最俗版本在 [STYLE](../spec/STYLE.md) §3.2；`1-76` 外片切点、BPM 候选、运动量与热图在 [ref.mjs](../../scripts/cmd/ref.mjs) / [ref-analysis.mjs](../../scripts/lib/ref-analysis.mjs)（只检测硬切）；`1-77` 规格期望值与 NOT CHECKED 在 [qa.mjs](../../scripts/cmd/qa.mjs) / [media.mjs](../../scripts/lib/media.mjs)；`1-78` 的 `video --loop` / `qa --loop` 在 [video.mjs](../../scripts/cmd/video.mjs)、[loop-seam.mjs](../../scripts/lib/loop-seam.mjs)；`1-79①` 声音方向和 anti-list 在 [分镜模板](../workflow/SCENE-BRIEF-TEMPLATE.md) §11。
+- **仍开放 / 缓做：** 这五项不再是开放开发清单。`1-79②` 共享合成器是**量过重复率后缓做**：账本记载 make-demo / promo / spectrum 音色和签名不同，共享 IO 已在 [media.mjs](../../scripts/lib/media.mjs)，等至少两片真需要相同音色再抽。不能把“没有共享合成器”误写成“共享合成器已实现”；重复率的历史实测本轮未重新运行。更广的节奏统一验收仍见 [BACKLOG](../status/BACKLOG.md) `1-87`，不等同本文五项重新开放。
+- **过期判断（原文行号）：** 53–54、60、75–83、99–114、125–134、141–148、159–165、199–202 行的缺口/零命中/建议执行顺序已失效或已被明确缓做决定替代；32 套风格和 CI 80/80 只代表拆解当日，非当前承诺。循环工具量的是已生成文件的接缝，不能承诺自动把任意片子做成无缝循环；193–205 行上游规模本轮**未重新核实**。
+- **引用保护：** [ref-analysis.mjs](../../scripts/lib/ref-analysis.mjs) 仍按 §3.2 引用本文；本轮源码检索未见具体行号引用。保留原章节和全部原行，**只读末尾订正判断当前状态**。

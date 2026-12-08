@@ -51,8 +51,8 @@ node tools/lint-anti-ppt.mjs <任务> --json
 | C6 声音层次 | 只有一条轨 | **只报不 gate** |
 | C7 匀速漂移 | 成片帧间差变异系数太低（一直在动但没事件）、长时间完全静止 | CV ≥0.30、最长静止 ≤3.5s |
 
-**歌词片豁免**：过半段带 `params.mode` 时，C4/C5 不 gate —— 切点由歌决定，
-那时候该管的是「歌词对得上人声」（`tools/lint-lyric-sync.mjs`）。这条会在输出里写明，不假装通过。
+**歌词片豁免**：过半段带 `params.mode` 时，只豁免 C4 的时长 CoV 和 C5 的过程钩子候选；**C4「每 30s 至少一段 ≥2.5s」的呼吸镜头检查仍会判失败**（即使工具信息行笼统写着「这两条不 gate」）。
+歌词与人声的对齐另用 `tools/lint-lyric-sync.mjs` 检查，不能据此跳过仍适用的结构门。
 
 **C5 只检查过程事件的结构候选，不是开头留存判据。** 它按段起点归窗，不能从 `state.diff: ['light']`
 推断实际变化发生在第几秒、是否有足够面积和幅度，也不能证明观众看懂了矛盾。JSON 的
@@ -66,8 +66,8 @@ C7 要有成片（`out/<任务>/*.mp4`）才跑；没有时进「没跑」，不
 
 ## 四、参照样本
 
-`tasks/demo/task.config.mjs` 是**全绿的样本**：5 段、每段都写了 `state.diff` 与 `relayTo`，
-`node tools/lint-anti-ppt.mjs demo` 应该没有不合格项。新片子照它抄结构。
+`tasks/demo/task.config.mjs` 是**结构参照样本**：5 段都写了 `state.diff`，前 4 段写了 `relayTo`，末段收尾没有 `relayTo`，最长断链为 1，符合 C2。
+结构分析 C1–C5 无不合格项；`node tools/lint-anti-ppt.mjs demo` 还会尝试读取已有成片检查 C7，成片运动是否通过须另看实际读数。新片子可照它声明状态差与段间接力。
 
 ## 五、当前存量片子的体检结果（2026-11-04 首次跑）
 
@@ -87,7 +87,7 @@ C7 要有成片（`out/<任务>/*.mp4`）才跑；没有时进「没跑」，不
 - **P1**：声音层加环境音（现在是 music / vo / sfx 三层，缺 ambient）；
 - **P2**：真三维视差与「镜头穿场景」；
 - **P2**：后处理「被拍摄感」预设；
-- **P2**：`anim check` 里直接跑 C7（现在要单独跑）。
+- **已落地**：`anim check` 已接入 C7 成片运动读数（CV 与最长静止跨度），默认报告问题，`--strict` 下拦截；无成片或无法解码时记 skipped。歌词片仅豁免 CV，最长静止跨度仍检查。
 
 ## 七、动作模板与触发文字
 
@@ -112,7 +112,7 @@ type.reveal('发现', x, y, {
 
 `progress` 是有限数（夹到 0..1）；`direction` 可用 `right/left/up/down`。默认按量出的整行宽度裁切，支持 `bounds: {x,y,w,h}` 与世界中的遮挡物共用裁切范围。`light` 的 `beam` 为相对宽度，扫过后文字消失；`trace` 横向按字素完整留下字符，竖向按扫描边缘留下。Canvas 裁切只作用于本次调用，异常也会恢复；不修改前面已经画好的图层。`progress:1` 的 wipe/trace（无显式 bounds）与普通 write 相同。
 
-运动数学回归：`tools/test-action-motion.mjs`；整段 seek / 数值健全：`tools/scene-harness.mjs _action-lab`。无声示例只验证视觉运动，环境音、自动节奏编排与 C7 接线仍在上面的待办中。
+运动数学回归：`tools/test-action-motion.mjs`；整段 seek / 数值健全：`tools/scene-harness.mjs _action-lab`。无声示例只验证视觉运动，环境音与自动节奏编排仍在上面的待办中；C7 已接入 `anim check`，须有可解码成片才能测量。
 
 ## 八、三维解构（deconstruct）
 

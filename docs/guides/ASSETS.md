@@ -9,14 +9,14 @@
 |---|---|---|---|
 | **0 程序化** | 网格、颗粒、纸纹、流体、体块 —— shader 与几何算出来 | ✅ 已有（`worldPass`、`liquidPass`、`isometric`…） | 默认。它零体积、零 IO、天然确定性 |
 | **1 内置矢量图标** | 折线定义的图标集（24×24），画进 `lines` 批 | ✅ **本次新增** `src/kit/icons.js` | 需要箭头/勾/叉/猫/铃铛这类**小符号** |
-| **2 共享位图素材** | 跨任务复用的真图（logo、纹理、产品截图） | ⏳ 未建（见下） | 真东西必须出现时 |
+| **2 共享位图素材** | 跨任务复用的真图（logo、纹理、产品截图） | ✅ 已有 `assets/manifest.json`、`src/kit/assets.js` 与 `anim assets` 校验（见下） | 真东西必须出现时 |
 | **3 任务本地素材** | 只属于这一支的图（头像、单支片子的立绘） | ✅ 已有 `tasks/<任务>/assets/` | 素材跟片子走，不进共享库 |
 
 ## 层 1：内置图标（已落地）
 
 ```js
 import { drawIcon, ICON_NAMES } from '../kit/icons.js';
-drawIcon(lines, 'cat', 120, 200, 48, css(P.bone));   // x,y = 方格左上角；size = 边长
+drawIcon(lines, 'cat', 120, 200, 48, css(P.bone));   // 默认 x,y = 方格中心（opts.cx/cy 默认 12）；size = 边长
 ```
 
 26 个图标：`arrow-right` `arrow-up` `chevron-right` `cursor` `check` `cross` `plus` `minus` `dot`
@@ -32,24 +32,26 @@ drawIcon(lines, 'cat', 120, 200, 48, css(P.bone));   // x,y = 方格左上角；
 
 ## 层 2：共享位图素材（下一步，规矩先定）
 
+共享库、加载器与校验命令均已落地；以下是现行结构与使用约定。
+
 ```
 assets/
   manifest.json          # 唯一索引：id → 文件 / 类型 / 许可 / 来源
-  logos/nekohome.png
+  logos/nekohome-logo.png
   textures/paper-grain.jpg
 ```
 
-`manifest.json` 每条**必须**有这四个字段（缺一个就加载失败，不是警告）：
+`manifest.json` 每条**必须**有这五个字段：`id` / `path` / `kind` / `license` / `source`（缺一个就加载失败）：
 
 ```json
-{ "id": "nekohome-logo", "path": "logos/nekohome.png", "kind": "logo",
+{ "id": "nekohome-logo", "path": "logos/nekohome-logo.png", "kind": "logo",
   "license": "自有素材", "source": "用户提供 2026-10" }
 ```
 
-加载器（`src/kit/assets.js`，待写）遵守三条与引擎一致的原则：
+加载器（[`src/kit/assets.js`](../../src/kit/assets.js)）已实现，遵守三条与引擎一致的原则：
 
 1. **只能在 `setup()` 里加载**（可以 `async setup`）—— `render(t)` 是纯函数，里面不许有 IO；
-2. **失败要画占位，不许崩**：缺图 → 画一个带 id 的虚线框，`ctx.warnings` 记一条；
+2. **失败要画占位，不许崩**：加载失败 → 返回 `null` 并在 `ctx.warnings` 记原因；绘制时画虚线框 + 交叉线；
 3. **同 id 只加载一次**（进程内缓存），并且**不做网络请求** —— 素材必须已经在仓库里。
 
 渲染期间不能写仓库（HMR 会断流）：新素材先落 `out/_staging/`，渲完再搬进来。
@@ -57,11 +59,11 @@ assets/
 ```js
 import { loadAsset, drawAsset } from '../kit/assets.js';
 async setup(ctx) { this.logo = await loadAsset(ctx, 'nekohome-logo'); }      // 只能在 setup
-render(ctx) { drawAsset(ctx, this.logo, [x, y, w, h], { opacity: 0.96 }); }  // 等比铺满，不拉伸
+render(ctx) { drawAsset(ctx, this.logo, [x, y, w, h], { opacity: 0.96 }); }  // 等比居中放入，不拉伸
 ```
 
-素材缺失时 `drawAsset` 画**虚线框 + 交叉线**并把原因 push 进 `ctx.warnings` —— 缺图不崩、不静默。
-校验：`node scripts/anim.mjs assets`（四个字段 + 文件存在 + id 不重复，红了退出码 1）。
+素材缺失时 `drawAsset` 画**虚线框 + 交叉线**，失败原因由 `loadAsset` push 进 `ctx.warnings` —— 缺图不崩、不静默。
+校验：`node scripts/anim.mjs assets`（五个字段 + 文件存在 + id 不重复，红了退出码 1；实现见 [`scripts/cmd/assets.mjs`](../../scripts/cmd/assets.mjs)）。
 端到端样张：`tasks/_asset-lab`（真 logo 正常画出；故意缺 id → 占位框 + warnings: 1）。
 
 ## 层 3：任务本地素材（已有）

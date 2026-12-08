@@ -1,6 +1,6 @@
 # 交接文档（HANDOVER）
 
-> **最新进度见** [`HANDOVER-remotion.md`](HANDOVER-remotion.md) / [`HANDOVER-2026-11-23-v2.md`](../archives/HANDOVER-2026-11-23-v2.md)。
+> **最新进度见** [2026-12-06 当前状态](#current-status-2026-12-06)；Remotion 迁移与验收见 [`HANDOVER-remotion.md`](HANDOVER-remotion.md)。11 月制作快照见 [`HANDOVER-2026-11-23-v2.md`](../archives/HANDOVER-2026-11-23-v2.md)，冻结作业参考见 [`HANDOVER-2026-11-28.md`](../archives/HANDOVER-2026-11-28.md)。
 
 > 写给接手的人 / agent：**先读这一页，再读 [`AGENTS.md`](../../AGENTS.md)**。这一页回答四件事 ——
 > 现在是什么状态、这轮发生了什么、怎么验证、接下来从哪接着做。
@@ -9,6 +9,8 @@
 > 11-08 快照：拉齐上游 `9bd271a`；PR #3 / #5 均已合并；本页按 [`history/PLAN-2026-11-08.md`](../archives/history/PLAN-2026-11-08.md) A4 重写。
 > **2026-11-15**：`docs/PLAN-2026-11-08.md` 与 `docs/status/STATUS.md` §18–§19 **已归档/去重**，本页里的旧路径按 [history/](../archives/history/) 找。
 > 上一版描述的是**另一台机器**与 70/70 的旧状态，已作废。
+
+<a id="current-status-2026-12-06"></a>
 
 ### 2026-12-06（转型期非核心基建冻结 + 方向 1 独立包 `video-qa-mcp` v0.1 落地）
 
@@ -120,7 +122,9 @@
 **验证**：`lint-agents-size` ✓（50,157 B / 65,536，铁律表末尾在 22,685 B < 24,000 注入预算）· `lint-agents-refs` ✓（244 处引用 / 78 个文件，**断链 0**）· `lint-doc-facts` ✓（18/18 键）。
 
 **接手第一步**：要动引擎就先看 [BACKLOG](BACKLOG.md) §1.G 的 1-76（参考片拆解器）——它是其余四条的前提。`pv-kattachi` 的 A/B/C **仍待用户拍板**，别擅自全渲。
-### 2026-11-14 交接（当前状态，先读这节）
+### 2026-11-14 交接（历史快照）
+
+> 以下 CI 80/80、机器环境和待决状态仅记录 2026-11-14 当时情况；当前入口为 [2026-12-06](#current-status-2026-12-06)，待办以 [BACKLOG.md](BACKLOG.md) 为准。
 
 **一句话**：`PLAN-2026-11-08` 三线 11 项**全部收口**，CI **80/80**，工作区干净（HEAD `4fe3eec`）。唯一待决的是 `pv-kattachi` 歌词同步的最后一段（见下）。
 
@@ -253,17 +257,19 @@ node scripts/anim.mjs video _trans-structure --draft
 - **`pv-kattachi` 仍然红**：`lint-lyric-sync` 中位 103ms（过）、p90 525ms（超），最差 229.32s +1346ms。
   它的配置改动还在工作区**未提交**（不是本轮产物）；要收口得人工核听最后几句 + 重渲（约 100 分钟）。
 
-## 0. 当前状态（2026-11-13，本机口径）
+## 0. 当前状态（历史快照：2026-11-13～11-14，本机口径）
+
+> **历史快照，非当前状态**：本节及下方旧环境、PLAN、CI 80/80 与验证命令只保留当时记录；当前状态先读 [2026-12-06](#current-status-2026-12-06) 与 [HANDOVER-remotion.md](HANDOVER-remotion.md)，实时环境与回归数以当前代码和执行结果为准。
 
 > 旧的 §0–§10（上一台机器：qyac 远端 / 70-75 回归 / RTX 2060 参考机）已归档到
-> [`history/HANDOVER-2026-11-04.md`](../archives/history/HANDOVER-2026-11-04.md)。下面是**这台机器**的现状。
+> [`history/HANDOVER-2026-11-04.md`](../archives/history/HANDOVER-2026-11-04.md)。下面是**当时这台机器**的快照。
 
 - **引擎**：确定性代码渲染（WebGL2 + 无头 Chrome + ffmpeg）。`render(t)` 是 t 的纯函数。CI **80/80**（`node tools/regress-all.mjs --ci`）。
 - **CLI 已拆分**（A1）：`scripts/anim.mjs` 303 行入口 + `scripts/cmd/` 42 命令 + `scripts/lib/cli/` 共用件；布局测试 `tools/test-cli-layout.mjs` 进 CI。
 - **转场 17 种**：push/mix/none/wipe/iris/sweep/diamond/frame/turn/split/slats/glitch/pixel/dissolve/relay/corners/seam。旋转/镜碎旧族已撤（`MOTION-SPIN-SHATTER.md` §7 复盘）。
 - **判据接进 check**：运动人格 / 缓动方向 / 同时运动 / 事件密度 / 运动节奏 C7（`tools/lib/diff-series.mjs` 共享解码）。退出码 2 一律 skipped（没验≠通过），默认只报、`--strict` 才当门。
 
-### 这台机器（环境与坑）
+### 这台机器（历史环境与坑）
 
 - **GPU：只有 AMD 核显（Radeon 0x1636）+ Gameviewer 虚拟显示卡，没有独显**。`--gpu auto` 与 `--gpu high` 都命中核显。
   B0 实测（PERF §8）：渲染占比 87–94%、ffmpeg 背压 <3% ⇒ 瓶颈在 GPU 渲染，**不上 WebCodecs**；杠杆是降子帧/优化着色器/换独显机。
@@ -278,7 +284,7 @@ node scripts/anim.mjs video _trans-structure --draft
 - **样片（2026-11-14 草稿，已出）**：`trans-showcase`（五种转场）/ `_lens-travel`（穿镜组运镜）/ `fish-print`（木刻鱼印）——都在各自 `out/<任务>/` 下，接触表 `sheet_*.png`。
 - **欠账**：`pv-kattachi` 尾段歌词（p90 525ms 超，需人工核听 + 重渲）；其余见 [`BACKLOG.md`](BACKLOG.md)。
 
-### 怎么验证（按顺序）
+### 怎么验证（历史命令与当时回归数）
 
 ```sh
 node tools/regress-all.mjs --ci        # 80/80

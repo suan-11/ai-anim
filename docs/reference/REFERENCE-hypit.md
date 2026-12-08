@@ -591,3 +591,10 @@ CLI 加 `--variant zh-short`：深合并覆盖 → 输出目录变成 `out/<任�
 **对 anim 最值得抄的一件事：把 `anim say` 的旁白时间线从"秒"改成"命名词锚点"—— 作者写"这句话说到『兽语』时切镜头"，一个提前跑的求解器把它变成现有的 `timing.mjs`，因为 anim 已经拿到了词级时间戳，缺的只是语法和那个函数。**
 
 一句话的理由：其他所有可借鉴点（包机制、并发渲染、变体）都是**加上去的能力**，而这一条是**把你现有的能力兑现** —— 你的 `narration.json` 里那串 `lines[].words` 现在只喂给了 `type.karaoke`，而它真正的价值是让 `narration.mjs` 里那些靠猜填的 `cue: 0.6` / `internal: 4.2` 永远消失。
+
+## 落地状态（2026-12-08 订正）
+
+- **结论：词锚、spec、变体与评论已吸收。** `1-17` 见 [narration-anchors.mjs](../../scripts/lib/narration-anchors.mjs) 的 `resolveNarration`：`on` / `reveal`、左右亲和、每段最多三个锚、词名错误提示及缺真实词表的显式降级均在；[say.mjs](../../scripts/lib/say.mjs) 在合成后、`solveTiming` 前接线，[check.mjs](../../scripts/cmd/check.mjs) 读降级记录。spec（`1-21`）在 [镜头登记](../../src/shots/index.js)；变体（`1-23`）在 [tasks.js](../../src/tasks.js)，另有 `say --pin-timing` / `--table` / `--pin-table`；评论（`1-29`）在 [note.mjs](../../scripts/cmd/note.mjs) / [评论协议](../../scripts/lib/cli/notes.mjs)。完成口径见 [已完成账本](../archives/history/BACKLOG-done-2026-10.md) §4.3 与完成表。
+- **仍开放：** [BACKLOG](../status/BACKLOG.md) `1-30` 真实素材裁切；多语言完整制作流程仍列 §1.C（未单列编号，不能把 `1-23` 输入支持写成多语言整项完成）；`1-89` 音频资产补齐当前冻结，涉及可测真实音频的供给。并行修复 `1-24` 已销账，原文 508 行推测 2–4× 不是我方性能承诺。
+- **过期判断（原文行号）：** 402–445、455、521、552、591–593 行“缺词锚 / 无契约 / 无一等变体 / 无评论落点”失效。实际 API 的 `line` 是**段内 0 起下标**，不是示例里的字符串行 id；亲和默认停顿对半分，不能照原提案猜。评论落点已实现，但 `run` 绑定**没有实现**（未知字段仅保留，见评论协议 19–22 行），不是 FEEDBACK 每个字段都照搬完成。575 行“一律不要引入生成素材”已过期：[pipeline](../../tools/pipeline/README.md) 与 [video.js](../../src/kit/video.js) 已支持预生成素材及按 t 取帧；确定性要求约束渲染期求值。上游许可变化、完整包分发/反向求解器本轮**未重新核实**。
+- **引用保护：** [note.mjs](../../scripts/cmd/note.mjs) / [评论协议](../../scripts/lib/cli/notes.mjs) 仍引用 §5.5；本轮源码检索未见本文的具体行号引用。原文是机制来历，**保留所有行和章节，不能按新状态重写正文**。

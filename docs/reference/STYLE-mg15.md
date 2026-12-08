@@ -1,11 +1,12 @@
 # 预览工作台 & 15 种 MG 风格
 
-> 两件事一起记：`npm run dev` 的 dev 页从「播放器」升级成**编辑反馈回路**；
+> 两件事一起记：`npm run dev:legacy` 的旧引擎预览页提供**编辑反馈回路**；
 > 并把 <https://github.com/Vincentwei1021/mg-styles-15> 的 15 种风格引入成引擎的风格包。
 
 ## 1. 预览工作台（`npm run dev`）
 
-浏览器打开 dev 页，底部是一条工作台：
+本节描述的是**旧引擎工作台**，启动命令为 `npm run dev:legacy`；`npm run dev` 现已转到 Remotion Studio
+（`package.json` 的 `dev → studio`）。浏览器打开旧引擎预览页，底部是一条工作台：
 
 ```
 ▶ 播放   ⟨ 段   段 ⟩   −1f   +1f   ⟲ 循环   ⦿ 精确帧        t 12.34 / 25.40s · 段 bigtype · 预览 1 子帧
@@ -40,7 +41,8 @@ __anim.precise(t)                 // 精确帧：跑导出路径，返回 { mae,
 
 ## 2. 15 种 MG 风格包（`src/style/mg15.js`）
 
-对应参考仓库的 15 种风格，键名即 `style: 'mg-…'`。现有 6 套 + 新 15 套 = **21 套**。
+对应参考仓库的 15 种风格，键名即 `style: 'mg-…'`。当前共 **32 套**：15 套 MG + 11 套版式 + 6 套基础风格
+（`src/style/index.js` 的 `STYLES` 合并 `MG15`、`PANELS` 与基础风格）。
 
 | 键 | 参考风格 | 一眼特征 | 骨（还差什么） |
 |---|---|---|---|
@@ -56,7 +58,7 @@ __anim.precise(t)                 // 精确帧：跑导出路径，返回 { mae,
 | `mg-aurora` | 10 极光 + 玻璃 | 深海军 + 冰青 + 超强泛光 | 玻璃模糊层（backdrop blur） |
 | `mg-bauhaus` | 11 包豪斯几何 | 米白 + 正红 + 黑体 | 几何构成模板 |
 | `mg-vhs` | 12 Synthwave / VHS | 近黑紫 + 品红 + 色差 | 扫描线 / 磁带抖动 |
-| `mg-pixel` | 13 像素风 | 深绿 + 荧光绿 + dither | **真像素化**（降分辨率再放大） |
+| `mg-pixel` | 13 像素风 | 深绿 + 荧光绿 + dither | ✅ **已实现**：`src/shots/pixel.js` 的 `squash()` 降采样、块平均与色表量化后重画，另配 `post.pixel` 点采样；使用 `pixel` 模板，风格包本身只提供介质参数 |
 | `mg-liquid` | 14 液体动态 | 深青 + 薄荷 + 大泛光 | ✅ **已完成**：`src/kit/liquid.js`（域扭曲 fbm + 涟漪）+ `src/shots/liquid.js` |
 | `mg-variety` | 15 综艺花字 | 高饱和红 + 白字 + 大字 | 花字描边/贴纸层 |
 

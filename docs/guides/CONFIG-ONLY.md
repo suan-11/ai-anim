@@ -108,7 +108,7 @@ node scripts/anim.mjs video 我的片子            # 出成片 → out/我的�
 
 | 字段 | 意思 |
 |---|---|
-| `type` | **模板名**（29 个之一）。必填；写了 `type` 且没有 `scene` 才是"配置档节点" |
+| `type` | **模板名**（29 个成片模板之一，或另计的分镜占位卡 `placeholder`）。必填；写了 `type` 且没有 `scene` 才是"配置档节点" |
 | `id` | 段名。不写 = 模板自己的默认段名（`title` / `chart` / …）；重复时自动加 `_2`。`--only`、HUD、报错里都用它 |
 | `dur` | 段长（§5 的四种写法）。**不写 = 4 秒** |
 | `at` | 绝对起点；不写 = 接在上一段之后（再减去 `overlap`）。也接受拍号 |
@@ -121,10 +121,10 @@ node scripts/anim.mjs video 我的片子            # 出成片 → out/我的�
 | `world` / `worldPass` | 共享背景：`world: 'auto'` = "引擎铺底"（用 `task.config.mjs` 里 `export const world` 那张），`world: false` = "**这一段我刻意不铺底**"（背景守门**不判**它的铺底，但照样给它读数）。纯配置档里前者等于没写（没有 `task.world` 可解析），后者照旧生效 —— 见 §3.1 |
 | `focus` | **主体声明**（版面守门，见 `docs/spec/LAYOUT.md`）：`'center'` 或 `{x,y,w,h}`。不写时退回场景对象自己声明的那份；**不声明 = 版面守门那两条判据不跑（进 `skipped`，没跑 ≠ 通过）** |
 | `carry` | **连贯声明**（carry 审计，`anim carry`）：`'morph'`（这条缝是跨元素合成的衔接，量具会判 bare 但对观众成立）/ `'anchor'`（刻意锚定）/ `'any'`（交给量具）。判据与豁免见 `docs/reference/REFERENCE-onetake.md` §2 |
-| `transition` | 交叠期的转场模式（2026-10-24 起**默认 = 'push' 甩镜**）：`'mix'` = 交叉溶解（引擎旧默认）、`'none'` = 不处理（硬切）、`'wipe'`/`'iris'`/`'sweep'`（角度扫描）/`'spin'`（整层旋转）/`'carousel'`（圆筒）/`'swirl'`（漩涡）/`'glitch'`/`'pixel'`/`'dissolve'`/`'shatter'`（镜碎）、`'relay'` = 相机接力（相机从上一段 home 位姿飞向本段、内容在换手窗交叉；BACKLOG 1-12）。只有写了 `overlap > 0` 的那道缝有意义，见 `docs/spec/ENGINE.md` §3.7.7 / §4.5 |
+| `transition` | 交叠期的转场模式，默认 `'push'`（甩镜）；其余合法值为 `'mix'` / `'none'` / `'wipe'` / `'iris'` / `'sweep'` / `'diamond'` / `'frame'` / `'corners'` / `'seam'` / `'turn'` / `'split'` / `'slats'` / `'glitch'` / `'pixel'` / `'dissolve'` / `'relay'`。以 `src/core/trans.js` 的 `TRANSITION_MODES` 为准；只有 `overlap > 0` 时才有交叠可处理。`spin` / `carousel` / `swirl` / `shatter` 已移除，传入会抛错，原因见 [旋转与镜碎复盘](../reference/MOTION-SPIN-SHATTER.md#7-复盘2026-11-09这一族为什么被删了) §7；relay 接线见 [ENGINE](../spec/ENGINE.md) §3.7.7 |
 | `state` | **反 PPT 声明**（`docs/workflow/ANTI-PPT.md`）：`{ from, to, diff }` —— 这一镜的世界变了什么。`diff` 只写 `opacity` / `scale` 不算状态差 |
 | `relayTo` | **接力物**：本镜结束时哪个对象交给下一镜；连续 ≥3 段不写 = 判据红（`tools/lint-anti-ppt.mjs`） |
-| `transitionOpts` | **两套旋钮共用这一个键**：① `transition: 'relay'` 的曲线与换手窗 `{ move: glide | whip, handover: [a, b] }`；② 旋转族与镜碎的观感 `{ turns, tilt, swirlAmount, shards, seed, power }`（默认 1/1/1/7/7/0.8 = 不改就与现状逐像素一致）。明细见 `docs/spec/ENGINE.md` §3.7.6 的旋钮表 —— **只随 `transition: 'relay'` 有意义**（`move` 缺省 glide，`handover` 缺省 [.35, .65]；未知名当场抛）。写法同上，只有 relay 那道缝读它 |
+| `transitionOpts` | 按转场模式传选项：`relay` 用 `{ move: 'glide' 或 'whip', handover: [a, b] }`（默认 `glide` / `[0.35, 0.65]`；未知曲线名当场抛）；Pass 转场可用选项见 [ENGINE](../spec/ENGINE.md) §3.7.6 与 `src/core/trans.js` 的 `transitionPass()`，例如 `turn` 的 `cols` / `stagger`、`slats` 的 `bands`。旋转族与镜碎转场已移除，旧的 `turns` / `tilt` / `swirlAmount` 及 `shards` / `seed` / `power` 不再提供那些转场效果 |
 
 **其余所有键都是模板参数**，会被原样交给 `shot(type, {…})`：
 
@@ -280,6 +280,8 @@ timeline[0] 这一段（type: "chart"）取不到镜头模板：
 
 ## 4. 29 个模板一览
 
+当前有 **29 个成片模板**；`placeholder` 是另计的分镜占位卡，不计入 29。模板清单、参数与默认值以 `node scripts/anim.mjs shots [名字]` 为唯一权威；下表只作选型速查。
+
 | 名字 | 画什么 | 主要参数 | 要音乐吗 |
 |---|---|---|---|
 | `title` | 大标题入场：眉标逐字打出 + 主标题逐字上浮 + 一条生长的横线与刻度 | `title` `sub` `eyebrow` `readout` | 不用 |
@@ -307,12 +309,16 @@ timeline[0] 这一段（type: "chart"）取不到镜头模板：
 | `radial` | 径向分布：中心呼吸核 + 一圈轮辐（节点/名字/读数条）+ 慢转的缺口环 | `kicker` `title` `nodes` `weights` `footer` | 不用 |
 | `pixel` | 像素机：4–8 色调色板 + 整块栅格 + Bayer 抖出来的渐变 + 12fps 台阶的精灵队列 | `kicker` `title` `palette` `cell` `crawl` `footer` | 不用 |
 | `handwrite` | 手写讲解：白板 / 纸感，一笔一笔按弧长生长（有笔压），每 2 帧重描 | `kicker` `title` `mode` `seed` `boil` `footer` | 不用 |
+| `reveal` | 双遮挡板蓄力退开，核心从缝隙显露，文字随动作揭示 | `kicker` `title` `label` `aperture` | 不用 |
+| `cascade` | 核心逐根触发叶片翻倒与冲击环，末端重新聚拢 | `kicker` `title` `label` `count` | 不用 |
+| `transform` | 同一条闭合轮廓从圆环拉成波带、方形，再收回核心 | `kicker` `title` `label` `turns` | 不用 |
+| `deconstruct` | 三维网格模块错峰拆开、露出核心、侧向观察，再按原拓扑重组（需 Chrome WebGL2） | `kicker` `title` `label` `spread` | 不用 |
 
 - **没有"必需参数"**：每个模板的每个参数都有默认值，什么都不传就是它自己的默认画面。
 - 参数的类型、默认值、说明，以及每个模板的注意事项，**唯一权威**是：
 
   ```sh
-  node scripts/anim.mjs shots            # 29 个模板的名字与一句话
+  node scripts/anim.mjs shots            # 29 个成片模板，另列 placeholder 占位卡
   node scripts/anim.mjs shots chart      # 某一个模板的全部参数 + 类型 + 默认值 + 说明
   ```
 
@@ -486,7 +492,7 @@ node tools/test-shots.mjs      # 镜头库的登记 + 文档一致性 + 报错�
 | `未知的镜头模板 "xxx"` | `type` 拼错，或用了一个不存在的模板名 | `node scripts/anim.mjs shots` 列出全部 29 个名字 |
 | `镜头模板 "chart" 没有参数 "value"（大概是拼错了）` | 参数名拼错；或把时间线字段名写错（如 `durs`） | `node scripts/anim.mjs shots chart` —— 唯一权威的参数表（名字/类型/默认值/说明） |
 | `时间线里不能混写「配置档节点」和「已经展开好的段」` | 把 `build()` 的产物（带数字 `start`/`end` 的对象）又塞回了 `timeline` | 统一成一种写法：都写 `{ type: … }`，或都写 `cut()`/`seq()`；手写场景用 `cut()` 是允许的 |
-| 画面全黑（只有 `wave`/`pulse`/`grid` 的段） | 没配 `audio`（`ctx.music` 为 `null`），或分析数据不在 | ① 在 `task.config.mjs` 里配 `audio: './audio/x.mp3'` ② `node scripts/anim.mjs analyze <任务>` ③ `node scripts/anim.mjs still <任务> -t <这一段中间的时刻>`，再用 Read 看图 |
+| 音频响应不动（`wave`/`pulse`/`grid` 的段） | 没配 `audio` 时，`ctx.music` 是 `SILENT` 对象（`hasAudio === false`），`f.a` 各音频特征为 0；已配音频则查分析数据或加载错误。缺分析 json 时引擎会尝试浏览器现算，不等于 `ctx.music` 为 null | ① 在 `task.config.mjs` 里配 `audio: './audio/x.mp3'` ② `node scripts/anim.mjs analyze <任务>` ③ 检查 `ctx.music.hasAudio` 与加载报错，再出这一段中间帧用 Read 看图 |
 | 时长不对（每段都成了 4 秒） | 忘了写 `dur`（默认就是 4 秒） | `node scripts/anim.mjs check <任务>` 会把时间线逐段印成「段名 / 时长 / 起止」，一眼能看出是不是全 4 秒 |
 | 段名出现 `title_2` `title_3` | 同一种模板在一支片子里用了几次，不写 `id` 时都用模板默认段名 | 需要区分就给每段显式写 `id`；`check` 的时间线表里看得到最终段名 |
 | 时间线里写的 `post` 好像没生效 | 模板 `render()` 里 `return` 的 post 会**盖过**同名的键（合并顺序是 `{…默认, …item.post, …场景 return}`，`src/core/engine.js`） | 只写模板没设的键；或在 `still` 出图前后各来一张对比：`node scripts/anim.mjs still <任务> -t <时刻>`。可跑的例子见 §3.1 与 `tasks/_config-lab/` |

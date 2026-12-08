@@ -5,16 +5,16 @@
 > A 档（`task.audio = { music, vo, mix }` 分轨 + `task.narration` 句子表 + `dur: { vo }`）、
 > B 档（`anim say` / `anim mix`：TTS 入口、时长反推、闪避）、C 档（词级时间戳 → `type.karaoke`）
 > 现在都在引擎里。**标题里的"引擎还没有"是这份文档写下时的状态，已经不成立。**
-> 下面保留"缺口"的记录，是为了说明这一层为什么必须存在、当初是怎么绕过去的；
+> §2、§3 保留历史缺口与绕行记录；当前能力与用法见 §1、§4 及后续专题。
 > 每条现在长什么样、改法与证据见 [`docs/archives/history/STATUS-rounds-1-6.md`](../archives/history/STATUS-rounds-1-6.md)：
 > A 档在第三轮（§11），**B / C 两档在第四轮（§12.2，含离线回归与真 TTS 通电的原始输出）**。
 > 要做一支带旁白的片子，直接看 §4 的"已补什么"。
 
 > 起因：`tasks/beast` 第一版是 63 秒塞 12 段（平均一段 5 秒），信息密度太高，观众读不完，
 > 而且只有一条 120bpm 的循环音轨，听感单调。用户提出「用 TTS 生成语音，反过来决定片段长度」。
-> 结论：**这属于引擎层的缺口** —— 引擎目前只有「一条音轨」的概念，没有口播轨、没有闪避、
-> 没有语音时间轴、没有字幕对齐，也没有任何 TTS 入口。这份文档记下缺口、这次怎么绕的、
-> 以及引擎该按什么顺序补。
+> **现状：旁白所需的 A / B / C 三档已经落地。** `anim say` 逐句合成并反推段长，`anim mix` 按时刻摆位并为音乐闪避，
+> `task.narration` 提供句级与词级时间轴，供字幕与 `type.karaoke` 对齐使用；最终封装仍选择一条音轨。
+> 这份文档说明当前接线、时长与验收规则，并保留当初在 `tasks/beast` 中绕行的来历。
 
 ---
 
@@ -133,9 +133,9 @@ slot     = ceil(max(internal*stretch, max_i(cue_i*stretch + dur_i)) + TAIL 到�
   ⚠ **失败的句子绝不许按 `dur = 0` 混进时长表** —— 那会让 `solveTiming()` 把 slot 静默算错、
   画面与旁白错位。守门在 `say.mjs` 的 `buildLineResult()`：`dur <= 0` / 非有限值一律当失败返回。
   一条句子在批量那一遍总共最多试 `MAX_TRIES_PER_LINE`（5）次；这个数字与报告里印的是**同一个出处**。
-- `anim mix` 做三件事：按 `timing.json` 把每句摆到绝对时刻、用旁白**自己的包络**做闪避
-  （默认说话时音乐剩 22% ≈ −13 dB，起音快释放慢）、归一化后输出 `audio/<任务>-mix.mp3`
-  （外加一份 wav 备查）；打印说话占比、闪避深度、以及该写进 `task.config.mjs` 的那行
+- `anim mix` 按 `timing.json` 把每句摆到绝对时刻，用旁白**自己的包络**做闪避
+  （默认说话时音乐剩 22% ≈ −13 dB，起音快释放慢），输出 `audio/<任务>-mix.mp3`
+  （外加一份 wav 备查）；默认只报响度，显式 `--target` 才开启响度归一化（完整规则见 §7）。同时打印说话占比、闪避深度、以及该写进 `task.config.mjs` 的那行
   `audio: { music, vo, mix }`。闪避参数集中在 `DEFAULT_DUCK`（在 `narration.mjs` 里导出 `DUCK` 可以覆盖）。
 - TTS 驱动的约定（`scripts/lib/say.mjs` 的 `resolveTts()`）：
   `<驱动> --voice V --rate R --text 文本 --write-media 输出.mp3 [--write-words 输出.words.json]`。
@@ -182,9 +182,10 @@ slot     = ceil(max(internal*stretch, max_i(cue_i*stretch + dur_i)) + TAIL 到�
 1. **不许有叠句警告** —— ✅ 自动：`anim say` 每次都会把 `solveTiming` 算出的叠句警告打出来
    （`⚠ [段名] 叠句：…`）；`node tools/test-say.mjs` 里也有一条判据专门验它**必须报**
    （夹具里故意写了一句会叠的）。
-2. **每个镜头的最后一句旁白说完之后**至少还有 `TAIL`（≥1.0s）画面是静的 —— ✅ 自动：
-   `solveTiming` 就是用它算 `slot` 的（保证留白 ≥ `TAIL`），并把每段的起点/时长/放慢系数
-   打印成表；`node tools/test-say.mjs` 再逐段核一遍 `≥ TAIL`。
+2. **每个镜头的最后一句旁白说完之后，在该段内预留至少 `TAIL` 秒画面**（验收取 ≥1.0s）—— ✅ 自动检查的是**时长留白**：
+   `scripts/lib/say.mjs` 的 `solveTiming()` 用末句结束与画面内部时长的较大值加 `TAIL` 计算 `slot`，并打印起点/时长/放慢系数；
+   `tools/test-say.mjs` 逐段核对末句结束到 `start + slot` 的余量 ≥ `TAIL`。**它不约束场景运动，也不保证画面静止**；
+   要做静止 hold，须在场景中显式停止内容运动，并另行验收画面；有交叠时还要核对转场是否占用这段留白。
 3. **说话占比打印出来** —— ✅ 自动：`anim say` 与 `anim mix` 都打印
    （形如 `说话 98.4s / 127.5s = 77%`）；`anim say` 在超过 80% 时会多打一句警告。
    高于 ~80% 就该考虑加留白或砍内容。
@@ -283,7 +284,9 @@ export const SCENES = [
 
 ## 7. 响度归一化：`anim mix --target`（**默认关**）—— ✅ 已落地
 
-`anim mix` 从第一天起**只报响度、不归一化**（`scripts/lib/media.mjs` 顶部那条纪律）。
+**响度目标、显式开启方式、动态处理与验收口径以本节为主**；配乐生成与混音入口见 [`MUSIC.md`](../guides/MUSIC.md)。
+
+`anim mix` 的**默认行为是只报响度、不做响度归一化**（`scripts/lib/mix.mjs` 的 `runMix()` 默认分支）。
 这一节记的是「显式开口子」之后的用法：**不传 `--target` 时一个字节都不变**，
 传了才走两遍式 loudnorm 并打印 `before → after`。
 

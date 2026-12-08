@@ -172,8 +172,10 @@ if (!g.ok) { ctx.warnings.push(g.warning); hero.alpha = g.suggested[0]; }
   **不算"没超限"**，而是记进 `over` 并标 `reason: '不是有限数'`。
 - 参数写错就抛：`values` 不是数组、对象没有数值型 `.peak`、`cap` 非有限 —— 一律当场抛
   （与镜头模板参数写错同一条哲学）。
-- ⚠ **它现在还没有接进 `post` / `check`**：`bloom` / `halation` 的强度是 0..1 的自由数，
-  引擎不会替你判"这个辉光是不是太亮"（见 §4）。
+- **已接进 `check` 的静态扫描**：`tools/lint-motion-caps.mjs` 只判显式的 `halo: { peak: 0.6 }`
+  或 `halo: 0.6`（支持数字字面量与可解析的数值常量），峰值 > `0.45` 会报；读不出数值记 **unchecked**。
+  `scripts/cmd/check.mjs` 已消费 `kind: 'halo'`（默认 warn，`--strict` 进 errs）。
+  这不等于给 `post.bloom` / `post.halation` 自动限幅：它们不是辉光 opacity，普通 `alpha` 也不在此扫描范围（见 §4）。
 
 ### 3.5 `planCollision` —— 碰撞式转场的受害者时长（= 入侵者的 40–50%）
 
@@ -222,6 +224,8 @@ this.wk = makeWorldKit(ctx, { victimRatio: 0.45 });
 | `'slats'` | 八条带错峰向相反方向滑出；按摄影机主方向选横/竖轴 | 分层、组装之后的节奏收束 | 单次纹理采样 |
 | `'diamond'` | 菱形从中心张开，四条斜边把旧画面推开 | 数字/结构类内容往里收 | 0 |
 | `'frame'` | 方框四边同时退开 | 网格、标题卡之间的切换 | 0 |
+| `'corners'` | 从四个角打开，旧画面向中心收紧 | 需要从四周揭示下一镜头时 | 单次纹理采样 |
+| `'seam'` | 一条略弯的结构缝从中心撑开 | 材料沿受力线分离的揭示 | 单次纹理采样 |
 | `'iris'` | 正圆从中心张开（按 `RES_LOGICAL` 长宽比校正，不是椭圆） | 聚焦一件事、开场/收尾 | 0 |
 | `'sweep'` | 绕画面中心**扫一圈**：角度边转过，旧帧被扫掉 | 同一画面里「换个视角继续说」 | 0（起始角取自 `dir`，无新增 uniform） |
 | `'turn'` | **百叶翻面**：N 条竖条各自绕自己的轴转、错峰合上，侧过去时压暗 | 段落级「翻过去一页」；不要整帧旋转 | 0（`cols` / `stagger` 可调） |
@@ -244,9 +248,11 @@ this.wk = makeWorldKit(ctx, { victimRatio: 0.45 });
 4. **方向约定**：`fragColor` 的 alpha = **"旧帧还剩多少"**。`wipe` / `iris` 的掩码必须随
    "旧帧所在的位置"取 1 —— 写反了不会报错，只会让光圈越开旧帧越多（也在出图时抓到的）。
 
-**实现**：`src/core/transition-frag.js`（**十二支** shader，共用 `under`/`k`/`dir`/`push`/`blur`/`fadeAt`
-六个基础 uniform；旋转族与滑出族另有 `cols` / `stagger` / `bands` / `shards` / `seed` / `power` 六个**可选**旋钮，走段上的 `transitionOpts`）+
-`src/core/trans.js` 的模式表。GPU 回归：`node tools/probe-slide-transitions.mjs`（首尾端点 / 覆盖单调 / UV 不拉伸 / 乱序 seek，横竖屏 × 四方向）。引擎在 `composite()` 里读 `item.transition`，
+**实现**：`src/core/trans.js` 的 `TRANSITION_MODES` 共 **17 种模式**；其中 `mix` / `none` / `relay`
+不走 Pass，其余对应 `src/core/transition-frag.js` 的 **14 支** shader，共用 `under`/`k`/`dir`/`push`/`blur`/`fadeAt`
+六个基础 uniform；`turn` / `slats` 另用 `cols` / `stagger` / `bands`，通过段上的 `transitionOpts` 覆盖。
+`shards` / `seed` / `power` 在 `transitionPass()` 中仅保留兼容，当前转场 shader 不读取它们。
+GPU 回归：`node tools/probe-slide-transitions.mjs`（首尾端点 / 覆盖单调 / UV 不拉伸 / 乱序 seek，横竖屏 × 四方向）。引擎在 `composite()` 里读 `item.transition`，
 按模式缓存 Pass（每帧新建 Pass 会把编译时间乘进渲染时间）。
 ⚠ 别在 shader 里重复声明 `GLSL_COMMON` 已有的东西（`vnoise` / `fbm` / `hash12` / `sat` / `luma`…）——
 GLSL 会报 `function already has a body`，而这个错在第一版 `dissolve` 上就踩过一次。
@@ -364,7 +370,7 @@ render(ctx) {
 | 规则 | 现在的状态 | 缺什么 |
 |---|---|---|
 | 碰撞式转场：**受害者时长 = 入侵者的 40–50%**（518 行） | **已落地（2026-10-26）**：纯函数 `planCollision({ enterDur, ratio })` / `victimSpan()`（§3.5，`src/core/trans.js`）+ 接进 `transitionPass(gl, { victimRatio })`（比例 = `fadeAt`，`kit/world.js` 原样转发）；`tools/test-transition-collision.mjs` 纯 JS 钉着 | 边界：① 比例只在 `VICTIM_RATIO_RANGE = [0.40, 0.50]` 内被接受，越界**夹回并给说明**；② `enterDur ≤ 0` ⇒ 受害者时长 0、比例保留；③ 非有限数当场抛；④ `fadeAt` 与 `victimRatio` 两个都给会抛；⑤ **还没在已交付片子里用过** —— 40–50% 仍是【外部经验值】，要拿一段 `anim cuts` 看切点做对照才算【我方实测】；⑥ `docs/spec/ENGINE.md` §后处理表里 `transitionPass` 的签名还没补 `victimRatio` |
-| 辉光峰值上限 | 函数有了，**没人调用** | 接进 `post`（或 `check` 的静态扫描：读场景里的 alpha 字面量），并定一条"谁在什么时候调用"。<br>⚠ 2026-10-26：错峰那一条已经接上了（见下），**辉光这条没接** —— 静态读 `alpha` 字面量分不清"辉光"与"正文淡入"，假阳性会淹掉真命中；要接得先给辉光一个显式声明（比如 `halo: { peak }`） |
+| 辉光峰值上限 | **已接静态扫描与 `check`**：`tools/lint-motion-caps.mjs` 判显式 `halo: { peak }` / `halo: peak`，上限 `0.45`；`scripts/cmd/check.mjs` 消费 `kind: 'halo'`，默认 warn、`--strict` 进 errs | 只读可解析的数值字面量 / 常量，读不出记 **unchecked**；不扫描普通 `alpha`，也不自动限制 `post.bloom` / `post.halation`。`glowPeakCap()` 仍供调用方显式判定（§3.4），静态扫描独立判同一个上限 |
 | 错峰跨度上限 | **已接（2026-10-26）**：`tools/lint-motion-caps.mjs` 从源码字面量算 `items × stagger`，`anim check` 每次都会跑（默认 warn、`--strict` 进 errs）；判据与 `waterfallOver()` **同一个函数口径**（0.5s），元素个数优先取「文字绘制调用的第一个实参」（const 字符串 / 数组 / 字面量），读不出就记 **unchecked**（不是通过） | 还差：`stagger` 由函数参数传进来的写法只能记 unchecked（静态读不到值）；要覆盖就得把「同屏字数」挪进运行时读数 |
 | 模糊峰值绑定最大速度（519 行） | 引擎有真运动模糊（强项），但**谁也没规定模糊什么时候最大** | `cameraPost` 之外的一个 post 助手 |
 | 粒子 ≤ 40（523 行） | 没有池、没有上限判据 | 一个 `makeBurst()` 之类的 kit 函数 |
@@ -471,66 +477,29 @@ render(ctx) {
 
 ## 7. 运动人格（可选声明，**不是模板**）
 
-风格包换的是**视觉**（配色 / 字体 / 母题），不换**运动** —— 于是同一支片子里每个镜头各弹各的。
-这一层可选的声明只回答一件事：**这支片子属于哪种运动气质**，其余由它给**区间**。
-
-```js
-// task.config.mjs（可选；不写就完全不判）
-motion: {
-  personality: 'premium',   // premium / corporate / playful / energetic
-  emotion: 'calm',          // 自由文本，只进报告
-  intensity: 1,             // 整体缩放系数（0.7 = 这一档整体收一点）
-  exempt: ['overshoot'],    // 显式豁免；也可以行内写 // motion:allow overshoot
-},
-```
-
-| 人格 | 时长档 quick / standard / slow（秒） | 回弹上限 | 说明 |
-|---|---|---|---|
-| `playful` | 0.12–0.3 / 0.24–0.5 / 0.4–0.8 | 20% | 回弹明显、收得快 |
-| `premium` | 0.3–0.55 / 0.45–0.8 / 0.7–1.4 | 4% | 不弹、慢起慢收 |
-| `corporate` | 0.18–0.35 / 0.3–0.55 / 0.45–0.9 | 3% | 干净、可预测 |
-| `energetic` | 0.08–0.2 / 0.16–0.36 / 0.3–0.6 | 30% | 快切、砸字 |
-
-> 数值来自 LottieFiles motion-design-skill（MIT）的 UI 毫秒表，**换算成秒并向外放宽** ——
-> 它是**参考区间**，不是规格。写片子的自由度在区间之外，判据只负责让你知道自己越了。
+人格声明、四档预算与豁免方式统一查 [MOTION-PERSONA.md](MOTION-PERSONA.md) 的「用法：一个可选字段」；
+预算由 `src/kit/motion-persona.js` 的 `resolveMotion()` 按人格及 `motion.intensity` 生成。
+**P3 与「判不了」语义以该文档为准**：引擎签名为 `spring(elapsed, target, stiffness, damping)`，
+判据读取 **第 3、4 参**；参数是表达式时记「判不了」，不能拿默认值冒充实测读数。
 
 ### 两个判据
 
-```sh
-node tools/lint-motion-persona.mjs <任务> [--strict]
-node tools/lint-easing-direction.mjs <任务> [--strict]
-```
-
-| 判据 | 报什么 | 默认行为 |
-|---|---|---|
-| **人格** P1 时长档 | 场景里 `prog(t, a, b)` 的字面量跨度落在 quick 以下 / slow 以上的比例 | 只报；`--strict` 才拦 |
-| **人格** P2 缓动族 | 缓动名不属于这一档（`outBack` 出现在 premium）或**拼错**（会静默退化成 linear） | 同上 |
-| **人格** P3 回弹 | `spring(stiffness, damping)` 的预估 overshoot 超上限 | 同上 |
-| **方向** D1/D2/D3 | 位移配线性 / 入场用 ease-in / 出场用 ease-out | 只报；`--strict` 才拦 |
-
-三条**不僵化**的设计（改之前先读）：
-
-1. **可选**：不写 `motion` ⇒ 判据退出码 2（进 skipped，**不假装通过也不扣分**）；
-2. **区间 + 强度缩放**：不是定值；`intensity: 0.7` 可以把整档收 30%；
-3. **可豁免**：`motion.exempt` 或行内 `// motion:allow <项>` —— 等距尺、机械感、匀速滚动屏都有正当理由用线性。
+命令与 P1/P2/P3、D1/D2/D3 的判读范围见 [MOTION-PERSONA.md](MOTION-PERSONA.md) 的「三条判据」。
+对应 `tools/lint-motion-persona.mjs` 与 `tools/lint-easing-direction.mjs`；扫描范围与退出码见该文档「设计原则」和「自检」。
+人格 CLI 的开关只有 `--strict` / `--json`；预算缩放写在任务配置的 `motion.intensity`。
 
 ### 为什么默认只报不拦
 
-这两条是**审美参考**，不是物理规格。`--strict` 留给「交付前想逼自己一把」的时候用；
-CI 里不放它们（漂移风险大于收益）。
+这是审美参考区间，默认只报，`--strict` 才当门；完整原则见 [MOTION-PERSONA.md](MOTION-PERSONA.md) 的「设计原则」。
+没有声明、可判跨度不足或参数读不出时，应按该文档的「判不了」语义读取，**不等于通过**。
 
 ## 8. 同时运动：一屏里有多少东西在动（1/3 规则的片子版）
 
-「太吵」是可测的：**一帧里有三分之一的画面在动**，眼睛就不知道看哪。
-这条判据从**成片**解帧算（纯 ffmpeg + JS，不需要浏览器）：
+C1 的命令、面积 / 主体数参考线与 CLI 覆盖方式见 [MOTION-PERSONA.md](MOTION-PERSONA.md) 的「三条判据」。
+实现为 `tools/lint-concurrency.mjs`：从成片解帧，按变化栅格与连通分量量运动；默认参考线判的是**面积中位数**与**主体数中位数**，不是单帧峰值。
+任务段表读取成功时，切点附近 ±0.25s 的样本自动跳过；独立 `--file` 没有段表时不排除切点。
 
-```sh
-node tools/lint-concurrency.mjs <任务> [--strict]           # 读 out/<任务>/*.mp4
-node tools/lint-concurrency.mjs --file x.mp4 [--fps 8] [--area 0.33] [--blocks 6]
-```
-
-量两件事：**变化面积占比**（相邻两帧之间有多少栅格块真的变了）与**同时运动主体数**（变化块的连通分量）。
-切点附近 ±0.25s 的样本**自动跳过** —— 换镜头是整屏变化，不是「同时在动」。
+以下保留首次测量记录；人格的 P3 与「判不了」语义统一以 [MOTION-PERSONA.md](MOTION-PERSONA.md) 为准。
 
 第一次跑的结果：
 
@@ -541,11 +510,16 @@ node tools/lint-concurrency.mjs --file x.mp4 [--fps 8] [--area 0.33] [--blocks 6
 
 ⚠ 用 `--file` 时没有段表，**切点不排除**，峰值会被换镜头抬起来；要量「运动」就给任务名。
 
-默认只报不拦：打斗、故障风、蒙太奇的短段落**本来就该整屏在动**，`--area 1` 可以整片放行。
+默认行为与 `--area` / `--blocks` 的独立覆盖方式统一见 [MOTION-PERSONA.md](MOTION-PERSONA.md)；
+`--area 1` 只放宽面积上限，主体数仍按 `--blocks` 判断。
 
 ## 9. 审美症状表（观众这么说 → 查这条）
 
-来自 `skills/motion-design/reference/troubleshooting.md`（MIT）的**片子版**。左边是观众的话，右边是能跑的判据。
+来自 `skills/motion-design/reference/troubleshooting.md`（MIT）的**片子版**。
+这张症状检索表**已落地**，保留观众用语到工具的入口；人格、缓动方向与同时运动的具体口径见
+[MOTION-PERSONA.md](MOTION-PERSONA.md) 的「三条判据」与「设计原则」，**P3 及「判不了」语义以该文档为准**。
+表中工具是有限范围的线索：例如缓动方向只做行内共现、同时运动只判面积或主体数偏高，
+不能由「没有命中」推出所有审美症状都已排除（实现见 `tools/lint-easing-direction.mjs`、`tools/lint-concurrency.mjs`）。
 
 | 观众说 | 多半是 | 先跑这条 | 改法 |
 |---|---|---|---|

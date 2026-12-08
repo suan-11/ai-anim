@@ -40,7 +40,7 @@
 
 ## 二、正面标杆（对齐目标）
 
-> 说明：第一批正面标杆取自新流程下的讲解片 [`tasks/oklab`](../../tasks/oklab/task.config.mjs)（`round-29` 主模型独立审查 48 项全 ≥ 4，全片 `layout.guard` 0 告警，`lint-craft` 100/100，5 处切点 `railU`/`zoomBoost` 连续归零）。创作自检与 `CRAFT-RUBRIC` 独立审查时，将候选帧与下方三张正面锚点、以及 §一两张反面锚点做成对比较。
+> 说明：**以下 `round-29` 评分与当时的检查读数均为历史记录，未独立复核，不代表当前源码或产物的复验结论。** 第一批正面标杆取自新流程下的讲解片 [`tasks/oklab`](../../tasks/oklab/task.config.mjs)（`round-29` 主模型独立审查 48 项全 ≥ 4，全片 `layout.guard` 0 告警，`lint-craft` 100/100，5 处切点 `railU`/`zoomBoost` 连续归零）。创作自检与 `CRAFT-RUBRIC` 独立审查时，将候选帧与下方三张正面锚点、以及 §一两张反面锚点做成对比较。
 
 ---
 

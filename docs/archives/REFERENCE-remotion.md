@@ -1,3 +1,5 @@
+> **归档状态（2026-12-08 订正）**：本文是 **2026-10-26 的选型快照**，已被 [HANDOVER-remotion](../status/HANDOVER-remotion.md) 取代，原文逐字保留。14、79–85 行“参考不安装 / 不引 React / 不装渲染管线”不再是现行决策；[renderer.mjs](../../scripts/lib/cli/renderer.mjs) 与 [remotion.mjs](../../scripts/lib/cli/remotion.mjs) 已实现按登记选 Remotion、必要时回退 legacy。机器可读任务清单 `1-58` 已由 [tasks.mjs](../../scripts/cmd/tasks.mjs) 实现，`1-23` 三块已完成；原 15、94 行 `1-33` 的实现已补，仍欠我方 A/B 标定。当前开放项以 [BACKLOG](../status/BACKLOG.md) 为准，`1-88` R5 待第二环境回传且当前冻结，不能声称最终生产验收完成。17、103 行“不用生成模型”的定位也已被 [素材管线](../../tools/pipeline/README.md) 更新。61–66 行任务级 schema 提案的完整落地本轮**未核实**。代码 [tasks.mjs](../../scripts/cmd/tasks.mjs) 仍按 §2① 引用本文，本轮未检出具体行号引用；本次只加本段，原正文不改，不据旧结论重新排任务。
+
 # REFERENCE —— Remotion 与另外三个视频 Skill（2026-10-26 收到的一批）
 
 > 用户给了四个地址，问「有没有能用的」。本文是逐条处置结论 + 唯一值得细看的那一个（Remotion）的对照拆解。

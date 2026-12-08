@@ -20,9 +20,11 @@
 
 ## 0. 怎么用这份模板（**谁写、谁读、放在哪**）
 
+**与 `AGENTS.md` §0.6 的关系**：先完成结构化 `brief.mjs`，再只手写 `hook` / `mechanism` / `close` **3 个关键段**到成片质量，完成独立审查并交用户确认；用户点头后，才用下面流程补齐其余段。这里的 2 个“钉子”是供后续派单复用的 API/画法范本，应从已确认的关键段中选取，不替代 3 个关键段风格帧这一停。
+
 ```
 主代理                                子代理（2–4 个，每个 2–4 段）
- ① 先自己写好 2 个"钉子"参考场景（一个 3D 范本 + 一个 2D 面板范本）
+ ① 从已确认的关键段中选 2 个"钉子"参考场景（按本片需要选 3D / 2D 范本）
  ② 把这份模板复制成 tasks/<任务名>/SCENE-BRIEF.md，填掉全部占位符（填不出来 = 还没想清楚）
  ③ 派人 ────────────────────────────▶ ④ 先读 §1 的三份东西 → ⑤ 只写自己负责的 scenes/<段名>.js
                                        ⑥ **不跑任何渲染命令**；离线自查走 §9.1
@@ -121,17 +123,17 @@ export default {
 | `Math.random()` | 一帧拆成多个子帧乱序渲染，每子帧都调一次 → 抖动 | `ctx.rng(seed)` 在 `setup` 里预算，或用本片 API 的确定性哈希 |
 | `Date.now()` / `performance.now()` / `new Date()` | 时间只能来自 `f.t` | 用 `f.t`（整片秒）/ 段内内部秒 |
 | 逐帧累积（`this.x += v`） | 可任意 seek，累积值无意义 | 把位置写成**时间的函数** |
-| 屏幕元素随 `f.idx` 抖 | 子帧之间会双重曝光 | 面板一律**静止**；要动就用 `t` 的平滑函数 |
-| 交叠期里出字 | 引擎默认对交叠段做**交叉溶解**，两屏字会糊成一团 | 文字从 `sat(t / 0.5)` 起步（前 0.5s 是交叠期） |
+| 按帧抖动用 `Math.floor(t * 60)` | 子帧的 `t` 不同，取到不同帧号才会出现双重曝光；引擎为同一输出帧的子帧固定 `f.idx` | 按帧随机/震屏用 `f.idx`；面板优先静止，手持感用 `shakeSmooth(f.t, amp)` 等平滑函数（`AGENTS.md` §4） |
+| 交叉溶解时让两屏文字叠在一起 | 显式 `transition: 'mix'` 等溶解方案会叠字；并非所有交叠都要禁字 | 文字密集镜头按 `AGENTS.md` §4.5 把旧画面甩走、新内容从反方向落位。只有保留溶解且无法避免叠字时才延后新字；按实际交叠时长安排，不固定等 0.5s（`sat(t / 0.5)` 是半秒渐入，并不是等半秒再显示） |
 | `lines.flush()` 之后又 `lines.seg(...)` | 画不出来（本引擎最常见的"东西不见了"） | 所有线在 `flush` 之前画完 |
 | 忘了 `text.clear()` / `text.upload()` / `comp.draw` | 字叠帧 / 字全不见 | 见 §2 骨架 |
 | **声明了 `handlesTransition` 却不铺整帧背景** | 那一段的底是**纯黑**，而且不报错 | 用 `world: 'auto'` 让引擎铺，或自己画一次全屏 Pass；`anim check` 的背景守门会报出来 |
 | **把旁白的句子写进画面** | 观众看到"两条字幕"（[`docs/spec/CAPTIONS.md`](../spec/CAPTIONS.md) §1） | 画面只放**标注**：名词 / 数字 / 单位 / 出处 |
 
 **另外五条口径**：① 场景对象可以有 `setup(ctx)`（只调一次，可 `async`），`render(ctx)` 每帧调。
-② `ctx.P` 是调色板（**线性值**），给 Canvas2D 文字必须包 `css(...)` —— ⚠ `css()` **只吃两个参数**：
-`css(col(P, name), a)` 对，`css(col(P, name, a))`（把 4 元组塞进去）**alpha 会被静默丢掉**
-（上一轮 13 处踩了，`docs/archives/history/IMPROVEMENTS-4-5.md` §2）。
+② `ctx.P` 是调色板（**线性值**），给 Canvas2D 文字必须包 `css(...)`。旧版四元组丢 alpha 的问题**已修复**（`src/core/util.js` 的 `css()`）：
+`css(col(P, name), a)` 与 `css(col(P, name, a))` 均可表达透明度；第二参数省略或等于 1 时读取四元组的第四分量，第二参数不等于 1 时优先使用该参数。
+历史踩坑记录见 `docs/archives/history/IMPROVEMENTS-4-5.md` §2，不再作为当前禁令。
 ③ 面板底色默认够不透明（0.9），**别调低**；**压暗用颜色（tone）不用透明度（alpha）** ——
 「**alpha 管'在不在'，tone 管'亮不亮'**」（同文 §4.3），把 `alpha` 降到 0.4 得到的是"整片世界变成玻璃"。
 ④ **版面有六条带，其中 `sub`（字幕保留带）是引擎独占的**：说明条用 `captionNote()`、段标签用
@@ -158,7 +160,7 @@ export default {
 | A4 | **片内一致** —— 一支片子只用一套风格（一个 `style`） | [`docs/spec/STYLE.md`](../spec/STYLE.md) §6 纪律一 |
 | A5 | **版面条带不许越界** —— 字幕保留带（`sub`）别人不许进；正文不越过 `contentBottom`(900) | [`docs/spec/CAPTIONS.md`](../spec/CAPTIONS.md) §4 |
 | A6 | **只交你负责的文件** / **不跑渲染命令**（渲染由主代理统一调度） | §9 · `AGENTS.md` §7 |
-| A7 | `flush` 之前画完所有线 / `text.clear()`+`upload()`+`comp.draw` / 交叠期不出字 | §3 表 |
+| A7 | `flush` 之前画完所有线 / `text.clear()`+`upload()`+`comp.draw` / 避免溶解时两屏文字重叠（适用条件与处理见 §3） | §3 表 |
 
 ### B 级 · 本片自己的视觉决定（**允许并鼓励自创**，但必须写进 brief）
 
@@ -472,7 +474,7 @@ Build scenes for ONE film: <任务名>. Nothing else.
 2. 事实骨架（单独写到 `tasks/<任务名>/FACTS.md`）：每个会出现在画面上的数字 / 日期 / 引文 + 出处；
    **查不到就写 `— 待确认 —`，不许编、不许推测**
 3. `style`（`name` + `signals` 抓住哪几条辨识信号 + `flipped` 翻掉哪几条俗套，见 `STYLE.md` §3.2）与 `world`（`background` / `camera` / `motif` 全片贯通母题）
-4. `segments` 逐段结构表：每段含 `id`、`role`（`hook|mechanism|data|compare|close|bridge`）、`hero`（具体几何名词，严禁空泛形容词）、`metaphor`（不靠旁白也看得懂的画面）、`motion: { primary, secondary, ambient }`、`peak: { at, what }`、`stateDiff`、`relayTo`、`onscreen`（标注级文字 ≤18 字）、`build: 'custom' | { shot, why }`（**`hook` / `mechanism` / `close` 必须 `'custom'`**）
+4. `segments` 逐段结构表：每段含 `id`、`role`（`hook|mechanism|data|compare|close|bridge`）、`hero`（具体几何名词，严禁空泛形容词）、`metaphor`（不靠旁白也看得懂的画面）、`motion: { primary, secondary, ambient }`、`peak: { at, what }`、`stateDiff`、`relayTo`、`onscreen`（标注级文字 ≤18 字）、`build: 'custom' | { shot, why }`（**`hook` / `mechanism` / `close` 必须 `'custom'`**）。新片还必须在 brief 顶层填 `opening: { version: 1, anomaly: { at, what }, impact: { at, what }, question: { at, what }, promise: { at, what }, payoff: { segment, at, what } }`：前四项绑定 hook，异常/冲击在首秒内、问题/观看收益在前三秒内（不含 3s 端点）；兑现指向存在的段，发生在问题与承诺之后。`at` 为段内秒或合法 cue 锚点，具体校验见 `scripts/lib/brief-lint.mjs` 与 `docs/workflow/OPENING.md`。
 5. `antiList`（≥ 3 条）：这支片子**不要**什么（自拟片头 / 进度条 / 把旁白抄上画面 / 复用上一支的元件…）
 6. 声音方向（sound，可写进 `SCENE-BRIEF.md` 或注释）：声音对标 / 律动（BPM、踩不踩拍）/ 和声 /
    配器（鼓 / 贝斯 / 铺底 / 主奏）/ 能量曲线；

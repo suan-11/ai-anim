@@ -177,3 +177,10 @@
 
 > 复核提示：`out/_staging/eacdw/` 里有 `tree.json`（全树）与 `raw/`（白名单文本）。
 > 需要更多文件时按 `tree.json` 里的路径从 `raw.githubusercontent.com` 拉，别整仓 clone（280MB，其中 vendor 263MB）。
+
+## 落地状态（2026-12-08 订正）
+
+- **结论：§1.E 的 1-39～1-42 已吸收。** 成片扫描见 [qa.mjs](../../scripts/cmd/qa.mjs) 与 [media.mjs](../../scripts/lib/media.mjs) 的 `scanMediaFile` / `classifyMediaScan`；ASS 转义见 [subs.mjs](../../scripts/cmd/subs.mjs)；文字 `blur` 见 [text.js](../../src/core/text.js)（数值为常量，数组随进度变化）；模板检索的 `use` / `energy` / `avoid` 见 [镜头登记](../../src/shots/index.js)。[已完成账本](../archives/history/BACKLOG-done-2026-10.md) §4.5 明确销账四项，不能再按早期对照表立项。
+- **仍开放：** 本文直接拆出的 `1-39～1-42` 无开放项；真实素材裁切仍见 [BACKLOG](../status/BACKLOG.md) `1-30`。外部配方数值的我方标定不能用“代码已实现”替代，相关运动上限 A/B 验证见 `1-33`。真实截图产品片“仍没有范例”及全部 124 篇配方是否已逐项吸收，本轮**未核实**，不新增待办编号。
+- **过期判断（原文行号）：** 29、52、113–115 行“没有整片扫描”与 35 行“无 blur”失效；55、146 行的“11 模板”是历史数量，应以 [当前登记](../../src/shots/index.js) 为准。134–146 行已有的完成说明仍成立。7、178–179 行所指 `out/_staging/eacdw/raw` 当前不存在，本轮无法据此重验上游 266 文件和 124 篇全文；这些外部读数保留为**历史证据，未重新核实**。
+- **引用保护：** [text.js](../../src/core/text.js) 引用本文 §5，[qa.mjs](../../scripts/cmd/qa.mjs) 引用 §3；本轮源码检索未发现本文具体行号引用，**章节出处仍有效，正文不改**。

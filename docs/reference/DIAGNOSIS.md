@@ -5,15 +5,11 @@
 > 与 §4.5 第 4 条（"每个诊断命令必须给出'输出里的词是什么意思' + '看到这个词怎么修'"）。
 > 否则 agent 拿到一个 `flat`，根本不知道该干嘛。
 
-**这张表里的每个词都是从代码里 grep 出来的**，每条带 `文件:行号`（`anim.mjs` 那份是快照，见下一条）+ 函数名。
+**这张表里的每个词都是从代码里 grep 出来的**，每条带代码位置与函数名。
+**行号可能漂移，以 grep 输出词为准。** CLI 已拆分到 `scripts/cmd/*.mjs` 与 `scripts/lib/cli/*.mjs`；旧行号不能当成当前定位。
 判据：把第一列反引号里的原句片段拿去 grep，**必须命中** —— 命不中就说明代码改了，回来登记（见 §4）。
 
-- **行号只对一部分文件可信**：
-  - `src/**`、`tools/**`、`scripts/lib/shake.mjs` 的行号**是准的**（写表这一轮它们没被改）。
-  - `scripts/anim.mjs` 的行号**只当方向**：写表期间它正在被并行重写，同一小时内 4090 → 4535 → 3965 → 4550 行
-    （`docs/status/BACKLOG.md` 1-19 的收尾提交 `9693291` / `afccab1` / `5432cf6` 就在这一轮）。
-  - 所以**以第一列引号里的原句为准**（§7 有现成 grep 配方）；`anim.mjs` 的行还都标了**函数名**
-    （`cmdCheck` / `cmdVideo` / `scanScenes` …）—— **函数名比行号稳**，重构之后也还在。
+- **定位先看输出词与函数名**：已核实的 CLI 出处指向拆分后的模块；其余行号保留为历史快照，不能据此断言当前代码位置（§7 有现成 grep 配方）。
 - 第三列**只给动作**：一条命令 / 一个文档章节号 / 一处代码位置。查到词就照做，不必回去猜病因。
 
 ---
@@ -24,62 +20,62 @@
 
 | 输出词 | 含义（什么情况下会看到它） | 修法 |
 |---|---|---|
-| `✗ 有 N 个问题（另有 N 项**没跑**，见上面的 skipped）`<br>`scripts/anim.mjs` 的 `checkVerdictLine()`（`grep -n 'function checkVerdictLine'`） | `check` 的收尾结论行，N 件事没通过；括号里是"没验过"的项数 | 往上翻 `←` 开头的行 —— 每一条都点名了段名 / 时刻 / 判据；改完重跑 `node scripts/anim.mjs check <任务>`。退出码 1 |
+| `✗ 有 N 个问题（另有 N 项**没跑**，见上面的 skipped）`<br>`scripts/lib/cli/gates.mjs` 的 `checkVerdictLine()`（`grep -n 'function checkVerdictLine'`） | `check` 的收尾结论行，N 件事没通过；括号里是"没验过"的项数 | 往上翻 `←` 开头的行 —— 每一条都点名了段名 / 时刻 / 判据；改完重跑 `node scripts/anim.mjs check <任务>`。退出码 1 |
 | `✓ 没有发现问题（skipped: 无）（单子帧与多子帧两条路径都验过了）`<br>同上 + `cmdCheck` 的收尾 `log` | 收尾结论行，全部通过，且没有任何一项被跳过 | 这才叫过。接着走 `AGENTS.md` §10 的清单（`still` 抽帧 + 真的用 Read 看图） |
-| `skipped: 无（这次体检的每一项审计都真的跑了）`<br>`scripts/anim.mjs` 的 `formatSkipped()` | ✅ **唯一的"确实全跑了"**。这一段**永远出现**（哪怕没跳过）—— 否则"确实全跑了"和"这段整个没执行"在输出里长得一样（BACKLOG 1-19） | 无（这是正面的） |
-| `skipped: N 项没跑 —— 这些地方**没有验过**，不要当成通过：` + `  · <是什么没跑>[ ×N]：<为什么>` + `  （想让"有跳过"变成非零退出：加 --strict —— 默认不改退出码，见 docs/status/BACKLOG.md 1-19）`<br>`scripts/anim.mjs` 的 `formatSkipped()` / `pushSkipped()` | ⚠ **"空 ≠ 干净"**：背景守门 / 旁白复述 / 多子帧路径 / 非有限值扫描 任一项没跑成，都进这一段。同一件事失败多次会聚合成 `×N` 一行 | **不许当成通过**：逐条按 `why` 修（页面失联 / 工具退出码 2 / 子进程起不来…），修完重跑；要把它当门就加 `--strict`（默认不改退出码，回归清单依赖这一点） |
-| `✗ 有 N 个问题（另有 M 项**没跑**，见上面的 skipped）`（`--strict` 下"有跳过"也算失败）<br>`scripts/anim.mjs` 的 `checkVerdictLine()` + `--strict` 分支 | 你加了 `--strict` 且有 skipped ⇒ 退出码 1 | 要么把 skipped 清掉（多半是页面/工具没跑成），要么去掉 `--strict` 并**在报告里写明哪一项没验** |
-| `镜头模板依赖：这支任务没有用到 src/shots/ 的模板（静态扫了 N 个文件；只认 shot('名字') 与 { type: '名字' } 两种字面量写法）—— 这一项**没有可查的对象**，不是"依赖都对"`<br>`scripts/anim.mjs` 的 `shotDependencyReport()`（`cmdCheck`，在 `openSession` **之前**打印，所以它在输出最开头） | 任务里一个镜头模板都没用到 ⇒ 这一项**没有可查的对象** —— 它**不是**"依赖都满足"（「空 ≠ 干净」的第二个面，见 §3） | 无事可修（这是"没验"的声明）。若你**以为**用了模板，那是扫描没认出来：它只认 `shot('名字')` 与 `{ type: '名字' }` 两种字面量写法 |
-| `镜头模板依赖：扫了 N 个文件，用到 M 个模板（a / b）` + `  <模板> 需要 music + analyze    <file>:<line>` + `  <模板>：没有声明任何依赖（requires: []）`<br>`scripts/anim.mjs` 的 `shotDependencyReport()` | 正常那一档：谁需要什么、在**哪个文件哪一行**用到。`requires: []` 的模板不需要任何前置 | 无事。要改依赖就改模板自己的 `spec.requires`（看某个模板：`node scripts/anim.mjs shots <名字> --json`；契约：`docs/spec/ENGINE.md` §14.9） |
-| `  ✓ 声明的依赖都满足（music = … · analyze = …）` / `  ✓ 能查的那几条依赖都满足（…）`<br>`scripts/anim.mjs` 的 `shotDependencyReport()`（源码里是**同一个模板串**：`` ✓ ${ungated.length ? '能查的那几条依赖' : '声明的依赖'}都满足 ``，所以 grep 要搜 `都满足`） | 已接线的依赖（当前是 `music` / `analyze`）都满足。⚠ 有没接线的令牌时它会说"**能查的那几条**"，别读成"全都满足" | 无事；下一行还会列出没接线的令牌（见下一条） |
-| `⚠ 镜头模板声明的依赖有 N 项没满足（X 项是**画面不可能是对的**硬问题，Y 项是"这一步还没跑"）：` + `  ✗ [<file>:<line>] <message>` + `  → <fix>`<br>`scripts/anim.mjs` 的 `shotDependencyReport()` / `shotDependencyIssues()` | 模板声明的前置没满足。两档严重性：**硬问题进 `errs`（退出码 1）**；"这一步还没跑"进 `skipped`（默认不改退出码） | 照 `→` 那行的命令做。典型两条：`模板 "wave" 读 ctx.music…但这支任务**没有配 audio**…引擎给场景的是 SILENT（空音乐），这一段的画面只能是黑的` ⇒ `task.config.mjs` 加 `audio: './audio/xxx.mp3'` 再 `analyze`；`模板 "grid" 读音频包络，但还没有**预计算**的音频分析数据…` ⇒ `node scripts/anim.mjs analyze <任务>` |
-| `  · 'under' 是**时间线层**的依赖（交叠够不够），这一步判不准 —— 它在时间线展开之后由**段级审计**查（2026-10-16 接线，BACKLOG 头部 ②），见下面「依赖 under」那一段；那一段没有出现就是**没验**（docs/spec/ENGINE.md §14.9 读法 3）`<br>`scripts/anim.mjs` 的 `shotDependencyReport()`（`SHOT_DEP_GATED` 之外、但属于「换到别处查」的令牌 —— 当前是 `under`） | 「空 ≠ 干净」的第三个面（**2026-10-16 起它换了一种形态**）：这个令牌**不在这两步里**查，所以它既不进 `errs` 也不进 `skipped`（对每个用 `whip` 的任务都一样，塞进 skipped 会让 `--strict` 永远红、把真正的"这次没跑"淹掉）。⚠ 但它**已经接线了** —— 说成"还没接线"是假话，说成"验过了"也是假话 | 往下看 `check` 输出里紧跟的「依赖 under」那一段（那就是它的判据）；只挑一段看（`--only`）时它必然报"没判"—— 那是**没验**，不是通过 |
-| `  （--only x 只挑了几段试渲染；这一项是**整个任务**范围的静态扫描）`<br>`scripts/anim.mjs` 的 `shotDependencyReport()` | 你加了 `--only` ⇒ 依赖校验**没有**跟着缩小范围（它永远是全任务静态扫描） | 无（说明行）。这一项的可信度不受 `--only` 影响，试渲染那部分才是缩小的 |
-| `  （依赖来自模板自己的 spec.requires —— 看某个模板：node scripts/anim.mjs shots <名字> --json；契约：docs/spec/ENGINE.md §14.9）`<br>`scripts/anim.mjs` 的 `shotDependencyReport()` | 这一段的收尾指路 | 照它查：`node scripts/anim.mjs shots <名字> --json`；契约在 `docs/spec/ENGINE.md` §14.9 |
-| `（镜头模板依赖校验没跑成：…）`<br>`scripts/anim.mjs` 的 `cmdCheck`（catch 分支，同时 `pushSkipped(SHOT_DEP_WHAT, …)`） | ⚠ 这一项**没跑成**（静态扫描起不来）—— 「空 ≠ 干净」：不许把"没报错"读成"依赖都对" | 看括号里的原因；`skipped:` 段里也会有一条 `镜头模板依赖（spec.requires）：静态扫描起不来：…` |
-| `← ⚠ 非有限值：NaN n / Inf n / 量级>5e4 n 像素（首个坏像素 x=… y=…，kind）`<br>`scripts/anim.mjs` 的 `nonFiniteLine()`（`check` 与**出片路径**共用这一条，见 §1.5） | 某段某时刻的**浮点读回**里出现了 NaN / ±Inf / 巨值。8bit 读回和 `stats()` 都分不出它，所以这一条是直接读浮点缓冲点名的 | 先看紧跟的两行提示：最常见来源是**相机 uniform 全 0**（`cam3Uniforms` 字段名写错）与 `pow(0, 负数)`；raymarch 用 `node tools/probe-raymarch.mjs` 复现。见 `AGENTS.md` §5.5 末条 |
-| `这是「整屏白 / 单帧白多帧黑」的一类根因：shader 里除了 0、开了 normalize(0)` + `（多半是相机 uniform 全 0）或 pow(0, 负数）。见 node tools/probe-raymarch.mjs`<br>`scripts/anim.mjs` 的 `nonFiniteWhy()`（`check` 与出片路径共用） | 上面那条非有限值的解释行 | 同上；这条同时在说"别去查累加 bug，先修非有限值"。**出片路径（`video` / `shot`）也会打这两行** —— 读法与修法一字不差，见 §1.5 |
-| `← 几乎是全黑，场景可能没画东西`<br>`scripts/cmd/check.mjs:1204`（`cmdCheck`） | 采样点平均亮度 `mean < 0.004` | 这一段没铺背景或没画东西：`cut(shot, { world: 'auto' })` 让引擎铺底，或自己在 `render` 开头 `gl.clear` + 画一次全屏 Pass。看图：`node scripts/anim.mjs still <任务> -t <该时刻> --only <段>` |
-| `← ⚠ 过曝（>0.99 占 x%，死白 y%）`<br>`scripts/cmd/check.mjs:1208`（`cmdCheck`） | 多子帧路径下亮度顶到 0.99 以上的像素 >20%，或死白 >15% | 先降 `exposure`（1 = 不变）、或换 `tonemap: 'agx'`（配 `exposure: 0.75`）；只有"信号色"才允许去泛光。参数方向见 `AGENTS.md` §5 的后处理表 |
-| `← ⚠ 两条路径不一致（N×）：这是运动模糊求平均/累加的问题`<br>`scripts/cmd/check.mjs:1218`（`cmdCheck`） | 同一时刻"单子帧"与"多子帧"的平均亮度差超过 1.3× | 先看下一行那条"但这一帧同时有非有限值"—— 有就先修它；没有才是真的累加 bug，用 `node scripts/anim.mjs dumpframe <任务> -t <时刻> --samples 2` 对照两条路 |
-| `⚠ 但这一帧同时有非有限值 —— 先修那个`<br>`scripts/cmd/check.mjs:1222`（`cmdCheck`） | 上一条的方向纠正：累加 pass 会丢掉 NaN/Inf ⇒ "单帧白、多帧黑" | 按非有限值那条修（相机 uniform / 除 0 / `pow(0,负数)`），别去查运动模糊 |
-| `← ⚠ 段内亮度不均（lo → hi）：查入场的头 1 秒和收尾`<br>`scripts/cmd/check.mjs:1233`（`cmdCheck`） | 同一段三个采样点里最低 `mean < 0.02` 而最高 `> 0.06` —— 一个亮点能把单点判据顶过去，所以要三点一起看 | 查这一段**入场头 1 秒**与**收尾**：是不是文字还没出来 / 已经淡掉了。`still -t` 抽这三个时刻的图看 |
-| `⚠ 背景守门：N/M 个交叠段**没有铺满整帧的背景**`<br>`scripts/cmd/check.mjs:1014`（`cmdCheck`） | 声明了 `handlesTransition` 或 `world` 的交叠段，整帧覆盖绘制次数为 0 ⇒ 那一段的底是纯黑，而亮度统计抓不到 | 三选一（下一行就是原文）：① `render` 开头画一次全屏背景；② 时间线写 `cut(shot, { world: 'auto' })`；③ 刻意不铺底就显式写 `world: false` |
-| `[id] t=…s  整帧覆盖绘制 N 次（本帧总绘制 M 次），声明了 handlesTransition`<br>`scripts/cmd/check.mjs:1016` | 背景守门的明细行：点名是哪一段、哪个时刻 | 用 `node scripts/anim.mjs audit <任务>` 看这一段在交叠期到底画了什么；`--debug` 会打出每次整帧覆盖的来源 |
-| `背景守门：N 个交叠段都铺满了整帧背景（其中 K 段声明了转场/共享背景）`<br>`scripts/cmd/check.mjs:982` | 背景守门**通过** | 无事。`AGENTS.md` §10.1 要求这一行出现在交付前的 `check` 里 |
-| `⚠ 场景在渲染时抛异常：N 帧`<br>`scripts/cmd/check.mjs:1448`（`cmdCheck`） | 渲染期（不是装载期）场景抛异常 —— 这是**硬失败**，不是附注 | 下面几行是异常首行；复现用 `still --only <段> -t <时刻>` 看图（那些帧是错帧卡片）。历史上 beast 那轮三次采样全绿就是漏了这条 |
+| `skipped: 无（这次体检的每一项审计都真的跑了）`<br>`scripts/lib/cli/gates.mjs` 的 `formatSkipped()` | ✅ **唯一的"确实全跑了"**。这一段**永远出现**（哪怕没跳过）—— 否则"确实全跑了"和"这段整个没执行"在输出里长得一样（BACKLOG 1-19） | 无（这是正面的） |
+| `skipped: N 项没跑 —— 这些地方**没有验过**，不要当成通过：` + `  · <是什么没跑>[ ×N]：<为什么>` + `  （想让"有跳过"变成非零退出：加 --strict —— 默认不改退出码，见 docs/status/BACKLOG.md 1-19）`<br>`scripts/lib/cli/gates.mjs` 的 `formatSkipped()` / `pushSkipped()` | ⚠ **"空 ≠ 干净"**：背景守门 / 旁白复述 / 多子帧路径 / 非有限值扫描 任一项没跑成，都进这一段。同一件事失败多次会聚合成 `×N` 一行 | **不许当成通过**：逐条按 `why` 修（页面失联 / 工具退出码 2 / 子进程起不来…），修完重跑；要把它当门就加 `--strict`（默认不改退出码，回归清单依赖这一点） |
+| `✗ 有 N 个问题（另有 M 项**没跑**，见上面的 skipped）`（`--strict` 下"有跳过"也算失败）<br>`scripts/lib/cli/gates.mjs` 的 `checkVerdictLine()` + `--strict` 分支 | 你加了 `--strict` 且有 skipped ⇒ 退出码 1 | 要么把 skipped 清掉（多半是页面/工具没跑成），要么去掉 `--strict` 并**在报告里写明哪一项没验** |
+| `镜头模板依赖：这支任务没有用到 src/shots/ 的模板（静态扫了 N 个文件；只认 shot('名字') 与 { type: '名字' } 两种字面量写法）—— 这一项**没有可查的对象**，不是"依赖都对"`<br>`scripts/cmd/check.mjs` 的 `shotDependencyReport()`（`cmdCheck`，在 `openSession` **之前**打印，所以它在输出最开头） | 任务里一个镜头模板都没用到 ⇒ 这一项**没有可查的对象** —— 它**不是**"依赖都满足"（「空 ≠ 干净」的第二个面，见 §3） | 无事可修（这是"没验"的声明）。若你**以为**用了模板，那是扫描没认出来：它只认 `shot('名字')` 与 `{ type: '名字' }` 两种字面量写法 |
+| `镜头模板依赖：扫了 N 个文件，用到 M 个模板（a / b）` + `  <模板> 需要 music + analyze    <file>:<line>` + `  <模板>：没有声明任何依赖（requires: []）`<br>`scripts/cmd/check.mjs` 的 `shotDependencyReport()` | 正常那一档：谁需要什么、在**哪个文件哪一行**用到。`requires: []` 的模板不需要任何前置 | 无事。要改依赖就改模板自己的 `spec.requires`（看某个模板：`node scripts/anim.mjs shots <名字> --json`；契约：`docs/spec/ENGINE.md` §14.9） |
+| `  ✓ 声明的依赖都满足（music = … · analyze = …）` / `  ✓ 能查的那几条依赖都满足（…）`<br>`scripts/cmd/check.mjs` 的 `shotDependencyReport()`（源码里是**同一个模板串**：`` ✓ ${ungated.length ? '能查的那几条依赖' : '声明的依赖'}都满足 ``，所以 grep 要搜 `都满足`） | 已接线的依赖（当前是 `music` / `analyze`）都满足。⚠ 有没接线的令牌时它会说"**能查的那几条**"，别读成"全都满足" | 无事；下一行还会列出没接线的令牌（见下一条） |
+| `⚠ 镜头模板声明的依赖有 N 项没满足（X 项是**画面不可能是对的**硬问题，Y 项是"这一步还没跑"）：` + `  ✗ [<file>:<line>] <message>` + `  → <fix>`<br>`scripts/cmd/check.mjs` 的 `shotDependencyReport()` / `shotDependencyIssues()` | 模板声明的前置没满足。两档严重性：**硬问题进 `errs`（退出码 1）**；"这一步还没跑"进 `skipped`（默认不改退出码） | 照 `→` 那行的命令做。典型两条：`模板 "wave" 读 ctx.music…但这支任务**没有配 audio**…引擎给场景的是 SILENT（空音乐），这一段的画面只能是黑的` ⇒ `task.config.mjs` 加 `audio: './audio/xxx.mp3'` 再 `analyze`；`模板 "grid" 读音频包络，但还没有**预计算**的音频分析数据…` ⇒ `node scripts/anim.mjs analyze <任务>` |
+| `  · 'under' 是**时间线层**的依赖（交叠够不够），这一步判不准 —— 它在时间线展开之后由**段级审计**查（2026-10-16 接线，BACKLOG 头部 ②），见下面「依赖 under」那一段；那一段没有出现就是**没验**（docs/spec/ENGINE.md §14.9 读法 3）`<br>`scripts/cmd/check.mjs` 的 `shotDependencyReport()`（`SHOT_DEP_GATED` 之外、但属于「换到别处查」的令牌 —— 当前是 `under`） | 「空 ≠ 干净」的第三个面（**2026-10-16 起它换了一种形态**）：这个令牌**不在这两步里**查，所以它既不进 `errs` 也不进 `skipped`（对每个用 `whip` 的任务都一样，塞进 skipped 会让 `--strict` 永远红、把真正的"这次没跑"淹掉）。⚠ 但它**已经接线了** —— 说成"还没接线"是假话，说成"验过了"也是假话 | 往下看 `check` 输出里紧跟的「依赖 under」那一段（那就是它的判据）；只挑一段看（`--only`）时它必然报"没判"—— 那是**没验**，不是通过 |
+| `  （--only x 只挑了几段试渲染；这一项是**整个任务**范围的静态扫描）`<br>`scripts/cmd/check.mjs` 的 `shotDependencyReport()` | 你加了 `--only` ⇒ 依赖校验**没有**跟着缩小范围（它永远是全任务静态扫描） | 无（说明行）。这一项的可信度不受 `--only` 影响，试渲染那部分才是缩小的 |
+| `  （依赖来自模板自己的 spec.requires —— 看某个模板：node scripts/anim.mjs shots <名字> --json；契约：docs/spec/ENGINE.md §14.9）`<br>`scripts/cmd/check.mjs` 的 `shotDependencyReport()` | 这一段的收尾指路 | 照它查：`node scripts/anim.mjs shots <名字> --json`；契约在 `docs/spec/ENGINE.md` §14.9 |
+| `（镜头模板依赖校验没跑成：…）`<br>`scripts/cmd/check.mjs` 的 `cmdCheck`（catch 分支，同时 `pushSkipped(SHOT_DEP_WHAT, …)`） | ⚠ 这一项**没跑成**（静态扫描起不来）—— 「空 ≠ 干净」：不许把"没报错"读成"依赖都对" | 看括号里的原因；`skipped:` 段里也会有一条 `镜头模板依赖（spec.requires）：静态扫描起不来：…` |
+| `← ⚠ 非有限值：NaN n / Inf n / 量级>5e4 n 像素（首个坏像素 x=… y=…，kind）`<br>`scripts/cmd/video.mjs` 的 `nonFiniteLine()`（`check` 与**出片路径**共用这一条，见 §1.5） | 某段某时刻的**浮点读回**里出现了 NaN / ±Inf / 巨值。8bit 读回和 `stats()` 都分不出它，所以这一条是直接读浮点缓冲点名的 | 先看紧跟的两行提示：最常见来源是**相机 uniform 全 0**（`cam3Uniforms` 字段名写错）与 `pow(0, 负数)`；raymarch 用 `node tools/probe-raymarch.mjs` 复现。见 `AGENTS.md` §5.5 末条 |
+| `这是「整屏白 / 单帧白多帧黑」的一类根因：shader 里除了 0、开了 normalize(0)` + `（多半是相机 uniform 全 0）或 pow(0, 负数）。见 node tools/probe-raymarch.mjs`<br>`scripts/cmd/video.mjs` 的 `nonFiniteWhy()`（`check` 与出片路径共用） | 上面那条非有限值的解释行 | 同上；这条同时在说"别去查累加 bug，先修非有限值"。**出片路径（`video` / `shot`）也会打这两行** —— 读法与修法一字不差，见 §1.5 |
+| `← 几乎是全黑，场景可能没画东西`<br>`scripts/cmd/check.mjs:1465`（`cmdCheck`） | 采样点平均亮度 `mean < 0.004` | 这一段没铺背景或没画东西：`cut(shot, { world: 'auto' })` 让引擎铺底，或自己在 `render` 开头 `gl.clear` + 画一次全屏 Pass。看图：`node scripts/anim.mjs still <任务> -t <该时刻> --only <段>` |
+| `← ⚠ 过曝（>0.99 占 x%，死白 y%）`<br>`scripts/cmd/check.mjs:1473`（`cmdCheck`） | 多子帧路径下亮度顶到 0.99 以上的像素 >20%，或死白 >15% | 先降 `exposure`（1 = 不变）、或换 `tonemap: 'agx'`（配 `exposure: 0.75`）；只有"信号色"才允许去泛光。参数方向见 `AGENTS.md` §5 的后处理表 |
+| `← ⚠ 两条路径不一致（N×）：这是运动模糊求平均/累加的问题`<br>`scripts/cmd/check.mjs:1481`（`cmdCheck`） | 同一时刻"单子帧"与"多子帧"的平均亮度差超过 1.3× | 先看下一行那条"但这一帧同时有非有限值"—— 有就先修它；没有才是真的累加 bug，用 `node scripts/anim.mjs dumpframe <任务> -t <时刻> --samples 2` 对照两条路 |
+| `⚠ 但这一帧同时有非有限值 —— 先修那个`<br>`scripts/cmd/check.mjs:1485`（`cmdCheck`） | 上一条的方向纠正：累加 pass 会丢掉 NaN/Inf ⇒ "单帧白、多帧黑" | 按非有限值那条修（相机 uniform / 除 0 / `pow(0,负数)`），别去查运动模糊 |
+| `← ⚠ 段内亮度不均（lo → hi）：查入场的头 1 秒和收尾`<br>`scripts/cmd/check.mjs:1497`（`cmdCheck`） | 同一段三个采样点里最低 `mean < 0.02` 而最高 `> 0.06` —— 一个亮点能把单点判据顶过去，所以要三点一起看 | 查这一段**入场头 1 秒**与**收尾**：是不是文字还没出来 / 已经淡掉了。`still -t` 抽这三个时刻的图看 |
+| `⚠ 背景守门：N/M 个交叠段**没有铺满整帧的背景**`<br>`scripts/cmd/check.mjs:1270`（`cmdCheck`） | 声明了 `handlesTransition` 或 `world` 的交叠段，整帧覆盖绘制次数为 0 ⇒ 那一段的底是纯黑，而亮度统计抓不到 | 三选一（下一行就是原文）：① `render` 开头画一次全屏背景；② 时间线写 `cut(shot, { world: 'auto' })`；③ 刻意不铺底就显式写 `world: false` |
+| `[id] t=…s  整帧覆盖绘制 N 次（本帧总绘制 M 次），声明了 handlesTransition`<br>`scripts/cmd/check.mjs:1272` | 背景守门的明细行：点名是哪一段、哪个时刻 | 用 `node scripts/anim.mjs audit <任务>` 看这一段在交叠期到底画了什么；`--debug` 会打出每次整帧覆盖的来源 |
+| `背景守门：N 个交叠段在**交叠窗中点**都铺满了整帧背景（窗后中点只做读数，不判）（其中 K 段声明了转场/共享背景）`<br>`scripts/cmd/check.mjs:1281` | 背景守门**通过** | 无事。`AGENTS.md` §10.1 要求这一行出现在交付前的 `check` 里 |
+| `⚠ 场景在渲染时抛异常：N 帧`<br>`scripts/cmd/check.mjs:1757`（`cmdCheck`） | 渲染期（不是装载期）场景抛异常 —— 这是**硬失败**，不是附注 | 下面几行是异常首行；复现用 `still --only <段> -t <时刻>` 看图（那些帧是错帧卡片）。历史上 beast 那轮三次采样全绿就是漏了这条 |
 | `⚠ 时间线有空档（这些时间段会渲染成黑色）`<br>`scripts/lib/cli/gates.mjs:304`（`reportErrors`） | 两段之间有时间没被任何段覆盖 | 补段或改 `dur` / `at`；用 `cut(scene, { dur: { beat: 16 } })` 之类让时间线自己排。判据的实现在 `src/core/engine.js:339`（`没有场景（会渲染成黑）`） |
 | `⚠ 有错误：`<br>`scripts/lib/cli/gates.mjs:300`（`reportErrors`） | 装载期的问题清单（时间线重叠顺序、`end <= start`、场景没加载成功…） | 逐条读；实现在 `src/core/engine.js:326` 的 `validate()`（`场景没加载成功` / `只有 …s，不到一帧` / `起点比上一段还早`） |
-| `⚠ 画面文字在复述旁白 —— 同屏两套完整句子就是观众说的"两条字幕"`<br>`scripts/cmd/check.mjs:430`（`cmdCheck`） | `lint-narration-dup` 报了命中（`check` **只 warn 不 fail**，见 `:1144`） | 画面文字只留标注（名词 / 数字 / 单位 / 出处）；句子交给旁白与字幕（`docs/spec/CAPTIONS.md`）。交付前必须跑到零命中：`node tools/lint-narration-dup.mjs <任务>` |
-| `画面只留标注（名词 / 数字 / 单位 / 出处），句子交给旁白与字幕；见 docs/spec/CAPTIONS.md`<br>`scripts/cmd/check.mjs:432` | 上一条的修法提示行 | 按它做；`docs/spec/CAPTIONS.md` 是这一层的规格 |
-| `⚠ lint-narration-dup 没跑成：…`<br>`scripts/cmd/check.mjs:441` | 那个工具以退出码 2 退出（工具自己出错），**不是"没命中"** | 单独跑一遍看它为什么失败；这条不改变退出码（1-19 之后会进 `skipped:` 段） |
-| `（旁白复述检查跳过：…）`<br>`scripts/cmd/check.mjs:452` | 子进程起不来（受限沙箱 EPERM / 超时）⇒ **这一项没验** | 在有权限的环境里单独跑 `node tools/lint-narration-dup.mjs <任务>`；别把它读成"干净" |
-| `一支片子有 N 句旁白，但**没开字幕层**`<br>`scripts/cmd/check.mjs:950` | 有旁白表但 `captions` 没开 ⇒ 观众看不到语音字幕 | `task.config.mjs` 加一行 `captions: true`（`docs/spec/CAPTIONS.md`）；开了之后**别再烧一遍 `.ass`** |
-| `⚠ N 句字幕**跨越了场景切换**（规范要求字幕不得跨 scene change）`<br>`scripts/cmd/check.mjs:973`（`cmdCheck`） | 某句说完 + 停留时间超过了它所在段的结束（Netflix 计时文本规范） | 让这句说早一点 / 说短一点，或把这一段放长 —— **段长本来就该由旁白决定**（`docs/spec/NARRATION.md`）。片段尾最后一句豁免 |
-| `⚠ …`（`ctx.warnings` 原样打印）<br>`scripts/cmd/check.mjs:1239` | 场景/kit 自己攒的警告。最典型的是 `"x"（x=…, y=…, 字号 …）压进了**字幕保留带**`（`src/kit/bands.js:106`） | 把那个面板 / 计量条移出字幕保留带（默认顶部居中 y 40–104，见 `docs/spec/CAPTIONS.md` 与 `src/kit/bands.js`）；保留带是留给引擎字幕的保留区 |
-| `--quick：每段只采 50% 一个点、只跑单子帧（冒烟用；完整体检请去掉 --quick）`<br>`scripts/cmd/check.mjs:1117` | 你加了 `--quick` ⇒ 这次**没看**多子帧路径、也没看入场头 1 秒 | 冒烟可以，**别拿它当交付判据**；交付前去掉 `--quick` 再跑一次 |
-| `每段：15% / 50% / 85% 三个点，各测单子帧与多子帧（成片走的路径）`<br>`scripts/cmd/check.mjs:1118` | 完整 `check` 的采样口径（默认） | 无（这是说明行）。它告诉你"三个点都过了"才算过 |
-| `分辨率 W×H×scale @fps  时长 X.XXs  N 段  bpm B`<br>`scripts/cmd/check.mjs:878` | `check` 的开头汇总 | 一眼核对"片长/段数"对不对 —— 伪时间线（12 段 × 默认 4s = 48s）就是在这里露馅的 |
-| `GPU: …` / `⚠ unmasked renderer 不可用…` / `⚠ 无法渲染到浮点纹理：本引擎需要 EXT_color_buffer_float（HDR 渲染）`<br>`scripts/cmd/gpu.mjs:25` `:1100` `:1102`（`cmdGpu`） | GPU 信息行；后两条是环境能力缺失 | 浮点纹理缺失 = 这台机器的 WebGL2 不能跑 HDR 渲染，换机器 / 换 `--gpu high`；见 `docs/reference/PERF.md` §2① |
-| `时间线（段名 / 时长 / 起止）`<br>`scripts/cmd/check.mjs:882` | 段名 + 时长摊开打印 | 段名就是 `--only` / HUD / 报错用的名字；写错时间线时在这一段就能看出来 |
-| `音频：…`<br>`scripts/cmd/check.mjs:893` | 说清"节拍是从哪条轨测的" | 分轨写法里没有 `music` 会有提醒（`:2967`）—— 节拍会被旁白带偏，补上 music 轨再 `analyze` |
-| `风格：<名字>（…）· 背景母题 …`<br>`scripts/cmd/check.mjs:942` | 这支片子实际用的风格包 | 风格由内容决定；连做两支同题材时是否换脸是**建议**（`docs/spec/STYLE.md` §6 纪律二） |
-| `字幕：引擎字幕层已开 · 保留带 y … / x … · 说完再留 Xs`<br>`scripts/cmd/check.mjs:947` | 字幕层开着，并给出保留带坐标 | 画面元素别进保留带（见上面 `压进了**字幕保留带**` 那条） |
-| `单帧 0.123  多子帧 0.456（24 子帧）`<br>`scripts/cmd/check.mjs:1168` | 每个采样点的两个亮度读数 | 两者应当接近；差得多就是上面"两条路径不一致"那条 |
-| `试渲染 N 段 × 3 个点 × 2 条路径（共 M 帧）用了 X.Xs`<br>`scripts/cmd/check.mjs:1237` | 体检花了多久（`check` 是**真渲染**，不是静态分析） | 无（预算参考）。填充重的片子用 `--only` 缩小范围 |
-| `浏览器控制台：`<br>`scripts/cmd/check.mjs:1454` | 页面里的 console 输出（含 `[pageerror]`） | `[pageerror]` 一律算失败（`:1417`）；场景里的 TypeError 会先在这里露出来 |
-| `✓ 接触表 out/<任务>/check/contact.png`<br>`scripts/cmd/check.mjs:1473` | `check --sheet` 出的接触表 | 用 Read 工具打开那张图看全片；或用 `sheet` 单独出 |
+| `⚠ 画面文字在复述旁白 —— 同屏两套完整句子就是观众说的"两条字幕"`<br>`scripts/cmd/check.mjs:531`（`cmdCheck`） | `lint-narration-dup` 报了命中（默认只 warn；`--strict` 下进错误清单，见 `scripts/cmd/check.mjs:538`） | 画面文字只留标注（名词 / 数字 / 单位 / 出处）；句子交给旁白与字幕（`docs/spec/CAPTIONS.md`）。交付前必须跑到零命中：`node tools/lint-narration-dup.mjs <任务>` |
+| `画面只留标注（名词 / 数字 / 单位 / 出处），句子交给旁白与字幕；见 docs/spec/CAPTIONS.md`<br>`scripts/cmd/check.mjs:533` | 上一条的修法提示行 | 按它做；`docs/spec/CAPTIONS.md` 是这一层的规格 |
+| `⚠ lint-narration-dup 没跑成：…`<br>`scripts/cmd/check.mjs:543` | 那个工具以退出码 2 退出（工具自己出错），**不是"没命中"** | 单独跑一遍看它为什么失败；这条不改变退出码（1-19 之后会进 `skipped:` 段） |
+| `（旁白复述检查跳过：…）`<br>`scripts/cmd/check.mjs:554` | 子进程起不来（受限沙箱 EPERM / 超时）⇒ **这一项没验** | 在有权限的环境里单独跑 `node tools/lint-narration-dup.mjs <任务>`；别把它读成"干净" |
+| `一支片子有 N 句旁白，但**没开字幕层**`<br>`scripts/cmd/check.mjs:1165` | 有旁白表但 `captions` 没开 ⇒ 观众看不到语音字幕 | `task.config.mjs` 加一行 `captions: true`（`docs/spec/CAPTIONS.md`）；开了之后**别再烧一遍 `.ass`** |
+| `⚠ N 句字幕**跨越了场景切换**（规范要求字幕不得跨 scene change）`<br>`scripts/cmd/check.mjs:1190`（`cmdCheck`） | 某句说完 + 停留时间超过了它所在段的结束（Netflix 计时文本规范） | 让这句说早一点 / 说短一点，或把这一段放长 —— **段长本来就该由旁白决定**（`docs/spec/NARRATION.md`）。片段尾最后一句豁免 |
+| `⚠ …`（`ctx.warnings` 原样打印）<br>`scripts/cmd/check.mjs:1513` | 场景/kit 自己攒的警告。最典型的是 `"x"（x=…, y=…, 字号 …）压进了**字幕保留带**`（`src/kit/bands.js:106`） | 把那个面板 / 计量条移出字幕保留带（默认顶部居中 y 40–104，见 `docs/spec/CAPTIONS.md` 与 `src/kit/bands.js`）；保留带是留给引擎字幕的保留区 |
+| `--quick：每段只采 50% 一个点、只跑单子帧（冒烟用；完整体检请去掉 --quick）`<br>`scripts/cmd/check.mjs:1375` | 你加了 `--quick` ⇒ 这次**没看**多子帧路径、也没看入场头 1 秒 | 冒烟可以，**别拿它当交付判据**；交付前去掉 `--quick` 再跑一次 |
+| `每段：15% / 50% / 85% 三个点，各测单子帧与多子帧（成片走的路径）`<br>`scripts/cmd/check.mjs:1376` | 完整 `check` 的采样口径（默认） | 无（这是说明行）。它告诉你"三个点都过了"才算过 |
+| `分辨率 W×H×scale @fps  时长 X.XXs  N 段  bpm B`<br>`scripts/cmd/check.mjs:1062` | `check` 的开头汇总 | 一眼核对"片长/段数"对不对 —— 伪时间线（12 段 × 默认 4s = 48s）就是在这里露馅的 |
+| `GPU: …` / `⚠ unmasked renderer 不可用…` / `⚠ 无法渲染到浮点纹理：本引擎需要 EXT_color_buffer_float（HDR 渲染）`<br>`scripts/cmd/gpu.mjs:15` `:25` `:27`（`cmdGpu`） | GPU 信息行；后两条是环境能力缺失 | 浮点纹理缺失 = 这台机器的 WebGL2 不能跑 HDR 渲染，换机器 / 换 `--gpu high`；见 `docs/reference/PERF.md` §2① |
+| `时间线（段名 / 时长 / 起止）`<br>`scripts/cmd/check.mjs:1066` | 段名 + 时长摊开打印 | 段名就是 `--only` / HUD / 报错用的名字；写错时间线时在这一段就能看出来 |
+| `音频：…`<br>`scripts/cmd/check.mjs:1107` | 说清"节拍是从哪条轨测的" | 分轨写法里没有 `music` 会有提醒（`scripts/lib/cli/audio.mjs:86`）—— 节拍会被旁白带偏，补上 music 轨再 `analyze` |
+| `风格：<名字>（…）· 背景母题 …`<br>`scripts/cmd/check.mjs:1157` | 这支片子实际用的风格包 | 风格由内容决定；连做两支同题材时是否换脸是**建议**（`docs/spec/STYLE.md` §6 纪律二） |
+| `字幕：引擎字幕层已开 · 保留带 y … / x … · 说完再留 Xs`<br>`scripts/cmd/check.mjs:1162` | 字幕层开着，并给出保留带坐标 | 画面元素别进保留带（见上面 `压进了**字幕保留带**` 那条） |
+| `单帧 0.123  多子帧 0.456（24 子帧）`<br>`scripts/cmd/check.mjs:1426` | 每个采样点的两个亮度读数 | 两者应当接近；差得多就是上面"两条路径不一致"那条 |
+| `试渲染 N 段 × 3 个点 × 2 条路径（共 M 帧）用了 X.Xs`<br>`scripts/cmd/check.mjs:1501` | 体检花了多久（`check` 是**真渲染**，不是静态分析） | 无（预算参考）。填充重的片子用 `--only` 缩小范围 |
+| `浏览器控制台：`<br>`scripts/cmd/check.mjs:1789` | 页面里的 console 输出（含 `[pageerror]`） | `[pageerror]` 一律算失败（`scripts/cmd/check.mjs:1765`）；场景里的 TypeError 会先在这里露出来 |
+| `✓ 接触表 out/<任务>/check/contact.png`<br>`scripts/cmd/check.mjs:1785` | `check --sheet` 出的接触表 | 用 Read 工具打开那张图看全片；或用 `sheet` 单独出 |
 
-| `⚠ 依赖 under：N/M 段声明要读 ctx.under，却**与上一段没有交叠**` + `  [<段>] 第 N 段 a → bs：与上一段没有 overlap` + 紧跟四行说明<br>`scripts/anim.mjs` 的 `cmdCheck`（「依赖 under」那一段；判据是纯函数 `src/timeline.js` 的 `auditUnderRequires()`，单测 `tools/test-timeline-audit.mjs`） | 🚨 **硬问题**（进 `errs` ⇒ 退出码 1）：`ctx.under` 只在两段交叠的那一小段里有值（`engine.js`：`under: k > 0 ? under : null`）。没有交叠 ⇒ 模板退回"没有 under"那条分支 ⇒ **画面几乎是黑的，而且一个字都不报** | 给这一段写 `overlap`（`{ type: 'whip', dur, overlap: 0.5 }` 或 `cut(whip, { overlap: 0.5 })`），或者换成自己铺底的模板。判据与边界：`docs/spec/ENGINE.md` §14.9 |
+| `⚠ 依赖 under：N/M 段声明要读 ctx.under，却**与上一段没有交叠**` + `  [<段>] 第 N 段 a → bs：与上一段没有 overlap` + 紧跟四行说明<br>`scripts/cmd/check.mjs` 的 `cmdCheck`（「依赖 under」那一段；判据是纯函数 `src/timeline.js` 的 `auditUnderRequires()`，单测 `tools/test-timeline-audit.mjs`） | 🚨 **硬问题**（进 `errs` ⇒ 退出码 1）：`ctx.under` 只在两段交叠的那一小段里有值（`engine.js`：`under: k > 0 ? under : null`）。没有交叠 ⇒ 模板退回"没有 under"那条分支 ⇒ **画面几乎是黑的，而且一个字都不报** | 给这一段写 `overlap`（`{ type: 'whip', dur, overlap: 0.5 }` 或 `cut(whip, { overlap: 0.5 })`），或者换成自己铺底的模板。判据与边界：`docs/spec/ENGINE.md` §14.9 |
 | `依赖 under：N 段声明要读 ctx.under，都真的与上一段交叠了`<br>同上 | 正常那一档（正面）：声明的依赖真的满足了 | 无（这是唯一可以读成"这一项验过了"的一行） |
 | `依赖 under：这次**没有可查的对象**（时间线 N 段里没有哪一段声明要读 ctx.under）—— 不是"依赖都对"`<br>同上 | ⚠ 「空 ≠ 干净」：这个任务没有用转场类模板（或手写场景没声明 `requires`）⇒ **没有可查的对象**，不是"交叠都对" | 无（说明行）。真用了 `whip` 却看到这一行，说明它不在时间线里（或在 `--only` 范围外） |
 | `⚠ 依赖 under：N 段**没判**（它在展开后的时间线里是第 1 段，没有"上一段"可比）：<段名>` + `  → 这不是通过：--only 会把选中的段平移到时间轴开头`<br>同上（进 `skipped` 的 `依赖 under（段级审计）`） | ⚠ **没验**：第 1 段没有"上一段"可比 ⇒ 判不了（`--only` 时必然出现；`--strict` 会把它当失败） | 想验它就跑整片（不要 `--only`）；只挑一段时按"这一项没验"写报告 |
 | `（依赖 under 的段级审计不可用：…）`<br>同上（catch 分支，同时 `pushSkipped`） | ⚠ 这一项**没跑成**（页面失联 / 时间线里没有 `requires` 可读） | 看括号里的原因；`skipped:` 段里也会有一条 |
 | `⚠ 依赖 under：N 段读了 ctx.under，却没声明 handlesTransition（<段名>）`<br>同上 | ⚠ 观感问题（不是"没画"）：引擎会在这上面**再叠一次交叉溶解**（`engine.js` 的 `k > 0 && !scene.handlesTransition`）⇒ "甩走"被稀释成两屏叠一起 | 场景或时间线上写 `handlesTransition: true`（`whip` 模板自带，不用写） |
-| `背景守门：N 个交叠段（各采交叠窗中点 + 窗后中点两个时刻）都铺满了整帧背景（其中 M 段声明了转场/共享背景）` + `；另有 K 段声明了 world: false（不判铺底，读数见上）`<br>`scripts/anim.mjs` 的 `cmdCheck`（背景守门那一段；采样计划是纯函数 `src/timeline.js` 的 `planWorldAudit()`） | 正面：每个交叠段在**交叠窗中点**都真的画了整帧覆盖。**2026-10-16 起每段采两个时刻**（交叠窗中点 + 窗后中点）—— 以前只有前者，"交叠窗之外那一秒"连个数字都没有（BACKLOG 头部 ⑦）。⚠ **判据只在第一个点**：窗后中点只做读数（转场模板在窗后走"没有 under"的分支，本来就可能是近黑的 —— 把判据也压上去会当场假报 `check demo`，实测踩过） | 无。想看每个时刻的读数：`node scripts/anim.mjs audit <任务>` |
+| `背景守门：N 个交叠段在**交叠窗中点**都铺满了整帧背景（窗后中点只做读数，不判）（其中 M 段声明了转场/共享背景）` + `；另有 K 段声明了 world: false（不判铺底，读数见上）`<br>`scripts/cmd/check.mjs` 的 `cmdCheck`（背景守门那一段；采样计划是纯函数 `src/timeline.js` 的 `planWorldAudit()`） | 正面：每个交叠段在**交叠窗中点**都真的画了整帧覆盖。**2026-10-16 起每段采两个时刻**（交叠窗中点 + 窗后中点）—— 以前只有前者，"交叠窗之外那一秒"连个数字都没有（BACKLOG 头部 ⑦）。⚠ **判据只在第一个点**：窗后中点只做读数（转场模板在窗后走"没有 under"的分支，本来就可能是近黑的 —— 把判据也压上去会当场假报 `check demo`，实测踩过） | 无。想看每个时刻的读数：`node scripts/anim.mjs audit <任务>` |
 | `背景守门（world: false 的段，**不判铺底**，只给读数）：N 段` + 逐段两个时刻的整帧覆盖次数与亮度 + `⚠ 其中有 N 段是**转场段**，却采到了"一片黑"（mean < 0.004）`<br>同上 | `world: false` = "整帧底我自己负责" ⇒ **不判它铺没铺底**；但**读数照给**（以前这类段连一行都没有）。⚠ 如果它是**转场段**（自带 `handlesTransition`）又采到全黑（< 0.004），只 **warn**、不进 `errs`（窗后点不是判据点） | 读数里亮度很低先别慌：甩镜尾巴本来就是 0.051（模板设计）。整帧 < 0.004 才是错的 —— 去看那一帧：`still <任务> -t <时刻>` |
-| `⚠ 音频分析：还没有预计算的分析数据（… 不存在），` + `而这台机器上**没有 ffmpeg** ⇒ 这一步连补都补不了` + `  → 装 ffmpeg（或用 ANIM_FFMPEG 指定），再跑 node scripts/anim.mjs analyze <任务>`<br>`scripts/anim.mjs` 的 `cmdCheck`（进 `skipped` 的 `音频分析（analyze）`） | ⚠ **没验**（BACKLOG 头部 ④）：`check` 自己不跑 `analyze`，而这台机器上连补都补不了 ⇒ 画面不会踩拍子（`f.beat` / `f.a` 全是 0） | 装 ffmpeg（或 `ANIM_FFMPEG`）后跑 `node scripts/anim.mjs analyze <任务>`；`--strict` 会把这一条当失败 |
-| `⚠ 音频分析**没做出来**（no-ffmpeg：没有 ffmpeg（装一个，或用 ANIM_FFMPEG 指定一个包装器））——` + `    这一次渲染里 f.beat / f.a 全是 0：镜头对不上拍子，但成片不会有别的错。`<br>`scripts/anim.mjs` 的 `cmdVideo`（跟着 `analyzeTaskAudio()` 的返回值走） | 出片路径的同一件事：`analyzeTaskAudio()` 现在返回 `{ file, skipped, message }`（以前是裸 `null`，调用方分不清"没有音频"与"没有 ffmpeg"） | 装 ffmpeg / 指定 `ANIM_FFMPEG`；⚠ 这不是"出片失败"——片会出，只是不踩拍子 |
+| `⚠ 音频分析：还没有预计算的分析数据（… 不存在），` + `而这台机器上**没有 ffmpeg** ⇒ 这一步连补都补不了` + `  → 装 ffmpeg（或用 ANIM_FFMPEG 指定），再跑 node scripts/anim.mjs analyze <任务>`<br>`scripts/cmd/check.mjs` 的 `cmdCheck`（进 `skipped` 的 `音频分析（analyze）`） | ⚠ **没验**（BACKLOG 头部 ④）：`check` 自己不跑 `analyze`，而这台机器上连补都补不了 ⇒ 画面不会踩拍子（`f.beat` / `f.a` 全是 0） | 装 ffmpeg（或 `ANIM_FFMPEG`）后跑 `node scripts/anim.mjs analyze <任务>`；`--strict` 会把这一条当失败 |
+| `⚠ 音频分析**没做出来**（no-ffmpeg：没有 ffmpeg（装一个，或用 ANIM_FFMPEG 指定一个包装器））——` + `    这一次渲染里 f.beat / f.a 全是 0：镜头对不上拍子，但成片不会有别的错。`<br>`scripts/cmd/video.mjs` 的 `cmdVideo`（跟着 `analyzeTaskAudio()` 的返回值走） | 出片路径的同一件事：`analyzeTaskAudio()` 现在返回 `{ file, skipped, message }`（以前是裸 `null`，调用方分不清"没有音频"与"没有 ffmpeg"） | 装 ffmpeg / 指定 `ANIM_FFMPEG`；⚠ 这不是"出片失败"——片会出，只是不踩拍子 |
 | `判据分层：Floor X FAIL · Reflex Y (N waived) · Finish Z` + `  reflex  <代码清单>` + 脚注一行<br>`scripts/cmd/check.mjs` 收尾（`summarizeCheckFindings()`；词表 `tools/lib/judge-tiers.mjs`） | `check` 的**判据分层**（BACKLOG 1-82②）：这次**触发过**的判据按三层计数。`floor` = 现在就会进 errs（不可豁免）；`reflex` = 默认只报、`--strict` 才当门（可豁免，须留痕）；`finish` = 只报读数。**「0 FAIL 只对 Floor 成立」**：Reflex/Finish 是 0 不代表片子经得起交付 | 有 floor：照上面「为什么红」逐条修；有 reflex：交付前加 `--strict` 跑一次；`(N waived)` 是已有 `waivers.json` 留痕的那几条（见 `docs/workflow/WAIVERS.md` §2）。未登记的代码默认 reflex —— 新增判据要在 `CHECK_JUDGE_TABLE` 登记 |
 | `⚠ 无痕豁免（world: false）：N/M 段声明了 world: false、因此被背景守门跳过，却没有 waivers.json 留痕：<段名>`<br>`scripts/cmd/check.mjs`（背景守门段；判据是纯函数 `auditExemptions()`） | `world: false` 让背景守门**少判了这一段一次**，但没有任何记录（1-80② 之前这类豁免完全无痕）。⚠ 只在**交叠段**上出现：不交叠的 `world: false` 没有豁免掉任何判据，check 会另打一行说明 | 按紧跟着的那行 `anim waivers … --add --judge background.coverage --guard … --reason … --segments <段名>` 记录；guard 写清哪一段、读数多少。`--strict` 下这条进 errs |
 | `⚠ 无痕豁免（layout.allowOverlap）：声明了 N 个豁免字符串（…），采样期真的压掉了 M 处字压字，却没有 waivers.json 留痕`<br>同上（数据来自 `layoutVerdict().allowOverlap`） | `layout.allowOverlap` 关掉了「字压字」判据的某几块，但没记录。M=0 也可能出现（**声明本身就是关掉了判据**） | `anim waivers <任务> --add --judge layout.overlap --guard 「…哪一屏、哪两块、为什么可压…」 --reason 「…」`；格式见 `docs/workflow/WAIVERS.md` §1 |
@@ -94,14 +90,14 @@
 
 | 输出词 | 含义（什么情况下会看到它） | 修法 |
 |---|---|---|
-| `Math.random() —— 换成 rng(seed)（离线渲染会乱序多次调用本函数）`<br>`scripts/cmd/check.mjs:1532`（`scanScenes`） | 场景源码里出现 `Math.random(` | 改成 `setup` 里 `rng(seed)` 预计算。`AGENTS.md` §4 铁律表第一行 |
-| `Date.now() —— 时间只能来自 f.t`<br>`scripts/cmd/check.mjs:1533` | 同上，墙钟 | 用 `f.t` / `f.lt`；抖动要平滑就用 `shakeSmooth(f.t, amp)`（`src/core/cam.js`） |
-| `performance.now() —— 时间只能来自 f.t`<br>`scripts/cmd/check.mjs:1533` | 同上 | 同上 |
-| `new Date() —— 时间只能来自 f.t`<br>`scripts/cmd/check.mjs:1533` | 同上 | 同上 |
+| `Math.random() —— 换成 rng(seed)（离线渲染会乱序多次调用本函数）`<br>`scripts/cmd/check.mjs:1947`（`scanScenes`） | 场景源码里出现 `Math.random(` | 改成 `setup` 里 `rng(seed)` 预计算。`AGENTS.md` §4 铁律表第一行 |
+| `Date.now() —— 时间只能来自 f.t`<br>`scripts/cmd/check.mjs:1948` | 同上，墙钟 | 用 `f.t` / `f.lt`；抖动要平滑就用 `shakeSmooth(f.t, amp)`（`src/core/cam.js`） |
+| `performance.now() —— 时间只能来自 f.t`<br>`scripts/cmd/check.mjs:1949` | 同上 | 同上 |
+| `new Date() —— 时间只能来自 f.t`<br>`scripts/cmd/check.mjs:1950` | 同上 | 同上 |
 | `没有铁律违规（Math.random / Date.now / performance.now / new Date / 逐帧累积 / 按帧抖帧）`<br>`tools/scene-harness.mjs:1502` | 离线跑场的静态扫描干净 | 无事。这条比 `check` 的扫描多覆盖"逐帧累积"和"按帧抖帧"两类 |
 | `Math.floor(t*60) 按帧抖帧 —— …逐帧抖动要用 f.idx；手持感用 shakeSmooth(f.t, amp)`<br>`tools/scene-harness.mjs:175` | 出现 `Math.floor(…*60)` | 按提示换写法；见 `AGENTS.md` §4 铁律表 |
 | `逐帧累积状态（this.x += …）—— …把位置写成时间的函数：x = f(t - birth)`<br>`tools/scene-harness.mjs:176` | 出现 `this.xxx +=` | 把位置写成**时间的函数**（可任意 seek）；`AGENTS.md` §4 |
-| `⚠ 旁白表 <路径> 加载失败（<原因>）—— ctx.narration 会是空的：字幕 / dur:{vo} / 卡点全部不工作`<br>`scripts/anim.mjs` `cmdCheck` 1.05 段（判定：`scripts/lib/narration-error.mjs`） | `task.config.mjs` 配了 `narration: '<路径>'`，但那个文件**不存在 / 不是合法 JSON**。以前只在页面启动时 console.warn 一句就滚没了——成片照常渲、check 照样绿，作者根本不知道 `ctx.narration` 是空的（A-2）。注意：**注释里的示例路径不算**（先剥行注释再匹配） | 文件该有 → 跑 `anim say` 生成它，或确认路径拼写；暂时不要 → 把 `narration` 这一行先删掉。`--strict` 下这条进 errs（退出码 1） |
+| `⚠ 旁白表 <路径> 加载失败（<原因>）—— ctx.narration 会是空的：字幕 / dur:{vo} / 卡点全部不工作`<br>`scripts/cmd/check.mjs` `cmdCheck` 1.05 段（判定：`scripts/lib/narration-error.mjs`） | `task.config.mjs` 配了 `narration: '<路径>'`，但那个文件**不存在 / 不是合法 JSON**。以前只在页面启动时 console.warn 一句就滚没了——成片照常渲、check 照样绿，作者根本不知道 `ctx.narration` 是空的（A-2）。注意：**注释里的示例路径不算**（先剥行注释再匹配） | 文件该有 → 跑 `anim say` 生成它，或确认路径拼写；暂时不要 → 把 `narration` 这一行先删掉。`--strict` 下这条进 errs（退出码 1） |
 | `⚠ lines: begin() 之前又画了 N 条（上一次 flush 之后）—— 没进画面`<br>`src/core/gl.js` `LineBatch._push`（汇总进 `gl.paint.orphanLines`，engine 转 warnings） | **flush() 之后、下一次 begin() 之前**调了 `lines.seg()/fillRect()/...`：数据写进缓冲也永远不会被上传（被下一次 begin 归零覆盖）。以前静默不生效、画面错在哪都不知道（D-1） | 要画就重新 `lines.begin()`；没打算画的删掉那几行。每次渲染只报一次（warnings 数组去重） |
 
 ### 1.3 时间线 / 配置档：写错就抛
@@ -122,48 +118,48 @@
 | 输出词 | 含义（什么情况下会看到它） | 修法 |
 |---|---|---|
 | `✗ SCENE ERROR`（暗红底 + 贴边亮红框，画面中间写着段名 / 帧号 / 异常首行）<br>`src/core/engine.js:617` | 这一帧的 `render` 抛了异常，引擎画的是**错帧卡片**，不是内容 | 它是"看起来有内容"的一张图，别当成画面。用 `still --only <段> -t <时刻>` 复现，读控制台首行异常 |
-| `那些帧画出来的是**错帧卡片**（暗红底 + 红框 + ✗ SCENE ERROR），不是画面内容。`<br>`scripts/cmd/check.mjs:1450`（`cmdCheck`）/ `:1532`（`cmdStill`）/ `:3544`（`cmdVideo`） | 三条命令各自在收尾点名 | 同上；`check` 与 `still` 会置退出码 1，`video` 直接不出片 |
-| `连续 N 帧场景抛异常，停止渲染（这段之后每一帧都会是错帧卡片）。` + `用 node scripts/anim.mjs check <任务> 复现，或 still --only <段> -t <时刻> 看图。`<br>`scripts/anim.mjs` 的 `cmdVideo` 推流循环（`ERR_STOP_AFTER`） | 推流途中连续出错，CLI 主动停 | 照它给的两条命令复现；**别直接重跑出片**（见下一条） |
-| `这是**已知原因**（确定性）：场景代码在某个时刻抛异常，重跑不会有不同结果。` + `下一步：① 复现并点名：node scripts/anim.mjs check <任务>（会报段名与时刻）；② 看那一帧的图：…still…；③ 改代码 —— **不要直接重跑出片**：不修代码的重跑会得到同样的错帧卡片。`<br>`scripts/anim.mjs` 的 `knownCauseHeadline('scene')`（`cmdVideo` 的场景异常守门） | 成片守门发现渲染期抛异常 ⇒ **归为"已知原因（确定性）"**（BACKLOG 1-3） | 按三步做：`check` 点名段与时刻 → `still` 看图 → **改代码**。以前这里只说"复现"，读的人会顺手重跑一整片，白等而且产物照样被删 |
-| `这是**已知原因**（确定性）：画面渲染到一半停了（断流/崩溃），同一份代码、同样的环境重跑会停在同一个地方。`<br>`scripts/anim.mjs` 的 `knownCauseHeadline('interrupted')` | "渲染到一半停了"这一类（不是场景异常，是断流/崩溃） | 见 §1.5 的 `只渲染了 N/M 帧` 那条 —— 它的「下一步」四步就是修法 |
-| `这条不匹配任何已知的确定性根因，可能是瞬时的（磁盘满 / 内存耗尽 / 被外部中断 / GPU 掉线）。`<br>`scripts/anim.mjs` 的 `knownCauseHeadline()` 的兜底分支 | 上面两类都不匹配 ⇒ **可以重跑**，但先查那几件事 | 查磁盘 / 内存 / 外部进程，再重跑 |
+| `那些帧画出来的是**错帧卡片**（暗红底 + 红框 + ✗ SCENE ERROR），不是画面内容。`<br>`scripts/cmd/check.mjs:1759`（`cmdCheck`）/ `scripts/cmd/still.mjs:45`（`cmdStill`）/ `scripts/lib/cli/gates.mjs:361`（`failOnRenderErrors`，供 `cmdVideo` 调用） | 三条命令各自在收尾点名 | 同上；`check` 与 `still` 会置退出码 1，`video` 直接不出片 |
+| `连续 N 帧场景抛异常，停止渲染（这段之后每一帧都会是错帧卡片）。` + `用 node scripts/anim.mjs check <任务> 复现，或 still --only <段> -t <时刻> 看图。`<br>`scripts/cmd/video.mjs` 的 `cmdVideo` 推流循环（`ERR_STOP_AFTER`） | 推流途中连续出错，CLI 主动停 | 照它给的两条命令复现；**别直接重跑出片**（见下一条） |
+| `这是**已知原因**（确定性）：场景代码在某个时刻抛异常，重跑不会有不同结果。` + `下一步：① 复现并点名：node scripts/anim.mjs check <任务>（会报段名与时刻）；② 看那一帧的图：…still…；③ 改代码 —— **不要直接重跑出片**：不修代码的重跑会得到同样的错帧卡片。`<br>`scripts/lib/cli/gates.mjs` 的 `knownCauseHeadline('scene')`（`cmdVideo` 的场景异常守门） | 成片守门发现渲染期抛异常 ⇒ **归为"已知原因（确定性）"**（BACKLOG 1-3） | 按三步做：`check` 点名段与时刻 → `still` 看图 → **改代码**。以前这里只说"复现"，读的人会顺手重跑一整片，白等而且产物照样被删 |
+| `这是**已知原因**（确定性）：画面渲染到一半停了（断流/崩溃），同一份代码、同样的环境重跑会停在同一个地方。`<br>`scripts/lib/cli/gates.mjs` 的 `knownCauseHeadline('interrupted')` | "渲染到一半停了"这一类（不是场景异常，是断流/崩溃） | 见 §1.5 的 `只渲染了 N/M 帧` 那条 —— 它的「下一步」四步就是修法 |
+| `这条不匹配任何已知的确定性根因，可能是瞬时的（磁盘满 / 内存耗尽 / 被外部中断 / GPU 掉线）。`<br>`scripts/lib/cli/gates.mjs` 的 `knownCauseHeadline()` 的兜底分支 | 上面两类都不匹配 ⇒ **可以重跑**，但先查那几件事 | 查磁盘 / 内存 / 外部进程，再重跑 |
 
 ### 1.5 出片（`video` / `shot` / `--segments` / `--parallel`）
 
 | 输出词 | 含义（什么情况下会看到它） | 修法 |
 |---|---|---|
-| `只渲染了 N/M 帧，成片不完整，已删除 out/…。` + `ffmpeg 退出码 C。最近一次进展：…` + `这是**已知原因**（确定性）：画面渲染到一半停了（断流/崩溃），同一份代码、同样的环境重跑会停在同一个地方。` + `下一步：① 先看"最近一次进展"停在哪一帧…④ 长片子用 --segments 分块…`<br>`scripts/anim.mjs` 的 `cmdVideo`（`knownCauseHeadline('interrupted')`） | 渲染侧收到的帧数没齐（断流 / 页面崩 / HMR 重载）。**它被明确归为"确定性"** —— 所以直播这条路**不给"重跑"这个建议** | 按它自己的四步：① 看"最近一次进展"停在哪一帧（那附近就是断点）；② 渲染期间动过 `tasks/`、`src/` 下**任何**文件（含 `docs/*.md`）就是根因 → `AGENTS.md` §7；③ 否则看页面是否崩溃（`--headed` 看控制台）；④ 改完用 `--segments` 分块重跑，已渲好的块会保留 |
-| `第 N 块 ffmpeg 退出码 C` + `这一类**不在"确定性失败"里** —— ffmpeg 非零退出可能是瞬时的（被外部中断 / 磁盘满 / 编码器掉线），也可能是确定性的（参数写错 / 编码器不支持）。` + `下一步：① 先看它最后打印的那几行…③ 再重跑同一条命令（其他块会跳过，只补这一块）。`<br>`scripts/anim.mjs` 的 `cmdVideo` 分块分支 | 分块渲染时 ffmpeg 自己非零退出（不是帧数不足，也不是产物不合格） | **这一档允许重跑**，但先做便宜的事：① 看 ffmpeg 最后几行（`out/<任务>/<任务>.parts/` 附近）；② 确认磁盘有空间；③ 再重跑（其他块会跳过）。与上面两档的区别就是"确定性 vs 可能瞬时" |
-| `产物验收不通过，已删除 out/…：` + `· <问题>` + `（渲染侧收到 N/M 帧，ffmpeg 退出码 C）`<br>`scripts/anim.mjs` 的 `gateFailureLines()`（`grep -n 'function gateFailureLines'`；调用点：`cmdVideo` 的 `checkVideoFile` 分支） | ffprobe 复核真的写出来的文件失败（半截流 / 没写 moov / 帧数不符 / 帧率-时间戳不齐）。**分类头是新的**（BACKLOG 1-3） | **先读分类头，它决定"要不要重跑"**：<br>· `…失败：<哪一步><什么> —— 这是**已知原因**（确定性），重跑不会有不同结果。` → 照它下面的「下一步：①…」做，**别直接重跑**；<br>· `…失败：原因未知（可能是瞬时，也可能是没被识别出来的确定性根因）。` → 先看原始 `·` 行、查磁盘空间与 `out/` 有没有被别的进程（清理 / 同步盘）碰过，再考虑重跑 |
-| `  重跑有意义（已渲好的部分会跳过）：但先按上面的「下一步」做一件事再跑，别原地空转。`<br>`  重跑**可能**有用（这类失败不保证可复现）；但先把上面那几件事查一遍再跑，别拿重跑当诊断。`<br>`  ⚠ 不要直接重跑同一条命令：这一步是确定性的，不修任何东西的重跑会得到**同样的**结果。`<br>`scripts/anim.mjs` 的 `decideGateFailure()` 的 `retryLine` | 守门报告的最后一句 —— **它本身就是"能不能靠重跑恢复"的判据**（以前一律写"重跑即可"，把人指偏过：拼接/封装那一步是确定性的，重跑只会白等） | 按它做：三种措辞 = 可重跑（分块路径，已渲好的块会跳过）/ 也许能重跑（未知原因）/ **别重跑**（确定性）。见 `docs/status/BACKLOG.md` 1-3 |
-| `已知原因（确定性）：这个文件 ffmpeg 没写完 —— 半截流 / 没写 moov / 0 字节，渲染进程还没 finalize 就被结束了。`（分块路径会在"这个文件"前面多一句 `第 N/M 块（a–b s）的`）<br>`已知原因（确定性）：拼接 / 封装这一步出错，画面本身没问题（各块都已经单独通过守门）。`<br>`scripts/anim.mjs` 的 `decideGateFailure()` 的 `knownNext.encode` / `.stitch` | 分类头的第一种（`kind: 'encode'` / `'stitch'`）：**确定性**失败 | 它的「下一步」里就有判据：① 帧数差在个位数且带音轨 ⇒ 查 `-af apad` 与 `-shortest` 是否**成对**（AAC 记账时长比视频短几十毫秒，会把尾巴切掉）；② 差几十上百帧 ⇒ 渲染中途断流（渲染期别写文件）；③ 拼接 ⇒ concat 必须带 `-copyts`（`docs/reference/PERF.md`） |
-| `第 N 块的帧数不足（x/y 帧，a–b s），已删掉这一块。` + `最近一次进展：…` + `已知原因（确定性）：这一块**自己**少渲了 N 帧 —— 画面停在半路，多半是场景在某个时刻抛异常 / 页面在渲染途中崩了（HMR 重载也走这条路）。` + `下一步：① 先定位是哪一段、哪个时刻…② 出那一帧的图看…③ 渲染期间**一个文件都别写**…④ 改完再跑同一条命令…` + `其他已渲好的块会保留：…`<br>`scripts/anim.mjs` 的 `cmdVideo` 分块分支（`decideGateFailure({ phase: 'chunk' })`） | 分块渲染里某一块没渲完（画面停在半路） | **按它自己给的四步走**：① `node scripts/anim.mjs check <任务>`（点名段与时刻）→ ② `node scripts/anim.mjs still <任务> -t <时刻> --only <段>` 看图 → ③ 渲染期间一个文件都别写（含 `docs/*.md`，`AGENTS.md` §7）→ ④ 改完重跑同一条命令，**只补这一块**（已渲好的块会跳过，画面不必重渲） |
-| `第 N 块的产物验收不通过，已删掉它：` / `第 N 段的产物验收不通过：`<br>`scripts/anim.mjs` 的 `cmdVideo` 分块路径与 `--parallel` 逐段守门（都走 `gateFailureLines()`） | 这一块 / 这一段的 ffprobe 守门失败 | 与上面同一套分类头 + 「下一步」；分块路径的 `retryLine` 会说"重跑有意义（已渲好的部分会跳过）"，并行路径的 `step` 会写成 `并行渲染（这一段）` |
-| `渲染期间 src/ 或 tasks/ 下的源文件被改动了，out/… 已删除（画面混合了两个版本）`<br>`scripts/cmd/video.mjs:721`（`cmdVideo`） | CLI 拿 mtime 快照对比，发现模块图里的文件在渲染期间被改过 | **渲染期间一个文件都别写**；产出先落到 `out/_staging/`（`out/**` 是唯一被实测挡住的路径）。见 `AGENTS.md` §7 |
-| `渲染期间这些源文件被改动了（会触发 HMR 重载 → 推帧可能提前结束）`<br>`scripts/cmd/video.mjs:1328` | 推流路径的同类警告 | 同上；这条只说"可能"，但产物不该被信任 |
-| `⚠ 分块参数与上一次不同，**全部重渲**（不复用旧块）：`<br>`scripts/cmd/video.mjs:269` | 渲染参数指纹或源文件变了 | 这是**故意的**（历史上这里静默复用旧块、秒完成还报 ✓）。确认参数是你想要的，让它重渲 |
-| `⚠ 等 ffmpeg 排水超时：Xs 没有进展（已收到 n/N）`<br>`scripts/cmd/video.mjs:1266`（`cmdVideo`） | 页面没卡，是编码器太慢 / 被抢了 CPU | 换 `--preset veryfast`、降 `--scale`，或换 `--vcodec h264_nvenc`（`docs/reference/PERF.md`） |
-| `⚠ 渲染停滞：Xs 没有任何进展（已收到 n/N）`<br>`scripts/cmd/video.mjs:1270` | 真卡住：页面崩了 / WebSocket 断了 / 渲染期间改了文件 | 看紧跟的"页面推流状态 / 已连接客户端 / ffmpeg 退出码"三行；按提示先排除 HMR 重载 |
-| `✓ out/… N 帧（ffprobe 复核 M 帧），用时 Xs`<br>`scripts/cmd/video.mjs:410` | 出片成功，且 CLI **自己**用 ffprobe 复核过 | 想再确认一遍：`node scripts/anim.mjs verify <任务>`（`AGENTS.md` §10.4） |
-| `子帧分布 8子帧:12  24子帧:200 …`<br>`scripts/cmd/perf.mjs:35` | 运动模糊实际吃到的子帧数分布 | 拖影有台阶 → 调小 `--tol`，或调小 `--shutter`（`AGENTS.md` §8 末行） |
-| `[--dry-run] 按档预估：每档整片均匀取 10 个时刻…` / `草稿档/成片档 … N 帧约 M 分钟`（C-1 起两档都给，`← 本次参数` 标记手上这版）<br>`scripts/anim.mjs` 的 `printEstimate` | 只测速不出片 | 开渲之前先看这个数；`--samples 8` 压一压、或切段。某档「没测成」时只有另一档的读数，**别按比例硬推** |
-| `⚠ 本次参数超过 20 分钟：建议 --segments 分块（可断点续渲）…`<br>`scripts/anim.mjs` 的 `printEstimate` | 本次参数预估超过 20 分钟 | 照做：`node scripts/anim.mjs video <任务> --segments 10` |
-| `⚠ 抖动看着像"振动"而不是手持（…）`<br>`scripts/cmd/video.mjs:480`（`cmdVideo` 收尾守门） | 出片收尾时抖动判据不通过（判据同 `anim shake`） | 见 §1.8；**不影响文件合格与否，产物保留**（`:2888`） |
-| `并行渲染有 N/M 段失败`<br>`scripts/cmd/video.mjs:1582`（`--parallel`） | 并行路径里有段挂了 | 已渲好的段保留在 `out/<任务>/_parallel/`；修完重跑，日志逐段在各自目录 |
-| `逐帧数出 N 帧，期望 M 帧` / `并行拼接后的产物不合格：` / `并行拼接后的时间戳不合格：`<br>`scripts/anim.mjs` 的 `--parallel` 守门（都走 `gateFailureLines()`；时间戳那条还带 `hint: 'stitch'`） | 拼接路径的帧数与时间戳守门（**帧数对但时间戳漂了同样是废品**） | 分类头会说 `已知原因（确定性）：拼接 / 封装这一步出错，画面本身没问题（各块都已经单独通过守门）。`，并直接点名两种典型签名：尾部被切（`-af apad` 与 `-shortest` 没成对）/ 帧距不齐（concat 少 `-copyts`）。见 `docs/reference/PERF.md` |
-| `· 非有限值扫描：每 30 帧 1 帧（--scan-nf 0 关掉；--nf-stop 扫到就停）`<br>`scripts/anim.mjs` 的 `cmdVideo`（`resolveScanNf()` / `DEFAULT_SCAN_NF`，BACKLOG 1-4） | 出片时的**非有限值扫描默认是开着的**：每 30 帧扫一次浮点缓冲。**这两个前提必须知道**：① **默认只报告、不中断**；② `--scan-nf 0` 关掉 | 无（说明行）。想让出片完全不受影响就 `--scan-nf 0`；想扫得更密 `--scan-nf 1`（≈ +44% 帧时间，只适合短片段）。代价实测：一次扫描 40ms，每 30 帧扫一次 ≈ +0.35% 总时长（`DEFAULT_SCAN_NF` 的注释里有全套数字） |
-| `  ⚠ [<段>] t=…s（第 N 帧）` + `     ← ⚠ 非有限值：NaN n / Inf n / …`（**与 `check` 一字不差的两行**）<br>`scripts/anim.mjs` 的 `warnNonFiniteHit()`（调用点：`cmdVideo` 推流循环的 `diag === 'nonFinite'` 分支） | 出片途中扫到了 NaN/±Inf。实时**每段只报第一条、最多 6 段**（一个 shader 写坏了通常整段整段地坏，每帧都打会把进度日志淹掉）；分块渲染会带块号（`[第N块]`） | 读法与 `check` 那条完全相同（见 §1.1）：修 shader（相机 uniform 全 0 / 除 0 / `pow(0,负数)`）。**这时产物仍然会被写完** —— 默认不停；要停下就加 `--nf-stop` |
-| `⚠ 出片期间扫到非有限值（NaN / ±Inf）—— 这些帧的画面已经错了：` + `  · [<段>] t=…s（第 N 帧）…  （这一段共扫到 K 帧）` + `  扫描频率 每 30 帧扫 1 帧（共扫了 N 帧），命中 K 帧`<br>`scripts/anim.mjs` 的 `reportNonFinite()`（收尾汇总，分块路径的 `what` 会写成 `出片期间第 N 块…`） | 出片**收尾**的汇总：按段聚合，最多列 8 段，多出来的写 `· …还有 N 段` | 下一步（它就打出来了）：① `check <任务>` 点名段与时刻并再扫一次；② `still <任务> -t <时刻> --only <段>` 看那一帧；③ 画面是**单帧白 / 成片黑**就正是这一类。收尾那句是 `（默认只报告、不中断：产物已保留 —— 要不要重出由你决定；想渲染时就停下用 --nf-stop）` |
-| `✗ --nf-stop：扫到非有限值就停下（[<段>] t=…s（第 N 帧））。`<br>`scripts/anim.mjs` 的 `cmdVideo` 推流循环（`nfStopped`） | 你显式加了 `--nf-stop` ⇒ 渲染**当场停下**，不再把错帧多写几百帧进产物 | 停下之后 CLI 会走 `--nf-stop：扫到非有限值，第 N/M 帧就停下了，已删除 out/…。` + `这是**已知原因**（确定性）：同一份代码重跑会在同一帧停下。` + 两步（`check` 点名 → 修 shader 后重跑；**不想中断就去掉 `--nf-stop`**）。⚠ 它**故意**与"断流"分开措辞，别读成"页面崩了" |
+| `只渲染了 N/M 帧，成片不完整，已删除 out/…。` + `ffmpeg 退出码 C。最近一次进展：…` + `这是**已知原因**（确定性）：画面渲染到一半停了（断流/崩溃），同一份代码、同样的环境重跑会停在同一个地方。` + `下一步：① 先看"最近一次进展"停在哪一帧…④ 长片子用 --segments 分块…`<br>`scripts/cmd/video.mjs` 的 `cmdVideo`（`knownCauseHeadline('interrupted')`） | 渲染侧收到的帧数没齐（断流 / 页面崩 / HMR 重载）。**它被明确归为"确定性"** —— 所以直播这条路**不给"重跑"这个建议** | 按它自己的四步：① 看"最近一次进展"停在哪一帧（那附近就是断点）；② 渲染期间动过 `tasks/`、`src/` 下**任何**文件（含 `docs/*.md`）就是根因 → `AGENTS.md` §7；③ 否则看页面是否崩溃（`--headed` 看控制台）；④ 改完用 `--segments` 分块重跑，已渲好的块会保留 |
+| `第 N 块 ffmpeg 退出码 C` + `这一类**不在"确定性失败"里** —— ffmpeg 非零退出可能是瞬时的（被外部中断 / 磁盘满 / 编码器掉线），也可能是确定性的（参数写错 / 编码器不支持）。` + `下一步：① 先看它最后打印的那几行…③ 再重跑同一条命令（其他块会跳过，只补这一块）。`<br>`scripts/cmd/video.mjs` 的 `cmdVideo` 分块分支 | 分块渲染时 ffmpeg 自己非零退出（不是帧数不足，也不是产物不合格） | **这一档允许重跑**，但先做便宜的事：① 看 ffmpeg 最后几行（`out/<任务>/<任务>.parts/` 附近）；② 确认磁盘有空间；③ 再重跑（其他块会跳过）。与上面两档的区别就是"确定性 vs 可能瞬时" |
+| `产物验收不通过，已删除 out/…：` + `· <问题>` + `（渲染侧收到 N/M 帧，ffmpeg 退出码 C）`<br>`scripts/lib/cli/gates.mjs` 的 `gateFailureLines()`（`grep -n 'function gateFailureLines'`；调用点：`cmdVideo` 的 `checkVideoFile` 分支） | ffprobe 复核真的写出来的文件失败（半截流 / 没写 moov / 帧数不符 / 帧率-时间戳不齐）。**分类头是新的**（BACKLOG 1-3） | **先读分类头，它决定"要不要重跑"**：<br>· `…失败：<哪一步><什么> —— 这是**已知原因**（确定性），重跑不会有不同结果。` → 照它下面的「下一步：①…」做，**别直接重跑**；<br>· `…失败：原因未知（可能是瞬时，也可能是没被识别出来的确定性根因）。` → 先看原始 `·` 行、查磁盘空间与 `out/` 有没有被别的进程（清理 / 同步盘）碰过，再考虑重跑 |
+| `  重跑有意义（已渲好的部分会跳过）：但先按上面的「下一步」做一件事再跑，别原地空转。`<br>`  重跑**可能**有用（这类失败不保证可复现）；但先把上面那几件事查一遍再跑，别拿重跑当诊断。`<br>`  ⚠ 不要直接重跑同一条命令：这一步是确定性的，不修任何东西的重跑会得到**同样的**结果。`<br>`scripts/lib/cli/gates.mjs` 的 `decideGateFailure()` 的 `retryLine` | 守门报告的最后一句 —— **它本身就是"能不能靠重跑恢复"的判据**（以前一律写"重跑即可"，把人指偏过：拼接/封装那一步是确定性的，重跑只会白等） | 按它做：三种措辞 = 可重跑（分块路径，已渲好的块会跳过）/ 也许能重跑（未知原因）/ **别重跑**（确定性）。见 `docs/status/BACKLOG.md` 1-3 |
+| `已知原因（确定性）：这个文件 ffmpeg 没写完 —— 半截流 / 没写 moov / 0 字节，渲染进程还没 finalize 就被结束了。`（分块路径会在"这个文件"前面多一句 `第 N/M 块（a–b s）的`）<br>`已知原因（确定性）：拼接 / 封装这一步出错，画面本身没问题（各块都已经单独通过守门）。`<br>`scripts/lib/cli/gates.mjs` 的 `decideGateFailure()` 的 `knownNext.encode` / `.stitch` | 分类头的第一种（`kind: 'encode'` / `'stitch'`）：**确定性**失败 | 它的「下一步」里就有判据：① 帧数差在个位数且带音轨 ⇒ 查 `-af apad` 与 `-shortest` 是否**成对**（AAC 记账时长比视频短几十毫秒，会把尾巴切掉）；② 差几十上百帧 ⇒ 渲染中途断流（渲染期别写文件）；③ 拼接 ⇒ concat 必须带 `-copyts`（`docs/reference/PERF.md`） |
+| `第 N 块的帧数不足（x/y 帧，a–b s），已删掉这一块。` + `最近一次进展：…` + `已知原因（确定性）：这一块**自己**少渲了 N 帧 —— 画面停在半路，多半是场景在某个时刻抛异常 / 页面在渲染途中崩了（HMR 重载也走这条路）。` + `下一步：① 先定位是哪一段、哪个时刻…② 出那一帧的图看…③ 渲染期间**一个文件都别写**…④ 改完再跑同一条命令…` + `其他已渲好的块会保留：…`<br>`scripts/cmd/video.mjs` 的 `cmdVideo` 分块分支（`decideGateFailure({ phase: 'chunk' })`） | 分块渲染里某一块没渲完（画面停在半路） | **按它自己给的四步走**：① `node scripts/anim.mjs check <任务>`（点名段与时刻）→ ② `node scripts/anim.mjs still <任务> -t <时刻> --only <段>` 看图 → ③ 渲染期间一个文件都别写（含 `docs/*.md`，`AGENTS.md` §7）→ ④ 改完重跑同一条命令，**只补这一块**（已渲好的块会跳过，画面不必重渲） |
+| `第 N 块的产物验收不通过，已删掉它：` / `第 N 段的产物验收不通过：`<br>`scripts/cmd/video.mjs` 的 `cmdVideo` 分块路径与 `--parallel` 逐段守门（都走 `gateFailureLines()`） | 这一块 / 这一段的 ffprobe 守门失败 | 与上面同一套分类头 + 「下一步」；分块路径的 `retryLine` 会说"重跑有意义（已渲好的部分会跳过）"，并行路径的 `step` 会写成 `并行渲染（这一段）` |
+| `渲染期间 src/ 或 tasks/ 下的源文件被改动了，out/… 已删除（画面混合了两个版本）`<br>`scripts/cmd/video.mjs:755`（`cmdVideo`） | CLI 拿 mtime 快照对比，发现模块图里的文件在渲染期间被改过 | **渲染期间一个文件都别写**；产出先落到 `out/_staging/`（`out/**` 是唯一被实测挡住的路径）。见 `AGENTS.md` §7 |
+| `渲染期间这些源文件被改动了（会触发 HMR 重载 → 推帧可能提前结束）`<br>`scripts/cmd/video.mjs:1386` | 推流路径的同类警告 | 同上；这条只说"可能"，但产物不该被信任 |
+| `⚠ 分块参数与上一次不同，**全部重渲**（不复用旧块）：`<br>`scripts/cmd/video.mjs:274` | 渲染参数指纹或源文件变了 | 这是**故意的**（历史上这里静默复用旧块、秒完成还报 ✓）。确认参数是你想要的，让它重渲 |
+| `⚠ 等 ffmpeg 排水超时：Xs 没有进展（已收到 n/N）`<br>`scripts/cmd/video.mjs:1324`（`cmdVideo`） | 页面没卡，是编码器太慢 / 被抢了 CPU | 换 `--preset veryfast`、降 `--scale`，或换 `--vcodec h264_nvenc`（`docs/reference/PERF.md`） |
+| `⚠ 渲染停滞：Xs 没有任何进展（已收到 n/N）`<br>`scripts/cmd/video.mjs:1328` | 真卡住：页面崩了 / WebSocket 断了 / 渲染期间改了文件 | 看紧跟的"页面推流状态 / 已连接客户端 / ffmpeg 退出码"三行；按提示先排除 HMR 重载 |
+| `✓ out/… N 帧（ffprobe 复核 M 帧），用时 Xs`<br>`scripts/cmd/video.mjs:783` | 出片成功，且 CLI **自己**用 ffprobe 复核过 | 想再确认一遍：`node scripts/anim.mjs verify <任务>`（`AGENTS.md` §10.4） |
+| `子帧分布 8子帧:12  24子帧:200 …`<br>`scripts/cmd/video.mjs:141` | 运动模糊实际吃到的子帧数分布 | 拖影有台阶 → 调小 `--tol`，或调小 `--shutter`（`AGENTS.md` §8 末行） |
+| `[--dry-run] 按档预估：每档整片均匀取 10 个时刻…` / `草稿档/成片档 … N 帧约 M 分钟`（C-1 起两档都给，`← 本次参数` 标记手上这版）<br>`scripts/cmd/video.mjs` 的 `printEstimate` | 只测速不出片 | 开渲之前先看这个数；`--samples 8` 压一压、或切段。某档「没测成」时只有另一档的读数，**别按比例硬推** |
+| `⚠ 本次参数超过 20 分钟：建议 --segments 分块（可断点续渲）…`<br>`scripts/cmd/video.mjs` 的 `printEstimate` | 本次参数预估超过 20 分钟 | 照做：`node scripts/anim.mjs video <任务> --segments 10` |
+| `⚠ 抖动看着像"振动"而不是手持（…）`<br>`scripts/cmd/video.mjs:497`（`cmdVideo` 收尾守门） | 出片收尾时抖动判据不通过（判据同 `anim shake`） | 见 §1.8；**不影响文件合格与否，产物保留**（`scripts/cmd/video.mjs:501`） |
+| `并行渲染有 N/M 段失败`<br>`scripts/cmd/video.mjs:1653`（`--parallel`） | 并行路径里有段挂了 | 已渲好的段保留在 `out/<任务>/_parallel/`；修完重跑，日志逐段在各自目录 |
+| `逐帧数出 N 帧，期望 M 帧` / `并行拼接后的产物不合格：` / `并行拼接后的时间戳不合格：`<br>`scripts/cmd/video.mjs` 的 `--parallel` 守门（都走 `gateFailureLines()`；时间戳那条还带 `hint: 'stitch'`） | 拼接路径的帧数与时间戳守门（**帧数对但时间戳漂了同样是废品**） | 分类头会说 `已知原因（确定性）：拼接 / 封装这一步出错，画面本身没问题（各块都已经单独通过守门）。`，并直接点名两种典型签名：尾部被切（`-af apad` 与 `-shortest` 没成对）/ 帧距不齐（concat 少 `-copyts`）。见 `docs/reference/PERF.md` |
+| `· 非有限值扫描：每 30 帧 1 帧（--scan-nf 0 关掉；--nf-stop 扫到就停）`<br>`scripts/cmd/video.mjs` 的 `cmdVideo`（`resolveScanNf()` / `DEFAULT_SCAN_NF`，BACKLOG 1-4） | 出片时的**非有限值扫描默认是开着的**：每 30 帧扫一次浮点缓冲。**这两个前提必须知道**：① **默认只报告、不中断**；② `--scan-nf 0` 关掉 | 无（说明行）。想让出片完全不受影响就 `--scan-nf 0`；想扫得更密 `--scan-nf 1`（≈ +44% 帧时间，只适合短片段）。代价实测：一次扫描 40ms，每 30 帧扫一次 ≈ +0.35% 总时长（`DEFAULT_SCAN_NF` 的注释里有全套数字） |
+| `  ⚠ [<段>] t=…s（第 N 帧）` + `     ← ⚠ 非有限值：NaN n / Inf n / …`（**与 `check` 一字不差的两行**）<br>`scripts/cmd/video.mjs` 的 `warnNonFiniteHit()`（调用点：`cmdVideo` 推流循环的 `diag === 'nonFinite'` 分支） | 出片途中扫到了 NaN/±Inf。实时**每段只报第一条、最多 6 段**（一个 shader 写坏了通常整段整段地坏，每帧都打会把进度日志淹掉）；分块渲染会带块号（`[第N块]`） | 读法与 `check` 那条完全相同（见 §1.1）：修 shader（相机 uniform 全 0 / 除 0 / `pow(0,负数)`）。**这时产物仍然会被写完** —— 默认不停；要停下就加 `--nf-stop` |
+| `⚠ 出片期间扫到非有限值（NaN / ±Inf）—— 这些帧的画面已经错了：` + `  · [<段>] t=…s（第 N 帧）…  （这一段共扫到 K 帧）` + `  扫描频率 每 30 帧扫 1 帧（共扫了 N 帧），命中 K 帧`<br>`scripts/cmd/video.mjs` 的 `reportNonFinite()`（收尾汇总，分块路径的 `what` 会写成 `出片期间第 N 块…`） | 出片**收尾**的汇总：按段聚合，最多列 8 段，多出来的写 `· …还有 N 段` | 下一步（它就打出来了）：① `check <任务>` 点名段与时刻并再扫一次；② `still <任务> -t <时刻> --only <段>` 看那一帧；③ 画面是**单帧白 / 成片黑**就正是这一类。收尾那句是 `（默认只报告、不中断：产物已保留 —— 要不要重出由你决定；想渲染时就停下用 --nf-stop）` |
+| `✗ --nf-stop：扫到非有限值就停下（[<段>] t=…s（第 N 帧））。`<br>`scripts/cmd/video.mjs` 的 `cmdVideo` 推流循环（`nfStopped`） | 你显式加了 `--nf-stop` ⇒ 渲染**当场停下**，不再把错帧多写几百帧进产物 | 停下之后 CLI 会走 `--nf-stop：扫到非有限值，第 N/M 帧就停下了，已删除 out/…。` + `这是**已知原因**（确定性）：同一份代码重跑会在同一帧停下。` + 两步（`check` 点名 → 修 shader 后重跑；**不想中断就去掉 `--nf-stop`**）。⚠ 它**故意**与"断流"分开措辞，别读成"页面崩了" |
 
 ### 1.6 画面有没有变 / 是不是确定的
 
 | 输出词 | 含义（什么情况下会看到它） | 修法 |
 |---|---|---|
-| `✗ N/M 个时刻与成片不一致。最可能的原因：…`（含 `判据 mean<18`）<br>`scripts/cmd/verify.mjs:139` `:2423`（`cmdVerify`） | `verify`：成片抽帧 vs 同一时刻重渲，逐像素差超阈值 | 报错块里列了 5 个候选原因（成片是旧版本 / 拼接错位 / 子帧数不同 / 色彩空间 / 跨会话不确定），按顺序排除；`--tol 6` 可收紧 |
-| `✓ N 个时刻（按帧号对齐）全部与重新渲染的结果一致（成片可信）`<br>`scripts/cmd/verify.mjs:148` | `verify` 通过 | 无事。这是"成片可信"的机械证据 |
-| `这个成片本身就有问题，先修它：`<br>`scripts/cmd/verify.mjs:35`（`cmdVerify`） | 成片连 ffprobe 都过不了 | 重渲；或按列出的 reasons 修（`文件是 0 字节` / `moov atom not found` / `没有视频流`） |
-| `与基线比对：out/<任务>/hashes.json（N 帧，W×H×s）` + `  上一次接受：<时间>  <note>`<br>`scripts/anim.mjs` 的 `cmdHashes` | `hashes --baseline` / `--accept` 的开头。第二行是**审计轨迹**：上一次基线为什么被接受过 | 无事（说明行）。看到"上一次接受"要知道：这一帧的基准本身就是某次有意改动后的样子 |
+| `✗ N/M 个时刻与成片不一致。最可能的原因：…`（含 `判据 mean<18`）<br>`scripts/cmd/verify.mjs:121` `:175`（`cmdVerify`） | `verify`：成片抽帧 vs 同一时刻重渲，逐像素差超阈值 | 报错块里列了 5 个候选原因（成片是旧版本 / 拼接错位 / 子帧数不同 / 色彩空间 / 跨会话不确定），按顺序排除；`--tol 6` 可收紧 |
+| `✓ N 个时刻（按帧号对齐）全部与重新渲染的结果一致（成片可信）`<br>`scripts/cmd/verify.mjs:184` | `verify` 通过 | 无事。这是"成片可信"的机械证据 |
+| `这个成片本身就有问题，先修它：`<br>`scripts/cmd/verify.mjs:59`（`cmdVerify`） | 成片连 ffprobe 都过不了 | 重渲；或按列出的 reasons 修（`文件是 0 字节` / `moov atom not found` / `没有视频流`） |
+| `与基线比对：out/<任务>/hashes.json（N 帧，W×H×s）` + `  上一次接受：<时间>  <note>`<br>`scripts/cmd/hashes.mjs` 的 `cmdHashes` | `hashes --baseline` / `--accept` 的开头。第二行是**审计轨迹**：上一次基线为什么被接受过 | 无事（说明行）。看到"上一次接受"要知道：这一帧的基准本身就是某次有意改动后的样子 |
 | `✗ N/M 帧与基线不一致（逐像素差异超出噪声范围）` + 行内 `✗ 变了  max … mean … >16 …% >32 …%`<br>`cmdHashes` | 画面和基线不同。它只回答"**变了没有**"，不回答"该不该变" | 先看紧跟的 `前后对比图`，再二选一：有意改的 → `--accept --note "…"`；不该变的 → 改回去。判据仍是 `negligible()`（`>16` 的像素为 0 且 mean < 0.002） |
 | `  前后对比图：out/<任务>/hashes-diff.png（每行左 = 基线、右 = 现在）`<br>`cmdHashes` 的 `writeHashesDiffSheet()` | 有帧变了时自动生成（最多 8 行，只列变了的那几帧）——**接受前的审查入口** | 用 Read 工具打开那张图看；确认改动是你想要的那一处，再 `--accept` |
 | `--accept 必须带 --note "这次画面为什么该变"`<br>`cmdHashes` | 想接受一次视觉改动但没写原因 | 补 `--note`。接受是**决定不是例行公事** —— 原因是留给下一个看到基线失败的人（和未来的你）的 |
@@ -172,7 +168,7 @@
 | `没有基线文件 out/…。先跑一次 --save。` / `基线装不下：已经攒到 NMB（上限 380MB）…→ 采样放稀：--every X`<br>`cmdHashes` | 第一次比对；或基线是单个 JSON、顶到 V8 字符串上限 | 前者先 `--save`；后者照提示放稀采样（`--every`）或改用 `--times` |
 | `✗ 有 N 个时刻在两种渲染顺序下不一致 —— 引擎里有跨帧状态（见 docs/archives/history/IMPROVEMENTS-1-3.md 第二轮 P1-2「同一时刻、从不同起点开渲结果不同」）`<br>`scripts/cmd/probe.mjs:42`（`cmdProbe`） | `probe`：正着渲一遍、倒着渲一遍，同一 t 指纹不同 | 引擎里藏了跨帧状态（渲染目标残留 / 惰性编译 / 缓冲没清）。需要定位序列差异时用 `determinism`。⚠ 这条信息以前指向已归档的 `docs/IMPROVEMENTS.md`，**2026-10-16 起改成真路径**（BACKLOG 头部 ⑨） |
 | `✓ 渲染顺序不影响结果（同一 t 是纯函数）`<br>`scripts/cmd/probe.mjs:44` | `probe` 通过 | 无事 |
-| `✗ 存在跨帧依赖 —— 见上面"⚠ … 不同"的那几行：那就是根因所在。` + `第一个分叉在第 N 帧（t=…）`<br>`scripts/cmd/determinism.mjs:116` `:1871`（`cmdDeterminism`） | `determinism`：顺向 / 反向 / 单次 seek 三种序列不一致 | 看被点名的那一帧的 `samples / lastErrors / post / a` 哪一项不同 —— 那就是根因。这是 P1-2 的定位实验，别当成"偶发" |
+| `✗ 存在跨帧依赖 —— 见上面"⚠ … 不同"的那几行：那就是根因所在。` + `第一个分叉在第 N 帧（t=…）`<br>`scripts/cmd/determinism.mjs:116`（`cmdDeterminism`） | `determinism`：顺向 / 反向 / 单次 seek 三种序列不一致 | 看被点名的那一帧的 `samples / lastErrors / post / a` 哪一项不同 —— 那就是根因。这是 P1-2 的定位实验，别当成"偶发" |
 | `差分（samples=1）  阈值：>8 与 >32 的像素占比`<br>`scripts/cmd/diff.mjs:26`（`cmdDiff`） | `diff`：同一时刻渲两次差多少 | ⚠ **`diff` 只打印、不判定、退出码恒 0**（见 §3）—— 要判"变了没有"用 `hashes --baseline` |
 | `· samples=1：这是单子帧，**只代表静止画面**，不代表成片的运动模糊`<br>`scripts/cmd/still.mjs:21`（`cmdStill`） | 你出单帧但没给 `--samples` | 查运动质量用 `sheet` / `shot`，或加 `--samples auto` |
 
@@ -200,7 +196,7 @@
 | `收尾段幅度 x.xxpx，是中间段的 N×（镜头停住之后还在晃，最容易被看成"地震"）—— 让幅度随"停住"衰减，例如 amp * (1 - 0.75 * settle)`<br>`scripts/lib/shake.mjs:110` | 收尾幅度 > 中段 1.25× 且 > 2.5px | 照提示让幅度随镜头停住衰减。事故原文：用户说"最后那里都快和地震一样了"（`docs/archives/history/IMPROVEMENTS-1-3.md` 第三轮） |
 | `峰值 x.xpx 已经超过"手持"的量级（≤2px 呼吸 / 3–5px 手持 / ≥5px 冲击）`<br>`scripts/lib/shake.mjs:114` | 幅度 > 5px 且不平滑 | 按档位表调；`AGENTS.md` §5 的"抖动怎么给才对"有同一张表（单位是**物理像素**，4K 下要乘 `scale`） |
 | `✓ 没有发现问题（抖动平滑、且没有"停住了还在晃"）`<br>`scripts/cmd/shake.mjs:98`（`cmdShake`） | 抖动体检通过 | 无事。这条 **退出码 0**；有 notice 时退出码 1 |
-| `分段（每段 X.Xs）：` + `a–b s  峰值 x.xxpx  逐帧变化 x.xxxpx` / `收尾段 / 中段幅度 = N.NN`<br>`scripts/cmd/shake.mjs:83` `:3705` | 逐段读数 | 找"幅度只升不降"的那几段；用 `--from/--to` 只看那一段 |
+| `分段（每段 X.Xs）：` + `a–b s  峰值 x.xxpx  逐帧变化 x.xxxpx` / `收尾段 / 中段幅度 = N.NN`<br>`scripts/cmd/shake.mjs:81` `:85` | 逐段读数 | 找"幅度只升不降"的那几段；用 `--from/--to` 只看那一段 |
 | `⚠ N 个时刻 render 抛异常（这些帧的抖动按 0 计）：`<br>`scripts/cmd/shake.mjs:87` | 体检途中场景抛异常 ⇒ 那些帧的抖动**没被量到** | 先修场景异常（`check` 也会点名），否则这次体检的结论不完整 |
 
 ### 1.9 旁白 / 字幕这一层
@@ -229,28 +225,28 @@
 
 | 输出词 | 含义（什么情况下会看到它） | 修法 |
 |---|---|---|
-| `版面守门：N/M 段采到了文字绘制 · 最挤的一帧 K 块（上限 6；主体之外 ≤ 2）`<br>`scripts/anim.mjs` 的 `cmdCheck`（`grep -n 版面守门： scripts/anim.mjs`） | 这一段的标题行：K = 整片**最挤那一帧**的信息块数 | 这只是读数。下面每个采样点一行，带 `⚠` 的才是超限 |
+| `版面守门：N/M 段采到了文字绘制 · 最挤的一帧 K 块（上限 6；主体之外 ≤ 2）`<br>`scripts/cmd/check.mjs` 的 `cmdCheck`（`grep -n 版面守门： scripts/cmd/check.mjs`） | 这一段的标题行：K = 整片**最挤那一帧**的信息块数 | 这只是读数。下面每个采样点一行，带 `⚠` 的才是超限 |
 | `  ⚠ <段> t=…s  K 块（D 次文字绘制）  主体区 未声明  ← 主体之外还有 N 个「看的地方」（上限 2）：a / b / c`<br>同上 | `<段>` 在 `t` 这一帧有 `K` 块文字（`D` 次绘制调用 —— 6 个数挤成一块时 D 远大于 K）。`主体区` 一栏是 `focus` 的读数：没声明就是 `未声明` | 一条 `←` 就是一条判据：**块数超限**（一屏的事太多）或**主体之外太多「看的地方」**（不知道看哪个主体）。改法见下一行 |
 | `⚠ 版面守门：N/M 段**一屏的东西太多**` + `  观众对钠那期的原话：「有些动画元素相互遮挡害得我搞不清楚到底要看哪个主体」。` + 三条改法<br>同上 | 有段落在**它最挤的那一帧**超限 | ① 读数一次只揭一个；② 画面文字只放标注（句子交给旁白与字幕）；③ 声明 `focus`。细则 [`LAYOUT.md`](../spec/LAYOUT.md) |
 | `[版面守门] <段>：一屏 9 块文字（上限 6）；主体之外还有 7 个「看的地方」（上限 2）：…`<br>同上（`errs.push`） | **`--strict` 才出现**：这一条进了 errs（退出码 1） | 同上；不用 `--strict` 时这些段只是 warn |
 | `⚠ 版面守门：N 段**没有主体声明** ——「这一段看哪里」没判` + `  段：a, b, c`<br>同上（同时 `pushSkipped(skipped, 版面守门·主体声明（focus）, …)`） | 这些段没写 `focus` ⇒ 判据 ③（主体区里压着几块）**没跑** | 场景对象上写 `focus: center` 或 `{ x, y, w, h }`（`cut()` / 配置档节点上也行）。**这不是失败，是「没验」** —— `--strict` 下才算失败 |
 | `⚠ 版面守门这次**一条都没验**：一个采样点都没拿到绘制记账。`<br>同上 | `--only` 选到的段没有文字 / 渲染全失败 | 去掉 `--only` 再看；或确认这一段真的一个字都没画 |
 | `（版面守门不可用：…）` / `（版面守门汇总失败：…）`<br>同上（catch 分支） | 页面失联或判据抛异常 —— **不是「版面都对」** | 看同一段里的 `skipped:` 那一行；页面失联时先解决失联 |
-| `✗ 为什么红（N 条）：` + `  · [旁白复述] 12 句旁白被逐字写进画面` + `  · [版面守门] <段>：…`<br>`scripts/anim.mjs` 的 `cmdCheck`（`grep -n 为什么红 scripts/anim.mjs`） | 退出码 1 时**逐条**打印为什么（上限 12 条）—— 以前只有一行「✗ 有 N 个问题」 | 照每条的括注改。`[旁白复述]` 与 `[版面守门]` **只在 `--strict` 下**进这一栏 |
+| `✗ 为什么红（N 条）：` + `  · [旁白复述] 12 句旁白被逐字写进画面` + `  · [版面守门] <段>：…`<br>`scripts/cmd/check.mjs` 的 `cmdCheck`（`grep -n 为什么红 scripts/cmd/check.mjs`） | 退出码 1 时**逐条**打印为什么（上限 12 条）—— 以前只有一行「✗ 有 N 个问题」 | 照每条的括注改。`[旁白复述]` 与 `[版面守门]` **只在 `--strict` 下**进这一栏 |
 
 ### 1.9c 连贯 / 节奏（`anim carry` 与 `check` 的节奏腿，2026-10-17 新增；出处 `docs/reference/REFERENCE-onetake.md`）
 
 | 输出词 | 含义（什么情况下会看到它） | 修法 |
 |---|---|---|
-| `✗ bare     覆盖 0%  位移 0.00% 对角线`<br>`scripts/anim.mjs` 的 `cmdCarry`（`grep -n bare scripts/anim.mjs`） | 这个镜头边界上**没有任何东西活下来** —— 前后两帧互相替换，观众读作"换了一张灯片"（onetake probe 的 `bare` 判据：配对块 < 6 或位移 <2% 对角线） | 让一个东西活过边界：按下的东西变成结果（`morphRect`）、卡片推近成场景（`zoomThrough`）、主体跳槽（`hop`）、一群元素收拢（`gather`）—— 都在 `src/kit/carry.js`。先 `anim cuts --at <t>` 亲眼看是什么替换了什么 |
+| `✗ bare     覆盖 0%  位移 0.00% 对角线`<br>`scripts/cmd/carry.mjs` 的 `cmdCarry`（`grep -n bare scripts/cmd/carry.mjs`） | 这个镜头边界上**没有任何东西活下来** —— 前后两帧互相替换，观众读作"换了一张灯片"（onetake probe 的 `bare` 判据：配对块 < 6 或位移 <2% 对角线） | 让一个东西活过边界：按下的东西变成结果（`morphRect`）、卡片推近成场景（`zoomThrough`）、主体跳槽（`hop`）、一群元素收拢（`gather`）—— 都在 `src/kit/carry.js`。先 `anim cuts --at <t>` 亲眼看是什么替换了什么 |
 | `· anchored 覆盖 NN%  位移 0.xx% 对角线`<br>同上 | 有**大块**（≥3% 画面）幸存物没动 —— 世界没变，新内容围着它长（这是合法衔接，不是问题） | 无事可修；它是 carry score 的半分（anchored 计 0.5） |
 | `✓ carried  覆盖 NN%  位移 NN% 对角线`<br>同上 | 有东西活过边界且动了（≥2% 对角线）—— 真衔接 | 无事可修 |
-| `carry score = 0.50（carried 2 · anchored 0 · bare 2 · 豁免 0）  ⚠ 警告（<0.7）—— 有缝在互相替换`<br>同上（`grep -n carry score scripts/anim.mjs`） | 汇总：score = (carried + anchored/2) / 判入的边界数；<0.5 = 像 PPT、<0.7 = 有缝（onetake 四版标定：0.00/0.40 被否、0.75/0.83 通过，【外部经验值】）。**默认不 gate**，`--strict` 才在 <0.5 时退出码 1 | 照上面 bare 列表的逐条修法改衔接；跨元素合成的缝（量具判 bare 但观众认）在 `cut(..., { carry: 'morph' })` 里声明 |
+| `carry score = 0.50（carried 2 · anchored 0 · bare 2 · 豁免 0）  ⚠ 警告（<0.7）—— 有缝在互相替换`<br>同上（`grep -n carry score scripts/cmd/carry.mjs`） | 汇总：score = (carried + anchored/2) / 判入的边界数；<0.5 = 像 PPT、<0.7 = 有缝（onetake 四版标定：0.00/0.40 被否、0.75/0.83 通过，【外部经验值】）。**默认不 gate**，`--strict` 才在 <0.5 时退出码 1 | 照上面 bare 列表的逐条修法改衔接；跨元素合成的缝（量具判 bare 但观众认）在 `cut(..., { carry: 'morph' })` 里声明 |
 | `时间线 N 段、没有内部边界可判 —— carry 在一镜到底的片子上只能靠眼睛（CARRY 分不出来）。`<br>同上 | 一镜到底 / 单段：没有边界 ⇒ **这项没验**（onetake probe 盲区②：`continuity 1.00 over 0 boundaries` 不是证据） | 看 `anim cuts` 的接触表靠眼审；或只对有切点的区间跑 |
-| `节奏（静态）：N 段镜头长度 CoV 0.43（最短 1.10s / 最长 5.00s）  · ≥ 0.25`<br>`scripts/anim.mjs` 的 `cmdCheck`（`grep -n 节奏（静态） scripts/anim.mjs`） | `check` 的节奏腿读数：变异系数 ≥0.25，不是节拍器 | 无事可修（读数行） |
+| `节奏（静态）：N 段镜头长度 CoV 0.43（最短 1.10s / 最长 5.00s）  · ≥ 0.25`<br>`scripts/cmd/check.mjs` 的 `cmdCheck`（`grep -n 节奏（静态） scripts/cmd/check.mjs`） | `check` 的节奏腿读数：变异系数 ≥0.25，不是节拍器 | 无事可修（读数行） |
 | `⚠ 低于 0.25 —— 节拍器` + `  匀速镜头长度在观众眼里就是"一格一格翻灯片"…`<br>同上 | 镜头长度太匀（CoV <0.25）—— onetake motion-web 的教训：匀速两版都被否「依然是 PPT」，不管每镜多好看。**默认只 warn**，`--strict` 才进 errs | 镜头长度由旁白与信息量决定（`docs/spec/NARRATION.md`）：长枪 8–13s、短击 2–4s、burst 里 0.2–0.5s，别平摊 |
 | `节奏（镜头长度 CoV）`：`时间线只有 N 段，没有长度分布可判 —— 这一条没跑`<br>同上（`pushSkipped`） | 单段 / `--only` 之后不存在长度分布 ⇒ **没判**（「空 ≠ 干净」） | 无事可修；要判节奏就跑全片（去掉 `--only`） |
-| `静帧占比 6%（判据 ≥25%）  最长静段 1.00s（判据 ≥1s）  静段 1 个 / 覆盖 17.0s` + `  hold  16.50 → 17.50s（1.00s）`<br>`scripts/anim.mjs` 的 `cmdRhythm`（`grep -n 静帧占比 scripts/anim.mjs`） | `anim rhythm` 的读数：死静步占比与静段区间表（降采样帧差量出来）。整片不达标是**事实读数**，不 gate（`--strict` 才进退出码） | 占比低 → 每 3–5 个动作 beat 放一个真空静的 hold；**hold 的写法**（慢推/drift 都不行、post 要关 grain 与 dither）见 `docs/guides/MOTION.md` 节奏那行与 `tasks/_carry-lab/scenes/rhythm.js` |
+| `静帧占比 6%（判据 ≥25%）  最长静段 1.00s（判据 ≥1s）  静段 1 个 / 覆盖 17.0s` + `  hold  16.50 → 17.50s（1.00s）`<br>`scripts/cmd/rhythm.mjs` 的 `cmdRhythm`（`grep -n 静帧占比 scripts/cmd/rhythm.mjs`） | `anim rhythm` 的读数：死静步占比与静段区间表（降采样帧差量出来）。整片不达标是**事实读数**，不 gate（`--strict` 才进退出码） | 占比低 → 每 3–5 个动作 beat 放一个真空静的 hold；**hold 的写法**（慢推/drift 都不行、post 要关 grain 与 dither）见 `docs/guides/MOTION.md` 节奏那行与 `tasks/_carry-lab/scenes/rhythm.js` |
 | `⚠ 死静帧占比 N% < 25%` / `⚠ 没有 ≥1s 的静段`<br>同上 | 「停顿才让动作落得下来」不达标 —— 永远在动的片子读作屏保 | 同上；注意两个隐形噪声源：默认 `grain 0.035` 与 `dither 'rpdf'` 的种子都来自帧号，hold 段必须 `return { grain: 0, dither: 'off' }` 才量得出"死静" |
 
 ### 1.10 探头与量具（`tools/`）
@@ -310,33 +306,33 @@
 
 | 输出词 | 含义（什么情况下会看到它） | 修法 |
 |---|---|---|
-| `未知命令 "x"`（+ 打印 help）<br>`scripts/anim.mjs:294` | 命令名打错 | `node scripts/anim.mjs help`（= 文件头那段 JSDoc） |
-| `没有任务 "x"。现有：…` / `有多个任务，请指定一个：…`<br>`scripts/cmd/queue.mjs:53` `:418` | 任务名打错 / 没给任务名而有多个任务 | `node scripts/anim.mjs tasks` 列名字 |
-| `--scale 只接受 1..4（收到 x）。1 = 1080p，2 = 真 4K。`<br>`scripts/lib/cli/session.mjs:61` | `--scale` 越界 | 用 1..4；场景写法不用改（`AGENTS.md` §7 末） |
+| `未知命令 "x"`（+ 打印 help）<br>`scripts/anim.mjs:337` | 命令名打错 | `node scripts/anim.mjs help`（= 文件头那段 JSDoc） |
+| `没有任务 "x"。现有：…` / `有多个任务，请指定一个：…`<br>`scripts/lib/cli/paths.mjs:63` `:68` | 任务名打错 / 没给任务名而有多个任务 | `node scripts/anim.mjs tasks` 列名字 |
+| `--scale 只接受 0.25..4（收到 x）。1 = 1080p，2 = 真 4K，0.5 = 草稿档（--draft 用的就是这个）。`<br>`scripts/lib/cli/session.mjs:61` | `--scale` 越界 | 用 0.25..4；场景写法不用改（`AGENTS.md` §7 末） |
 | `Vite 启动失败，试试手动 npm run dev 再带 --url`<br>`scripts/lib/cli/session.mjs:86` | 私有 Vite 起不来 | 照提示：手动 `npm run dev`，然后 `--url http://127.0.0.1:5173`。⚠ 也常见于"别人正在写文件把 Vite 撞崩了" |
-| `页面初始化失败：`<br>`scripts/lib/cli/session.mjs:157` | 页面起来但引擎装载失败 | 读下面的 `status.error`；常见是任务加载 / shader 编译错 |
-| `没有找到成片 out/…。先跑 video，或用 --file 指定。`<br>`scripts/cmd/qa.mjs:32` | `verify` 找不到成片 | 先 `video`；或 `verify <任务> --file <路径>` |
-| `没有可验收的时刻（成片 N 帧 / X.XXs，时间线是空的？）`<br>`scripts/cmd/verify.mjs:91` | `verify` 没算出可比的时刻 | 检查时间线是否为空 / `--from` 是否越界 |
+| `页面初始化失败：`<br>`scripts/lib/cli/session.mjs:161` | 页面起来但引擎装载失败 | 读下面的 `status.error`；常见是任务加载 / shader 编译错 |
+| `没有找到成片 out/…。先跑 video，或用 --file 指定。`<br>`scripts/cmd/verify.mjs:59` | `verify` 找不到成片 | 先 `video`；或 `verify <任务> --file <路径>` |
+| `没有可验收的时刻（成片 N 帧 / X.XXs，时间线是空的？）`<br>`scripts/cmd/verify.mjs:92` | `verify` 没算出可比的时刻 | 检查时间线是否为空 / `--from` 是否越界 |
 | `t=… （成片第 N 帧） ← ffmpeg 抽帧失败`<br>`scripts/cmd/verify.mjs:110` | 某帧从 mp4 里抽不出来 | 成片可能损坏：重渲，或先 `ffprobe` 它 |
-| `找不到 ffmpeg。装一个，或用 ANIM_FFMPEG 环境变量指定路径。`<br>`scripts/cmd/video.mjs:543` | ffmpeg 不在 PATH | 装 ffmpeg，或设 `ANIM_FFMPEG` / `ANIM_FFPROBE`（`AGENTS.md` §1 前置条件） |
+| `找不到 ffmpeg。装一个，或用 ANIM_FFMPEG 环境变量指定路径。`<br>`scripts/cmd/video.mjs:563` | ffmpeg 不在 PATH | 装 ffmpeg，或设 `ANIM_FFMPEG` / `ANIM_FFPROBE`（`AGENTS.md` §1 前置条件） |
 | `✓ N 项通过` / `✗ N 项通过，M 项失败`（`test-style`）；`全部 N 项通过`（`test-cam-math` / `test-blocks`）；`PASS/FAIL` 逐项（`test-timeline-guard` / `test-say` / `test-karaoke`）<br>`tools/test-style.mjs:120` `tools/test-cam-math.mjs:387` `tools/test-blocks.mjs:163` `tools/test-timeline-guard.mjs:123` `tools/test-say.mjs:45` `tools/test-karaoke.mjs:25` | 纯逻辑单测的收尾口径（不需要 GPU / 联网） | 有失败项时退出码 1；这些是改引擎前**先跑**的（`AGENTS.md` §10 的清单里有它们） |
 
 ### 1.14 音频响度守门（LUFS / true peak / LRA，`docs/status/BACKLOG.md` 1-20）
 
-> ⚠ **状态**：库与接线**都已落地**（`ca53061` 库 + `099eec3` 接线）：`anim check` 对 `packaging` 轨跑一次、`anim mix` 收尾也报一次（靶子 `-14 LUFS / -1 dBTP`，**只报数字、不 gate、不自动归一化**）。
+> ⚠ **状态**：库与接线**都已落地**（`ca53061` 库 + `099eec3` 接线）：`anim check` 对 `packaging` 轨跑一次、`anim mix` 收尾也报一次（默认靶子 `-14 LUFS / -1 dBTP`，**默认只报数字、不 gate、不自动归一化**；`mix --target` 显式开启归一化，规则以 `docs/spec/NARRATION.md` §7 为准）。
 > 离线回归是 `tools/test-loudness.mjs`（39 项）。
 > **2026-10-16 新增**：`check --quick` 用 `measureLoudness({ seconds: 60 })` 只量前 60 秒（246s 的轨 6.9s → 1.7s，省 76%）—— ⚠ 那是一个**截断读数**，所以它必须把自己说出来（见下表最后一条）。
 > 那句纪律值得先记住：**"你听不见，就说出这一点并报数字"** —— 这一层以前是唯一靠耳朵的验证。
 
 | 输出词 | 含义（什么情况下会看到它） | 修法 |
 |---|---|---|
-| `−13.8 LUFS / −1.2 dBTP / LRA 4.1`<br>`scripts/lib/media.mjs` 的 `formatLoudness()` | 一行读数：**整合响度**（LUFS）/ **真峰**（dBTP，考虑 DAC 重建后的采样间峰值，**不是**采样峰值）/ **响度范围**（LRA） | 靶子是 `LOUDNESS_TARGET = { i: -14, tp: -1, lra: 11 }`（`scripts/lib/media.mjs`）。**这一层只报数字、不自动归一化** —— 要不要重混由你决定 |
+| `−13.8 LUFS / −1.2 dBTP / LRA 4.1`<br>`scripts/lib/media.mjs` 的 `formatLoudness()` | 一行读数：**整合响度**（LUFS）/ **真峰**（dBTP，考虑 DAC 重建后的采样间峰值，**不是**采样峰值）/ **响度范围**（LRA） | 靶子是 `LOUDNESS_TARGET = { i: -14, tp: -1, lra: 11 }`（`scripts/lib/media.mjs`）。**测量本身只报数字、不自动归一化**；需要归一化时显式用 `anim mix --target`，规则见 `docs/spec/NARRATION.md` §7 |
 | `达标（-14 LUFS / -1 dBTP）`<br>`scripts/lib/media.mjs` 的 `assessLoudness().verdict` | 判据通过（`tier === 'ok'`） | 无事 |
 | `-13.8 LUFS 离目标 -14 差了 +0.2 LU`<br>`scripts/lib/media.mjs` 的 `assessLoudness()`（violations，`kind: 'loudness'`） | 响度偏差超容差（**太响和太轻都算**；平台会把更响的压下来） | 调混音总电平（`anim mix` 的输出 / `task.audio`），别用 `exposure` 那类画面参数 |
 | `真峰 x.xx dBTP 超过上限 -1 dBTP：平台/有损转码会削顶`<br>`scripts/lib/media.mjs` 的 `assessLoudness()`（`kind: 'true-peak'`） | 真峰越界（**上限而非等号**：轻很多不算越界） | 降总电平 / 加限幅；这是"听众那里会不会削"的问题，与采样峰值无关 |
 | `量不出整合响度（input_i = …）—— 文件是静音、或者根本不是音频`<br>`scripts/lib/media.mjs` 的 `assessLoudness()`（`kind: 'nan'`） | 数字不是有限数 | 检查音频文件本身（静音 / 格式不支持）；⚠ 这是**没验**，不是"达标" |
 | `LRA` 超 11 | 响度范围过宽（口播 + 音乐床天然就宽） | **不算错误**，只是提示"忽大忽小"：见 `scripts/lib/media.mjs` 的 `LOUDNESS_TARGET` 注释 |
-| `  ⚠ 这个读数**只量了前 60s**（--quick 的省时档）—— 整合响度是整段的量，别拿它当全片结论；要结论就去掉 --quick。`<br>`scripts/anim.mjs` 的 `cmdCheck`（`measureLoudness(file, { seconds })` 回显的 `m.seconds`） | ⚠ **截断读数**：值本身可能是错的（实测 sodium-mix：整条 `-20.9 LUFS / -2.96 dBTP / LRA 8.3` → 前 60s `-20.7 / -4.52 / 6.5`） | 要去掉 `--quick` 再量一次；⚠ `-t` 必须是**输入侧**选项（放输出侧滤镜图仍吃到整条轨，读数会"看着像结论"—— 单测 `tools/test-loudness.mjs` ⑦ 钉住这一条） |
+| `  ⚠ 这个读数**只量了前 60s**（--quick 的省时档）—— 整合响度是整段的量，别拿它当全片结论；要结论就去掉 --quick。`<br>`scripts/cmd/check.mjs` 的 `cmdCheck`（`measureLoudness(file, { seconds })` 回显的 `m.seconds`） | ⚠ **截断读数**：值本身可能是错的（实测 sodium-mix：整条 `-20.9 LUFS / -2.96 dBTP / LRA 8.3` → 前 60s `-20.7 / -4.52 / 6.5`） | 要去掉 `--quick` 再量一次；⚠ `-t` 必须是**输入侧**选项（放输出侧滤镜图仍吃到整条轨，读数会"看着像结论"—— 单测 `tools/test-loudness.mjs` ⑦ 钉住这一条） |
 
 ### 1.15 画面上的数字必须有出处（`tools/lint-fabricated-numbers.mjs`，`docs/status/BACKLOG.md` 1-22）
 
@@ -369,13 +365,13 @@
 
 | 输出词 | 含义（什么情况下会看到它） | 修法 |
 |---|---|---|
-| `✓ 记下 n1  12.50s  第 12.5 秒这里字幕太小` + `  → out/<任务>/NOTES.json（共 N 条，M 条未解决；anim clean 不会删它）` + `  看全部：node scripts/anim.mjs note <任务> --list`<br>`scripts/anim.mjs` 的 `cmdNote()` | 记下一条评论（`--at` 是秒，可省；正文用 `--text "…"` 或直接跟一个引号串）。**`anim clean` 不会删 NOTES.json**（它是评论，不是中间产物） | 无（成功路径）。评论落在 `out/<任务>/NOTES.json` |
-| `<rel> —— N 条（M 条未解决，K 条已解决） · 文件还没建（第一条评论会建它）` + `  n1   12.50s  ○ 未解决  正文  2026-10-10 22:10` / `✓ 已解决` + `  （还没有评论）`<br>`scripts/anim.mjs` 的 `cmdNote()` `--list` 分支（`formatNoteLines()` / `notesSummary()`） | 列出评论：`○ 未解决` / `✓ 已解决`、时刻（没有时刻的打 `—`）、写入时间、解决时间。⚠ "**文件还没建**"与"文件在、但没有条目"是两件事（`cmdNote` 注释里点名这就是 1-19 的同一条纪律，见 §3） | 无（读路径）。空表时它还会打印一行"记一条：…"的示例命令 |
-| `✓ n1 标记为已解决 → <rel>（还剩 M 条未解决）` / `· n1 本来就是已解决（resolvedAt 不变）—— <rel> 没有改动。`<br>`scripts/anim.mjs` 的 `cmdNote()`（`resolveNote()`） | `--resolve n1` 的两种结局：真的改了 / 本来就已经解决（**不改文件**，时间戳也不动） | 无。要 id 就先 `--list` |
-| `anim note 要做什么？三种用法（<任务> 必给，评论落在 out/<任务>/NOTES.json）：…` / `--resolve 后面要给一个 id（先 --list 看 id）。` / `<rel> 里一条评论都没有，没什么可解决的。`<br>`scripts/anim.mjs` 的 `cmdNote()` 的 `die()` | 用法错（没给正文 / `--resolve` 没给 id / 表里没评论） | 三种用法它就打出来了：追加 / `--list [--json]` / `--resolve n1` |
-| `第 N 行第 M 列：<JSON 报错原文>` / `<file> 的第 N 条不是对象（实际是…）` / `<file> 的第 N 条没有正文（\`text\` 必须是非空字符串）——评论的正文不能丢：补上它，或者删掉这一条。`（源码里那对反引号是转义的：`\`text\``，grep 搜 `必须是非空字符串`）<br>`scripts/anim.mjs` 的 `parseNotesJson()`（`notesErr` + 行列换算） | `NOTES.json` **半截 / 损坏**（写到一半断电、手工编辑坏） | ⚠ 工具**绝不**把它当成"还没有评论"（那会把评论悄悄清掉）：照行列去修那个 JSON，或者手工删掉坏的那一条 |
-| `⚠ 第 N 条的 id "x" 与前面重复 → 自动改名为 nK（--resolve 时按新的来）` / `⚠ 第 N 条没有 id → 自动补一个 nK` / `⚠ 第 N 条的 at=… 不是 ≥0 的秒数 → 按"没有时刻"处理`<br>`scripts/anim.mjs` 的 `parseNotesJson()`（回写时打） | 评论表能修的小毛病：它**自动修**并把改动打出来 | 无；`--resolve` 按改名后的 id |
-| `node scripts/anim.mjs shots --json`（输出是 JSON）：`shotsCatalog()` 的载荷 —— 每个模板的 `params` / `spec.requires` / `spec.outputs`<br>`scripts/anim.mjs` 的 `cmdShots()` / `shotsCatalog()`（契约：`docs/spec/ENGINE.md` §14.9） | 机器可读的参数表（**不用人读**）：它是 `check` 的依赖前置校验与外部工具读取模板契约的输入 | 人要看参数用 `node scripts/anim.mjs shots <名字>`；要看某个模板"需要什么前置"就用 `--json`（`check` 的提示行也在教你这条） |
+| `✓ 记下 n1  12.50s  第 12.5 秒这里字幕太小` + `  → out/<任务>/NOTES.json（共 N 条，M 条未解决；anim clean 不会删它）` + `  看全部：node scripts/anim.mjs note <任务> --list`<br>`scripts/cmd/note.mjs` 的 `cmdNote()` | 记下一条评论（`--at` 是秒，可省；正文用 `--text "…"` 或直接跟一个引号串）。**`anim clean` 不会删 NOTES.json**（它是评论，不是中间产物） | 无（成功路径）。评论落在 `out/<任务>/NOTES.json` |
+| `<rel> —— N 条（M 条未解决，K 条已解决） · 文件还没建（第一条评论会建它）` + `  n1   12.50s  ○ 未解决  正文  2026-10-10 22:10` / `✓ 已解决` + `  （还没有评论）`<br>`scripts/cmd/note.mjs` 的 `cmdNote()` `--list` 分支（`formatNoteLines()` / `notesSummary()`） | 列出评论：`○ 未解决` / `✓ 已解决`、时刻（没有时刻的打 `—`）、写入时间、解决时间。⚠ "**文件还没建**"与"文件在、但没有条目"是两件事（`cmdNote` 注释里点名这就是 1-19 的同一条纪律，见 §3） | 无（读路径）。空表时它还会打印一行"记一条：…"的示例命令 |
+| `✓ n1 标记为已解决 → <rel>（还剩 M 条未解决）` / `· n1 本来就是已解决（resolvedAt 不变）—— <rel> 没有改动。`<br>`scripts/cmd/note.mjs` 的 `cmdNote()`（`resolveNote()`） | `--resolve n1` 的两种结局：真的改了 / 本来就已经解决（**不改文件**，时间戳也不动） | 无。要 id 就先 `--list` |
+| `anim note 要做什么？三种用法（<任务> 必给，评论落在 out/<任务>/NOTES.json）：…` / `--resolve 后面要给一个 id（先 --list 看 id）。` / `<rel> 里一条评论都没有，没什么可解决的。`<br>`scripts/cmd/note.mjs` 的 `cmdNote()` 的 `die()` | 用法错（没给正文 / `--resolve` 没给 id / 表里没评论） | 三种用法它就打出来了：追加 / `--list [--json]` / `--resolve n1` |
+| `第 N 行第 M 列：<JSON 报错原文>` / `<file> 的第 N 条不是对象（实际是…）` / `<file> 的第 N 条没有正文（\`text\` 必须是非空字符串）——评论的正文不能丢：补上它，或者删掉这一条。`（源码里那对反引号是转义的：`\`text\``，grep 搜 `必须是非空字符串`）<br>`scripts/lib/cli/notes.mjs` 的 `parseNotesJson()`（`notesErr` + 行列换算） | `NOTES.json` **半截 / 损坏**（写到一半断电、手工编辑坏） | ⚠ 工具**绝不**把它当成"还没有评论"（那会把评论悄悄清掉）：照行列去修那个 JSON，或者手工删掉坏的那一条 |
+| `⚠ 第 N 条的 id "x" 与前面重复 → 自动改名为 nK（--resolve 时按新的来）` / `⚠ 第 N 条没有 id → 自动补一个 nK` / `⚠ 第 N 条的 at=… 不是 ≥0 的秒数 → 按"没有时刻"处理`<br>`scripts/lib/cli/notes.mjs` 的 `parseNotesJson()`（回写时打） | 评论表能修的小毛病：它**自动修**并把改动打出来 | 无；`--resolve` 按改名后的 id |
+| `node scripts/anim.mjs shots --json`（输出是 JSON）：`shotsCatalog()` 的载荷 —— 每个模板的 `params` / `spec.requires` / `spec.outputs`<br>`scripts/cmd/shots.mjs` 的 `cmdShots()` / `shotsCatalog()`（契约：`docs/spec/ENGINE.md` §14.9） | 机器可读的参数表（**不用人读**）：它是 `check` 的依赖前置校验与外部工具读取模板契约的输入 | 人要看参数用 `node scripts/anim.mjs shots <名字>`；要看某个模板"需要什么前置"就用 `--json`（`check` 的提示行也在教你这条） |
 
 ### 1.17 成片级技术扫描（`anim qa`，1-39；出处 `docs/reference/REFERENCE-eac-design-world.md` §3）
 
@@ -386,7 +382,7 @@
 
 | 输出词 | 含义（什么情况下会看到它） | 修法 |
 |---|---|---|
-| `成片技术扫描 <rel>  1920×1080 @60.00fps  12.345s  740 帧` + `  判据：黑场 ≥0.25s（pix_th 0.10）· 静帧 ≥1s（-50dB） · 片头 0.5s / 片尾 1.2s 的黑算设计 · 静帧超过 3s 才警`<br>`scripts/anim.mjs` 的 `cmdQa()` | 扫描头：文件基本盘 + **这一轮用的阈值**（阈值来自 `--head` / `--tail` / `--freeze`，打印出来是让你能判断那条读数该不该当问题） | 无（读路径） |
+| `成片技术扫描 <rel>  1920×1080 @60.00fps  12.345s  740 帧` + `  判据：黑场 ≥0.25s（pix_th 0.10）· 静帧 ≥1s（-50dB） · 片头 0.5s / 片尾 1.2s 的黑算设计 · 静帧超过 3s 才警`<br>`scripts/cmd/qa.mjs` 的 `cmdQa()` | 扫描头：文件基本盘 + **这一轮用的阈值**（阈值来自 `--head` / `--tail` / `--freeze`，打印出来是让你能判断那条读数该不该当问题） | 无（读路径） |
 | `✗ 解码失败：…` + 结论 `失败`（退出码 1）<br>`scripts/lib/media.mjs` 的 `scanMediaFile()`（`-xerror`）/ `classifyMediaScan()` | 成片**本身坏了**（半截流 / 坏帧）。`video` 的 ffprobe 复核只查帧数，查不出"能读出帧数但解不干净"的文件 | 重渲那一段或整片（`video` 会自己删废文件）；同一块反复坏就查磁盘与 `out/` 是否被别的进程碰过（`docs/reference/DIAGNOSIS.md` §1.5） |
 | `⚠ 第 X.XXs 起黑场 Y.YYs（到 Z.ZZs）—— 切点黑闪，或这一段没画东西`<br>`classifyMediaScan()`（`blackdetect` 区间 + 片头/片尾白名单） | 中段有 ≥0.25s 的黑。**这正是 `check` 三点采样（15/50/85%）会漏掉的那一类** —— 三个采样点之间的一小段黑 | `node scripts/anim.mjs still <任务> -t <X+0.1>` **出图看**；这一段大概率漏了铺整帧背景（`cut(shot, { world: 'auto' })`），或两段之间有空档。查该段 `check` 的背景守门 |
 | `⚠ 第 X.XXs 起静帧 Y.YYs（到 Z.ZZs） —— 超过 3s，先确认不是忘了推进`<br>`classifyMediaScan()`（`freezedetect n=-50dB:d=1`，阈值 `--freeze`） | 画面**连续 3 秒以上完全不动**。多数是我们自己的 hold（合法），但超过 3s 值得看一眼是不是场景忘了用 `f.lt` / 摄影机停了 | 确认是设计就放宽（`qa <任务> --freeze 6`）或在 `motion.json` 里用 `keepsMoving` 明确声明；不是设计就查那一段的时间驱动 |
@@ -411,8 +407,8 @@
 
 ## 2. 退出码语义：哪个命令非零代表什么
 
-**只有下面这些命令会自己置非零退出码**（`grep -n 'process.exitCode' scripts/anim.mjs` 自己数一遍 ——
-别抄这里的数字，它会随命令增加而漂）：
+**下表列出常用诊断命令的非零退出条件，并非完整命令清单**（`grep -n 'process.exitCode' scripts/cmd/*.mjs scripts/lib/cli/*.mjs` 查当前实现 ——
+别抄具体条数，它会随命令增加而漂）：
 
 | 命令 | 非零条件 | 证据（函数名，稳） |
 |---|---|---|
@@ -428,16 +424,17 @@
 | `shake` | 有 notice（振动 / 偏毛 / 收尾还在晃 / 峰值超档） | `cmdShake` 的 `if (st.notices.length)` |
 | `say` | **有句子最终没合成出来** ⇒ `warnExitCode()` 置 1（`scripts/lib/say.mjs`，**不改 CLI 那个文件**：`scripts/anim.mjs` 收尾是 `process.exit(process.exitCode ?? 0)`）；返回值里另有 `ok:false` / `failed[]` 给调用方 | `scripts/lib/say.mjs` 的 `warnExitCode()` + `runSay()` 的失败分支 |
 
-（判据：`grep -n 'process.exitCode' scripts/anim.mjs` 自己数 —— 落在上面这些 `anim.mjs` 命令里；
-`say` 那一处走 `scripts/lib/say.mjs`。其余命令不会自己置非零。**别抄具体条数**，每加一个命令它就变。）
+（实现已拆到 `scripts/cmd/*.mjs` 与 `scripts/lib/cli/*.mjs`；`say` 的失败分支另在 `scripts/lib/say.mjs`。
+新增命令的退出条件以代码为准；**别抄具体条数**，每加一个命令它就变。）
 
 **不会自己置非零退出码的（⚠ 这是"空 ≠ 干净"的高发区）**：
 
 | 命令 | 事实 |
 |---|---|
-| `diff` | **只打印** `max / mean / >8 / >32`，没有判据、没有 `process.exitCode`（`scripts/anim.mjs` 的 `cmdDiff`，整个函数里没有一处 `process.exitCode`）→ 退出码恒 0。要判"变了没有"用 `hashes --baseline` |
-| `audit` | 只打印交叠段的绘制账目（`scripts/anim.mjs` 的 `cmdAudit`），恒 0 |
-| `perf` / `gpu` / `sheet` / `dumpframe` / `dumpframes` / `dumppx` / `tasks` / `shots` / `styles` / `clean` / `note` | 都只有 `die()` 这一类硬失败，判据类非零不存在（`note` 的 `die` 用在"没给正文 / id 不对 / JSON 坏了"上） |
+| `diff` | **只打印** `max / mean / >8 / >32`，没有判据、没有 `process.exitCode`（`scripts/cmd/diff.mjs` 的 `cmdDiff`，整个函数里没有一处 `process.exitCode`）→ 退出码恒 0。要判"变了没有"用 `hashes --baseline` |
+| `perf` | 普通测速只报读数；`--breakdown` 会运行真实管线并透传子进程退出码（`scripts/cmd/perf.mjs:13`） |
+| `audit` | 只打印交叠段的绘制账目（`scripts/cmd/audit.mjs` 的 `cmdAudit`），恒 0 |
+| `gpu` / `sheet` / `dumpframe` / `dumpframes` / `dumppx` / `tasks` / `shots` / `styles` / `clean` / `note` | 都只有 `die()` 这一类硬失败，判据类非零不存在（`note` 的 `die` 用在"没给正文 / id 不对 / JSON 坏了"上） |
 | `probe-colorspace` | 只在"页面没 ready"时退出 1；**颜色比不比对是你自己的事**（`tools/probe-colorspace.mjs:47`） |
 | `lint-narration-dup` | **1 = 有命中**；**2 = 用法 / 任务名错**（工具内部错误，不是"没命中"）；`--json` 恒 0（`tools/lint-narration-dup.mjs:484` `:538`） |
 | `lint-fabricated-numbers` | **1 = 有值找不到出处**（`process.exit(totalUnmatched ? 1 : 0)`）；**2 = 用法错**（`--max` 不是非负整数 / 未知选项 / 没有那个目录 / 任务名错）；**`--json` 恒 0**（调用方自己读 `summary.unmatched`）；`--help` 恒 0。⚠ 没有 `FACTS.md` 的任务**不进命中**（那些任务算"没验"）—— 所以"退出码 0"不等于"都验过了"，见 §1.15 |
@@ -460,7 +457,7 @@
 
 | 行 | 它实际在说 |
 |---|---|
-| `skipped: 无（这次体检的每一项审计都真的跑了）`（`scripts/anim.mjs` 的 `formatSkipped()`） | ✅ 唯一的"确实全跑了" |
+| `skipped: 无（这次体检的每一项审计都真的跑了）`（`scripts/lib/cli/gates.mjs` 的 `formatSkipped()`） | ✅ 唯一的"确实全跑了" |
 | `skipped: N 项没跑 —— 这些地方**没有验过**，不要当成通过：`（`formatSkipped()`） | ⚠ 逐条列出"是什么没跑 + 为什么" |
 | `← ⚠ 多子帧这一条路径**没跑**（skipped）：…`（`cmdCheck` 里 `multiNote` 那一行） | ⚠ 多子帧路径（成片走的那条）没验 |
 | `← ⚠ 非有限值扫描**没跑**（skipped）：…`（`cmdCheck` 的 `pushSkipped(skipped, '非有限值扫描…')`） | ⚠ 像素层的 NaN/Inf 没扫 |
@@ -471,7 +468,7 @@
 | `· samples=1：这是单子帧，**只代表静止画面**`（`cmdStill`） | ⚠ 单帧图不代表成片 |
 
 > ⚠ **这一层的状态**：`docs/status/BACKLOG.md` 1-19 已提交（`9693291` → `afccab1` → `5432cf6`），
-> 上面那几行来自那次改动，原文可在 `scripts/anim.mjs` 的 `formatSkipped()` / `checkVerdictLine()` /
+> 上面那几行来自那次改动，原文可在 `scripts/lib/cli/gates.mjs` 的 `formatSkipped()` / `checkVerdictLine()` /
 > `pushSkipped()` 三个函数里看到（已按提交后的代码逐条 grep 复核过，都在；主表 §1.1 是同一批词的"怎么做"）。
 > 若将来被回退，这几行会消失，**但"背景守门不可用 / 旁白复述检查跳过 / 用例没有拿到读数 / --quick / samples=1"
 > 这五类"没跑"是一直都在的** —— 那五类才是这一节真正要提醒的读法。
@@ -502,15 +499,15 @@
 | `⚠ 跳过的段这次**没有被自查**（setup 要真 GPU）—— 那几段只能靠 still / check 看图`（`:1570`） | ⚠ 同上，收尾提醒 |
 | `（--scene 没选中，这次没查）`（`:1519`） | ⚠ 这一段这次没查 |
 | `probe-colorspace` 打印的 JSON（`tools/probe-colorspace.mjs:67`） | ⚠ 它**只给读数**：`export` vs `display` 要自己比 |
-| `diff` 打印的 `max / mean / >8 / >32`（`scripts/anim.mjs` 的 `cmdDiff`） | ⚠ 只给读数、退出码恒 0 |
+| `diff` 打印的 `max / mean / >8 / >32`（`scripts/cmd/diff.mjs` 的 `cmdDiff`） | ⚠ 只给读数、退出码恒 0 |
 | `probe-nv12` 的 `判定` 列出现 `FAIL`（`tools/probe-nv12.mjs:112`） | ✅ 这个是判据，会退出 1 |
 | `⚠ 没能在渲染中途插进去（渲染太快？）——本次结论不算数`（`tools/smoke-interrupt.mjs:56`） | ⚠ 夹具没验成 |
-| `⚠ N 个时刻 render 抛异常（这些帧的抖动按 0 计）`（`scripts/anim.mjs` 的 `cmdShake`） | ⚠ `shake` 的结论不完整 |
+| `⚠ N 个时刻 render 抛异常（这些帧的抖动按 0 计）`（`scripts/cmd/shake.mjs` 的 `cmdShake`） | ⚠ `shake` 的结论不完整 |
 | `lint-narration-dup` 的 `跳过 N 个任务`（`tools/lint-narration-dup.mjs:520`）与 `扫描到文件尾仍未闭合`（`:514`） | ⚠ 那部分没验准 |
 | `N 个任务没有事实表 ⇒ 这一项没验（不是通过）`（`tools/lint-fabricated-numbers.mjs`） | ⚠ 见上面 ①b 的第一个面：**0 命中不是通过** |
 | `⚠ <file> 扫描到文件尾仍未闭合（源码里可能有含引号的正则）—— 这个文件的判据可能不准`（`tools/lint-fabricated-numbers.mjs`） | ⚠ 那个文件的数字判据没验准 |
-| `<rel> —— N 条（M 条未解决） · 文件还没建（第一条评论会建它）`（`scripts/anim.mjs` 的 `cmdNote`） | ⚠ `anim note --list` 分得清"**文件还没建**"与"文件在、但没有条目" —— 它的**空**和它的**坏**都不是"干净"（`cmdNote` 注释里点名这就是 1-19 的同一条纪律） |
-| `⚠ <rel> 里的 task 是 "x"，不是 "y"（原样留着，没有改它）`（`scripts/anim.mjs` 的 `cmdNote`） | ⚠ 评论文件的 `task` 字段与当前任务不符 ⇒ 这份评论**可能不是这个任务的**；工具不改它，你自己判断 |
+| `<rel> —— N 条（M 条未解决） · 文件还没建（第一条评论会建它）`（`scripts/cmd/note.mjs` 的 `cmdNote`） | ⚠ `anim note --list` 分得清"**文件还没建**"与"文件在、但没有条目" —— 它的**空**和它的**坏**都不是"干净"（`cmdNote` 注释里点名这就是 1-19 的同一条纪律） |
+| `⚠ <rel> 里的 task 是 "x"，不是 "y"（原样留着，没有改它）`（`scripts/cmd/note.mjs` 的 `cmdNote`） | ⚠ 评论文件的 `task` 字段与当前任务不符 ⇒ 这份评论**可能不是这个任务的**；工具不改它，你自己判断 |
 
 ---
 
@@ -525,8 +522,8 @@
 5. `docs/` 下的章节号要指向**存在**的文件与章节；文档归档时同步改表（见 §5 的已知分叉）。
 6. **还没落地、落地后按上面第 1 条补登记**：写表时 grep 过，**当前没有**遗留项。
    （上一轮记在这里的 `anim shots --json` 与 `anim note` **都已经落地并已登记** —— 见 §1.16；
-   仍然"落地了但打印点还没接"的只有 §1.14 的响度行：库与回归在 `scripts/lib/media.mjs` /
-   `tools/test-loudness.mjs`，`anim mix` / `check` 还没调用它。）
+   §1.14 的响度行也已接线：`scripts/cmd/check.mjs:1136` 测量 packaging 轨，
+   `scripts/lib/mix.mjs:639` 在默认混音收尾测量并打印；显式 `--target` 的归一化规则以 `docs/spec/NARRATION.md` §7 为准。）
 
 ---
 
@@ -538,41 +535,39 @@
    - `scripts/anim.mjs` 的 `cmdVideo` 收尾抖动守门：`见 docs/IMPROVEMENTS-3.md（"像不像手持取决于频率…"）` → 同上
    - `tools/scene-harness.mjs:1316`：`（docs/IMPROVEMENTS.md P0-2）` → 同上
    - 归档对照表在 `docs/archives/history/README.md` §2；`docs/IMPROVEMENTS*.md` 这些文件**已经不存在**。
-2. **`hashes` 的判据在两处注释里写得不一致**：函数头注释写「判据：max ≤ 2 且 >8 的像素为 0」，
-   而真正执行的 `negligible()`（`scripts/anim.mjs`，`grep -n 'function negligible'`）是
-   「`>16` 的像素为 0 且 `mean < 0.002`」，日志行打印的也是 `>16 / >32` 两列。**以 `negligible()` 为准。**
+2. ✅ **`hashes` 注释阈值分叉已修**：`scripts/cmd/hashes.mjs:22` 的头注释与
+   `negligible()`（同文件 `:285`）一致：`over16 === 0` 且 `mean < 0.002`；
+   日志的 `>16 / >32` 是读数，`max` 不参与判定。**以 `negligible()` 为准。**
 3. **`AGENTS.md` §10 的命令清单 vs `anim.mjs` `help()`**：见下面 §6 的核对结论。
 
 ---
 
 ## 6. `AGENTS.md` §10 命令清单 vs `anim.mjs` `help()` 的核对（事实，未改动）
 
-`help()` 打印的是**文件头那段 JSDoc**（`scripts/anim.mjs` 末尾的 `help()`），
-分发用的 `commands` 表在它下面（`new / tasks / shots / styles / subs / check / still / sheet / hashes /
-diff / probe / verify / audit / determinism / dumppx / dumpframe / dumpframes / probe-alpha / video /
-shot / perf / shake / gpu / clean / say / mix / analyze / help`）。
+`help()` 由 `scripts/cmd/help.mjs:8` 实现，打印 `scripts/anim.mjs` 的**文件头 JSDoc**。
+分发用的完整 `commands` 表在 `scripts/anim.mjs:273`；各命令实现从 `scripts/cmd/*.mjs` 导入。
 
 | 核对项 | 事实 |
 |---|---|
 | `AGENTS.md` §10 里列的每条 `anim` 命令是否都存在 | ✅ 都存在（`check` `audit` `still` `probe-alpha` `verify` `hashes` `probe` `diff`） |
 | `AGENTS.md` §10 里列的每个 `tools/*.mjs` 是否存在 | ✅ 都存在（`png-rows` `probe-colorspace` `probe-ribbon` `test-timeline-guard` `regress-all` `probe-raymarch` `probe-three` `test-cam-math` `test-say` `test-karaoke`） |
-| `help()` 漏了哪些**已存在**的命令 | ⚠ **`styles` 与 `subs` 都不在文件头 JSDoc 里**（`commands` 表里有：`styles: cmdStyles`、`subs: cmdSubs`，`grep -n 'styles: cmdStyles' scripts/anim.mjs` 就能看到）—— 而 `AGENTS.md` §1/§2 与 §6.5 都在用它们（`node scripts/anim.mjs styles`、`node scripts/anim.mjs subs`）。`help()` 打印出来**看不到这两条** |
-| `AGENTS.md` §10 漏了哪些**诊断/验收**命令 | ⚠ `determinism`（跨帧依赖定位）、`dumpframe` / `dumpframes` / `dumppx`（裸帧对照）、`perf`（测速）、`shake`（抖动体检）、`gpu`（环境能力）。其中 `determinism` / `shake` / `perf` 都是**判据型**命令（有非零退出码），值得进 §10 的清单 |
-| `check` 的 `--quick` / `--strict` | ⚠ 两个 flag 都**不在** `AGENTS.md` §10 的清单里；`--quick` 会缩小体检覆盖面（见 §3），`--strict` 会把"有跳过"变成非零 |
+| `help()` 漏了哪些**已存在**的命令 | ✅ 原先记录的 `styles` / `subs` 缺项已补：`scripts/anim.mjs:14` 与 `:72` 的头部 JSDoc 均有用法，`:279` 与 `:280` 也已登记分发，故 `help()` 会打印这两条。其他命令是否齐全未在本轮穷举核对 |
+| `AGENTS.md` §10 漏了哪些**诊断/验收**命令 | ⚠ `determinism`（跨帧依赖定位）、`dumpframe` / `dumpframes` / `dumppx`（裸帧对照）、`perf`（测速）、`shake`（抖动体检）、`gpu`（环境能力）。`determinism` / `shake` 有判据类非零退出；普通 `perf` 只给测速读数，`--breakdown` 才透传出片子进程退出码（`scripts/cmd/perf.mjs:13`） |
+| `check` 的 `--quick` / `--strict` | `--quick` 未列入 §10，且会缩小体检覆盖面（见 §3）；`--strict` 已在 §10 第 10、13 条说明，并会把"有跳过"变成非零 |
 
-> 以上五条只作为事实报告，**未改动 `AGENTS.md` 的命令清单**（本次只加了指向本文件的那一行）。
+> 本轮订正了帮助入口、`styles` / `subs`、`perf` 与 flag 状态；其余清单保留历史核对记录。**本轮未改动 `AGENTS.md`。**
 
 ---
 
 ## 7. 怎么在 30 秒内重新钉一遍行号
 
-表里的行号会随重构漂（`scripts/anim.mjs` 这一轮就漂过一次，见开头的说明）。要重新钉，
+表里的行号会随重构漂，CLI 实现也已从入口拆到命令与工具模块（见开头的说明）。要重新钉，
 **用第一列引号里的原句去 grep**，不要照着行号读：
 
 ```sh
 # 例：这个词到底还在不在、现在在第几行
-grep -n '非有限值：NaN' scripts/anim.mjs
-grep -n '背景守门' scripts/anim.mjs
+grep -n '非有限值：NaN' scripts/cmd/video.mjs
+grep -n '背景守门' scripts/cmd/check.mjs
 grep -n '逐帧变化量是幅度的' scripts/lib/shake.mjs
 grep -n '压进了\*\*字幕保留带\*\*' src/kit/bands.js
 grep -n '文字长期出画' tools/scene-harness.mjs
@@ -584,7 +579,7 @@ grep -n '文字长期出画' tools/scene-harness.mjs
 PowerShell 里同样可以（**别用管道接原生程序的输出**，`Select-String` 是 cmdlet，可直接用）：
 
 ```powershell
-Select-String -Path scripts/anim.mjs -Pattern '非有限值：NaN','背景守门','段内亮度不均'
+Select-String -Path scripts/cmd/*.mjs,scripts/lib/cli/*.mjs -Pattern '非有限值：NaN','背景守门','段内亮度不均'
 ```
 
 改这张表的**正确姿势**：先 grep 到原句 → 用它现在所在的行号替换表里的数字 → 若整句都找不到了，

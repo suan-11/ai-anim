@@ -189,3 +189,10 @@ SKILL.md 的 `bold-overlay` 字幕样式写 **`MarginV=35`**，并说 "`render.p
 ## 5. 一句话结论
 
 **最值得抄的一件事：给 `anim sheet` 叠上音频通道（波形 + ≥400ms 静音带 + 旁白词级标签 + 时间标尺），让"画面上这个揭晓发生在旁白说到哪一刻"在一张 PNG 上一次判定**——因为 anim 的验证哲学已经是"用数字守门"（`check` 亮度 / `anim shake` 判抖动 / `verify` 逐像素 / `video` 复核帧数），唯独音频与音画同步还靠人耳和手数时间，而对方用两个极便宜的 ffmpeg 调用就把这一层变成了可读的图；顺带把它那条 `-14 LUFS / -1 dBTP` 的响度数字守门一起补进 `anim mix`，成本是 `scripts/lib/media.mjs` 里一个函数。
+
+## 落地状态（2026-12-08 订正）
+
+- **结论：§1.B 已完成，主要建议已吸收。** [已完成账本](../archives/history/BACKLOG-done-2026-10.md) §4.3 与完成表记录音画验证图、响度、切点出图和流程纪律已完成。[sheet-audio.mjs](../../tools/sheet-audio.mjs) 合并已有成片/接触表、波形、静音带与词标签；[media.mjs](../../scripts/lib/media.mjs) 的 `measureLoudness` 与 [mix.mjs](../../scripts/lib/mix.mjs) 提供响度读数/显式目标归一化；[cuts.mjs](../../scripts/cmd/cuts.mjs) 提供切点两侧图；自检最多三轮、独立审查与 brief 见 [交付规范](../workflow/DELIVERY.md)、[分镜模板](../workflow/SCENE-BRIEF-TEMPLATE.md)、[独立评审](../workflow/INDEPENDENT-REVIEW.md)。不是每次 `sheet` 默认自动加音频，也不是默认替用户改音轨。
+- **仍开放：** 真实素材裁切/拼接仍见 [BACKLOG](../status/BACKLOG.md) `1-30`，不能以帧序列播放或生成素材管线替它销账。`1-89` 记录干净克隆音频缺失的真实缺口，当前冻结；原文 166 行对“可能静默缺资源”的怀疑不能写成已经全仓解决。
+- **过期判断（原文行号）：** 19、105–116、125–138、191 行的“未叠音画 / 无响度目标 / 缺切点命令 / 无三轮上限 / 无审查 brief”失效。144 行“无素材裁切”仍对应 `1-30`；159 行认为“只有 ffmpeg 底片一条路线”的推测不能当现行设计定论，[video.js](../../src/kit/video.js) 已支持可 seek 的帧序列图层。177 行“不要引擎外挂，只有一条旧渲染器”的理由也已随 [Remotion 交接](../status/HANDOVER-remotion.md) 与 [renderer.mjs](../../scripts/lib/cli/renderer.mjs) 更新。外部 28.5k 热度、上游测试现状、所有音轨的实际响度本轮**未重新核实**。
+- **引用保护：** 本轮源码检索未发现本文具体行号/章节引用（音画工具有上游机制出处，但未写本文件名）；仍需保留本报告的历史章节和原行。**不得改正文，只在末尾补状态**。

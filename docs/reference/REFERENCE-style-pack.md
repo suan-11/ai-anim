@@ -77,3 +77,10 @@
   实现（网点面积公式、Bayer 矩阵、荫罩相位、桶形畸变）全部照公开的印刷 / 显示原理重写。
   以后每次从素材包取东西，都在那条代码的文件头写清楚「借了什么、没借什么」——
   与 `docs/REFERENCE-*.md` 那几份拆解报告同一套纪律。
+
+## 落地状态（2026-12-08 订正）
+
+- **结论：使用判据仍现行，能力缺口表是历史快照。** [已完成账本](../archives/history/BACKLOG-done-2026-10.md) 对应 `1-11` 仪器视图、`1-63` style.view、`1-64` 磨损、`1-65` 多版套印、`1-66` 纸艺、`1-69` 手绘笔迹、`1-70` 填充均已完成。实现见 [views.js](../../src/kit/views.js)、[engine.js](../../src/core/engine.js) 的 `applyStyleView` 接线、[post.js](../../src/core/post.js)、[paper.js](../../src/kit/paper.js)、[stroke.js](../../src/kit/stroke.js)、[gl.js](../../src/core/gl.js) 的 `fillPoly` / `fillCircle` / `fillSector`；[deconstruct.js](../../src/shots/deconstruct.js) 已提供程序化装配拆解示例能力。
+- **仍开放：** 母题的剩余抽取仍见 [BACKLOG](../status/BACKLOG.md) `1-49`；真实素材裁切见 `1-30`。纸/布/石各类纹理、点云数据、水彩真实湿画法、拼贴元件等并非这些已完成项的同义词，本轮未逐项重验完整覆盖，记**未核实**；当前无一一对应的独立 BACKLOG 编号，不能按旧表直接开工。
+- **过期判断（原文行号）：** 38 行“现有 21 套”、49 行“八种 mode”是拆解当日数量，现行集合以 [风格登记](../../src/style/index.js) 与 [views.js](../../src/kit/views.js) 为准；50 行“手写未做”、52 行“纸艺只有透视层”、54 行“没有逐层拆开”不再代表当前能力。**§4 的三条母题抽取条件、§5 的许可与出处纪律继续适用**；本轮未重新读取原包或重新核实授权变化，不能扩大原许可范围。
+- **引用保护：** [views.js](../../src/kit/views.js)、[post.js](../../src/core/post.js)、[风格登记](../../src/style/index.js)、[panels.js](../../src/style/panels.js)、[kit 出口](../../src/kit/index.js) 仍引用本文（部分指 §2）；本轮源码检索未见具体行号引用。**保留正文、章节和数量快照，只追加订正**。

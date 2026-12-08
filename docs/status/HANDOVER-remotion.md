@@ -1,10 +1,10 @@
 # ai-anim 迁移到 Remotion · 计划与交接
 
-更新于 2026-11-28。迁移实施收尾与默认切换已落地（2026-11-27），并已完成 2026-11-28 阶段生产验收与 R5 对照包建包自检；**R2 两项均已解除（`paperfold` 与 `nekohome-intro-ja` 的真实音画草稿都过了 `qa --audio required --strict`，0 错 0 警，矩阵 §3.4 / §3.5）**，**R5 跨驱动对照仍待第二环境回传**（对照包需在 Machine A 用 `--init-baseline` 重新生成），尚未签署最终生产验收，且未触发正式成片全渲染，当前总表见 [生产验收矩阵](REMOTION-ACCEPTANCE.md)。迁移底盘变更：`registry.json` + `bridges.generated.tsx` 单一登记（含 `_three-lab` 共 5 个任务）、`nekohome-intro-ja` 切换为真实镜头桥、修复 `Compositor` `mode` uniform 类型缺陷与 `EngineBridge`/内联旁白/注释 `audio:`/Windows ACL `0xC0000142` 启动回退/`queue` 选路、`check`/`review`/`verify`/`qa` 全面接入 Remotion、`npm run dev` 切换为 Remotion Studio（旧预览保留 `npm run dev:legacy`）、`anim new` 自动登记、已登记任务默认走 Remotion（未登记旧任务与带 `--only`/`--variant`/`--gpu` 等选项时自动回退旧引擎）。
+状态同步至 2026-12-06；下列生产验收实测发生于 2026-11-28。迁移实施收尾与默认切换已落地（2026-11-27），并已完成 2026-11-28 阶段生产验收与 R5 对照包建包自检；**R2 两项均已解除（`paperfold` 与 `nekohome-intro-ja` 的真实音画草稿都过了 `qa --audio required --strict`，0 错 0 警，矩阵 §3.4 / §3.5）**，**R5 跨驱动对照已冻结（2026-12-06）**，第二环境回传尚未闭环，待新方向外部反馈后重估（恢复时需在 Machine A 用 `--init-baseline` 重新生成对照包），尚未签署最终生产验收，且未触发正式成片全渲染，当前总表见 [生产验收矩阵](REMOTION-ACCEPTANCE.md)。迁移底盘变更：`registry.json` + `bridges.generated.tsx` 单一登记（当前含 `_three-lab` 共 9 个任务；11-28 验收快照为 5 个）、`nekohome-intro-ja` 切换为真实镜头桥、修复 `Compositor` `mode` uniform 类型缺陷与 `EngineBridge`/内联旁白/注释 `audio:`/Windows ACL `0xC0000142` 启动回退/`queue` 选路、`check`/`review`/`verify`/`qa` 全面接入 Remotion、`npm run dev` 切换为 Remotion Studio（旧预览保留 `npm run dev:legacy`）、`anim new` 自动登记、已登记任务默认走 Remotion（未登记旧任务与带 `--only`/`--variant`/`--gpu` 等选项时自动回退旧引擎）。
 
-> **剩下的活怎么干**：Machine B 的跨驱动作业单、本机 `nekohome-intro-ja` 的重建步骤与红线，见 [HANDOVER-2026-11-28.md](../archives/HANDOVER-2026-11-28.md)。
+> **冻结作业参考**：R2 两项已解除（以矩阵 §3.4 / §3.5 为准）；R5、WebCodecs 与历史克隆音色补齐按 [BACKLOG.md](BACKLOG.md) 顶部说明冻结。11 月 Machine B 作业单与音色处置步骤仅作恢复时参考，见 [HANDOVER-2026-11-28.md](../archives/HANDOVER-2026-11-28.md)。
 
-## 当前生产验收（2026-11-28 阶段验收记录）
+## 生产验收记录（2026-11-28 阶段快照；当前 R2 已解除、R5 冻结）
 
 详细命令、产物字节数、SHA-256、`ffprobe` 与回归清单均见 [生产验收矩阵](REMOTION-ACCEPTANCE.md) 与 [R5 对照指南](../guides/CROSS-GPU-REPRO.md)：
 
@@ -12,8 +12,8 @@
 - **R3（环境快照、代码修复与全仓 CI 回归）**：本机固定工作区 `TEMP`/`TMP = D:\ai-anim\out\_remotion-migration\acceptance\tmp`（Node `v26.13.0`、npm `12.0.2`、`@remotion/* 4.0.404`、Chrome `158.0.8127.88`、ffmpeg/ffprobe `8.1.2-full_build-www.gyan.dev`、Windows GPU RTX 3070 Laptop `32.0.16.2124` + AMD Radeon Graphics `31.0.21924.61`、WebGL `ANGLE AMD Radeon(TM) Graphics (0x00001638) D3D11`）。修复 `scripts/lib/cli/remotion.mjs`（`0xC0000142` 二进制目录自动同步）与 `audio.mjs`/`media.mjs`/`remotion-registry.mjs`（`blankJsComments()` + 内联 `audio:` 安全解析）及 `renderer.mjs`（`queue` 走 legacy 编排）。`node tools/regress-all.mjs --ci` 实测通过 **`102/102`**（退出码 `0`；M1 收口时曾先通过 `101/101`）。
 - **R4（Three.js Remotion 覆盖）**：`_three-lab` 已通过 `gen-remotion-registry.mjs --add _three-lab` 正式登记为 `Task-three-lab`（`1920x1080`, `60fps`, `876` 帧）；`anim check _three-lab`、1/4/auto 静帧、单会话乱序同帧（`samples=1` 与 `4` 的 `three-seek-order` SHA-256 全等）、草稿 MP4（`three-lab.remotion.draft.mp4` `876` 帧）及 `samples=4` 1080p 片段（`three-lab.remotion.s4.shot_5-6.5.mp4` `90` 帧）均已通过 `ffprobe`、`verify` 与 `qa --strict`。
 - **M2 工程链路实测**：`paperfold --noaudio` 整片草稿（`1152` 帧 / `48.00s`、`0` 音轨）与 1080p 交叠片段（`24` 帧 / `1.00s`、`0` 音轨）、`demo --renderer legacy` 草稿（`999` 帧 / `16.65s`）、断点续渲（`resume-verify.remotion.draft.mp4` 命中 `复用分块 0–209`）及原子失败保旧（`preserve-verify.remotion.draft.mp4` SHA-256 不变且无残余暂存）均已实测通过。
-- **R5（跨 GPU/驱动复现对照包）**：已交付 `tools/cross-gpu-repro.mjs`、`docs/guides/CROSS-GPU-REPRO.md` 与 `out/_remotion-migration/acceptance/cross-gpu-bundle/`（5 组用例 **28 张基准 PNG** + **3 支基准草稿 MP4**）；Machine A 隔离自检 `PASS`（`exact=28/28, withinTol=0, diverged=0, detFail=0, videos=3/3`）。当前状态保持 **待第二环境回传**。
-- **R2（真实音画）**：**`paperfold` 已验证（2026-11-28 续做）** —— `*-vo.mp3`/`*-mix.mp3` 按 `.gitignore` 不入库、属派生产物，已用仓库自带 `tools/tts-edge.py`（真 edge-tts，`ANIM_PYTHON` 指向装了 `edge_tts` 的解释器）+ `say --pin-timing --bpm 100` 重建，`timing.json` 的 `start/slot/stretch/total` 与既有交付逐字段相同（`48.000s`），`words` 由近似升级为真实词边界；带音轨草稿 `paperfold.audio.remotion.draft.mp4`（`1152` 帧 / AAC 48kHz 立体声）`qa --audio required --strict` **0 错 0 警**、`verify` `12/12`、封装音轨与 mix 包络相关 `r=1.00000`，细节见矩阵 §3.4。**`nekohome-intro-ja` 仍阻塞**：`VOICE='cotton-ja'` 是 GPT-SoVITS 克隆音色，`D:\gptsov\ai-anim环境.bat` 与 `ANIM_GSV_*` 参考音频在本机不存在；换普通日语音色会改变交付物，未擅自替换，也未以静音/合成夹具替代结论。
+- **R5（跨 GPU/驱动复现对照包）**：已交付 `tools/cross-gpu-repro.mjs`、`docs/guides/CROSS-GPU-REPRO.md` 与 `out/_remotion-migration/acceptance/cross-gpu-bundle/`（5 组用例 **28 张基准 PNG** + **3 支基准草稿 MP4**）；Machine A 隔离自检 `PASS`（`exact=28/28, withinTol=0, diverged=0, detFail=0, videos=3/3`）。11-28 时为待第二环境回传；**2026-12-06 起冻结**，不作为当前排期。
+- **R2（真实音画）**：**`paperfold` 已验证（2026-11-28 续做）** —— `*-vo.mp3`/`*-mix.mp3` 按 `.gitignore` 不入库、属派生产物，已用仓库自带 `tools/tts-edge.py`（真 edge-tts，`ANIM_PYTHON` 指向装了 `edge_tts` 的解释器）+ `say --pin-timing --bpm 100` 重建，`timing.json` 的 `start/slot/stretch/total` 与既有交付逐字段相同（`48.000s`），`words` 由近似升级为真实词边界；带音轨草稿 `paperfold.audio.remotion.draft.mp4`（`1152` 帧 / AAC 48kHz 立体声）`qa --audio required --strict` **0 错 0 警**、`verify` `12/12`、封装音轨与 mix 包络相关 `r=1.00000`，细节见矩阵 §3.4。**`nekohome-intro-ja` 也已解除（2026-11-28 同日补做）**：在装有 `D:\gptsov` 克隆音色的出片机上，既有 `ja-vo/mix.mp3` 齐备且与 `ja.timing.json` 的 `total=47.244s` 对齐；带音轨草稿 `qa --audio required --strict` 0 错 0 警。此前“缺音色”只适用于另一台干净环境，已被矩阵 §3.5 取代；未重跑 `say`。
 ## 本轮派工与汇合顺序（2026-11-27 迁移阶段历史记录）
 
 | 工作 | 交付与衔接 |
@@ -49,7 +49,7 @@ Remotion 负责帧时钟、镜头编排、Studio 预览和视频渲染。同一�
 
 `ai-anim` 负责制片数据与流程。复用现有分镜、镜头模板参数、风格和字体、旁白词点、音频分析、混音、字幕、诊断和质检。逐步让这些工具读取新渲染器的时间线或产物。旧任务暂由原引擎独立运行，逐个验收后再切换任务的渲染器。
 
-这项计划更新了之前对 Remotion 的采用方向。旧选型记录保留了自适应子帧采样、断点续渲和交付复核等能力的来历，可用于核对迁移范围。 [早期选型记录](../archives/REFERENCE-remotion.md) · [当前制作交接](../archives/HANDOVER-2026-11-23-v2.md)
+这项计划更新了之前对 Remotion 的采用方向。旧选型记录保留了自适应子帧采样、断点续渲和交付复核等能力的来历，可用于核对迁移范围。 [早期选型记录](../archives/REFERENCE-remotion.md) · [11 月制作快照](../archives/HANDOVER-2026-11-23-v2.md)
 
 ## 已核实的起点（2026-11-27 迁移开工快照，当前运行环境见验收矩阵 §3.1）
 
@@ -105,11 +105,11 @@ Remotion 负责帧时钟、镜头编排、Studio 预览和视频渲染。同一�
 ## 接手时先做什么
 
 1. 在 `ai-anim` 仓库根目录确认 `git status --short --branch` 与 [生产验收矩阵](REMOTION-ACCEPTANCE.md)，阅读 [AGENTS.md](../../AGENTS.md) 的确定性与渲染约定；Windows 下执行 Remotion/回归前先将 `$env:TEMP` 与 `$env:TMP` 指向工作区内 `out/_remotion-migration/acceptance/tmp`。
-2. **R5 第二环境对照**：在独立第二套 GPU / 驱动机器（Machine B）拷入 `out/_remotion-migration/acceptance/cross-gpu-bundle/`，按 [R5 对照指南](../guides/CROSS-GPU-REPRO.md) 运行 `node tools/cross-gpu-repro.mjs`，将生成的 `runs/<run-id>/repro-report.{json,md}` 回传并更新验收矩阵。
-3. **R2 音画解除阻塞**：`paperfold` 已完成（重建 + 带音轨草稿 + `qa --audio required --strict`，见矩阵 §3.4）；剩 `nekohome-intro-ja`：补齐 GPT-SoVITS 克隆音色服务（`ANIM_GSV_API`/`ANIM_GSV_REF`/`ANIM_GSV_REF_TEXT`）后重建 `tasks/nekohome-intro-ja/audio/{ja-vo,ja-mix}.mp3`，或由用户拍板换音色，再补跑整片草稿、短切段试听、`ffprobe` 音轨探查与首/中/尾字幕声音边界抽查。
-4. **已通过基线守门（2026-11-28 实测全绿，供后续改动复核参照）**：
+2. **R5 已冻结（2026-12-06）**：当前不排期；仅在恢复决定作出后，按以下旧作业步骤操作：在独立第二套 GPU / 驱动机器（Machine B）拷入 `out/_remotion-migration/acceptance/cross-gpu-bundle/`，按 [R5 对照指南](../guides/CROSS-GPU-REPRO.md) 运行 `node tools/cross-gpu-repro.mjs`，将生成的 `runs/<run-id>/repro-report.{json,md}` 回传并更新验收矩阵。
+3. **R2 已解除，无需再安排解除阻塞作业**：`paperfold` 见矩阵 §3.4，`nekohome-intro-ja` 见 §3.5；后者已在有克隆音色的出片机验证既有音轨，未重跑 `say`。干净环境的重建步骤仅作历史参考，不等于仍有生产验收阻塞。
+4. **历史基线守门（2026-11-28 实测全绿，项数与环境不代表当前）**：
    - `node tools/regress-all.mjs --ci` → 退出码 `0`（`102/102` 通过）
    - `npm run typecheck -w @ai-anim/remotion` → 退出码 `0`
    - `node tools/gen-remotion-registry.mjs --check` → 退出码 `0`（`5 个任务，packages\remotion\bridges.generated.tsx 最新`）
    - `node tools/test-ci-coverage.mjs` → 退出码 `0`（`8/8` 通过）
-5. **未授权正式成片全渲染**：需 R2 音画与 R5 第二环境回传闭环并经用户审阅草稿明确同意后，再去掉 `--draft` 执行全渲染。
+5. **未授权正式成片全渲染**：R2 已闭环；R5 当前冻结，最终生产验收仍未签署，后续需恢复并完成 R5、且经用户审阅草稿明确同意后，再去掉 `--draft` 执行全渲染。

@@ -1,5 +1,7 @@
 # PERF.md —— 渲染要多久、瓶颈在哪、怎么加快（实测数据）
 
+> **适用范围：legacy 渲染器。** Remotion 路径性能另见 [`docs/status/HANDOVER-remotion.md`](../status/HANDOVER-remotion.md)。下文为分日期、分机器的历史实测；复跑旧引擎命令时显式加 `--renderer legacy`，性能结论只用于对应机器、任务与采样参数。
+
 > **A1 · 草稿档 `--draft`（2026-10-25）**：半分辨率（960×540）+ `samples=1`。同一台机器、
 > `_calib --from 0 --to 1`（60 帧，`samples=1`）：**1080p 13.5 fps / 4.4s → 540p 33.5 fps / 1.8s = 2.5×**。
 > 这是 `samples=1` 的对照；真片子走 `auto` 时（静止画面加到 8+ 子帧），差距会是 **8–24×**。
@@ -9,12 +11,12 @@
 
 > 起因：`tasks/beast` 第二版 127.5 秒 = 7650 帧，串行渲要一个小时。这份文档把
 > 「时间花在哪」量清楚，并给出可复制的加速做法与验收口径。
-> **所有数字都是本机实测**（AMD Ryzen 7 5800H / 8 核 16 线程、AMD Radeon 核显 + RTX 3070 Laptop、
-> Windows、Chrome 无头、1920×1080、带胶片颗粒）。换机器请重测，别照搬结论。
+> **2026-10 各轮数字的参考机**：AMD Ryzen 7 5800H / 8 核 16 线程、AMD Radeon 核显 + RTX 3070 Laptop、
+> Windows、Chrome 无头、1920×1080、带胶片颗粒，走 legacy 渲染器。**§8 的 2026-11-13 实测另用仅有 AMD 核显的环境**（见 §8.1）。换机器、任务或采样档位请重测。
 >
-> **2026-10 更新（第二轮）**：第一轮的瓶颈（`readPixels`）已经修掉，端到端 **3.8 → 7.5 fps**；
-> 新瓶颈换成了**把裸帧搬出浏览器**。§2① 关于独显的旧结论也**已作废**（重测反超 2.15×）。
-> 新增的实测都在 §5。
+> **2026-10 更新（第二轮，legacy / 上述 5800H 参考机）**：当时修掉第一轮的瓶颈（`readPixels`），端到端 **3.8 → 7.5 fps**；
+> 该轮 RGBA 裸帧路径的主要开销转到**把裸帧搬出浏览器**（§5）。NV12 落地后的另一组渲染占比读数见 §8，不能把本轮的传输结论当成所有场景的现状。
+> §2① 关于独显的旧结论也已被该机重测取代（反超 2.15×）。
 
 ## 1. 结论先行
 
@@ -22,10 +24,10 @@
 > 也不是显卡不够强。它的根因不是 GPU，而是 **JS 侧每帧 `new` 一个 33MB 的 Float32Array**
 > （1080p/4K 的 RGBA16F 读回中转）+ 8.3MB 的结果数组，再叠上逐通道 `Math.pow` 编码。
 >
-> **第二轮（现在）：`readPixels` 从 195ms → 6.4ms（30×），端到端 3.8 → 7.5 fps。**
-> 新瓶颈是 **Chrome → Node 的 WebSocket 传输（实测 ~110 MB/s ⇒ 8.3MB/帧要 72ms）**，
-> 而 ffmpeg 那一侧只要 4.2ms/帧。见 §5.3：接下来要么少传字节（YUV420 / 浏览器内编码），
-> 要么换通道。
+> **第二轮（2026-10，legacy / 5800H + Radeon 核显、RTX 3070 Laptop 参考机，NV12 落地前的 RGBA 路径）：`readPixels` 从 195ms → 6.4ms（30×），端到端 3.8 → 7.5 fps。**
+> 当时的传输实测为 **Chrome → Node WebSocket ~110 MB/s（8.3MB/帧约 72ms）**，
+> ffmpeg 那一侧为 4.2ms/帧。随后已用 NV12 减少传输字节（§5.4a）。
+> **2026-11-13 的 legacy / AMD 核显环境、三个 `samples=auto` 样本则以渲染阶段为主（87–94%，§8）**；日期、机器、场景与采样口径不同，这两组结论分别适用于各自的测量。
 
 **历史数字（第一轮，`samples=8`、300 帧，仍然成立的部分）**：
 
@@ -74,9 +76,9 @@ node scripts/anim.mjs perf <任务> --from 40 --to 44 --samples 8
 ### ② 并行渲不同区间：⚠ **历史结论，已不是首选**
 > **先读这条**：下表是「`readPixels` 修好之前、一个进程吃不满机器」那个年代的数字。
 > NV12 之后实测 4 进程 720 帧 ≈ 6.1 fps，**比单进程 7.5 fps 还慢**（多进程互相抢核显与 ws 带宽，见 §5.6 第 6 条）。
-> 要用就先 `anim perf` 量一段。另外 `--parallel` 有两个副作用：它**静默忽略 `--segments`**
-> （CLI 里 `--parallel` 的分支在 `--segments` 之前 return），而且只转发
-> `--vcodec/--crf/--cq/--preset/--x264/--scale/--tol/--gpu`（`--idle/--force/--keep-raw/--only` 都不生效）。
+> 要用就先 `anim perf` 量一段。当前 legacy 的 `--parallel` 会**显式拒绝**同时传入
+> `--segments/--only/--idle/--force/--keep-raw`，报错后退出，不会静默忽略（`scripts/cmd/video.mjs` 的冲突分支；清单来自 `scripts/lib/render-guard.mjs` 的 `PARALLEL_CONFLICT_FLAGS`）。
+> 子进程参数由 `scripts/lib/render-output.mjs` 的 `parallelWorkerArgs()` 生成：传递有效的帧率、采样、快门、缩放、风格/变体、编码与非有限值扫描参数；以该函数为准，不沿用旧转发表。
 >
 > 又稳又快的默认选择是 **`--segments`**（断点续渲，切点只落在镜头边界）+ `--gpu high`。
 
@@ -158,6 +160,8 @@ ffmpeg -copyts -f concat -safe 0 -i concat.txt -i audio/beast-vo.m4a -map 0:v -m
 ---
 
 ## 5. 第二轮实测（2026-10）：`readPixels` 修好之后，瓶颈换了位置
+
+> 本节记录 **2026-10、legacy、5800H + Radeon 核显 / RTX 3070 Laptop 参考机**的优化过程。文中的“新瓶颈 / 现状 / 下一步”均相对该轮版本；§5.3 是 NV12 落地前的 RGBA 路径，§5.4a 记录后续 NV12 实现，另一机器与采样口径的后续结论见 §8。
 
 ### 5.1 根因：不是 GPU、不是 `pow`，是**每帧 new 33MB**
 
@@ -358,7 +362,7 @@ node scripts/anim.mjs video _style-sampler --parallel 2
 - 四段工作量合计 **887.3s**，墙钟 **508.8s** ⇒ **1.75×**（2 进程）。
   与历史结论"2 进程 1.81×"一致 —— 也就是**它真的并行起来了**（不是串行排队）。
 - ⚠ 这**不代表**"多进程是免费加速"：NV12 之后 4 进程实测反而慢于单进程（§2 ②）。
-  `--parallel` 至今仍**静默忽略 `--segments`**、只转发部分参数（BACKLOG 1-24 那一条**没做**）。
+  当前 legacy 的 `--parallel` 已明确拒绝 `--segments/--only/--idle/--force/--keep-raw` 冲突组合；参数转发与源码证据见 §2②，旧“静默忽略”的记录已过期。
 - 每段都是 **24 子帧**（`samples=auto`）—— 这个任务的自适应采样一直吃满 24 档，
   所以绝对帧率低（1.0–1.2 fps）；比并行收益要拿**同一份工作量**比，别跟 `samples=1` 的读数混。
 
@@ -388,6 +392,7 @@ node scripts/anim.mjs video _style-sampler --parallel 2
 
 ## 8. B0 分段计时（2026-11-13，`anim perf --breakdown` / `video --breakdown`）
 
+> **本节范围：2026-11-13、legacy、§8.1 的 AMD 核显环境与下列三个样本**，不是 §2① 的 RTX 3070 Laptop 参考机。
 > **只测量，不改出片路径**。页面侧逐帧记 `engine.render` / `readNV12`，Node 侧记收帧间隔与 ffmpeg 背压；
 > 帧字节一个没动。原始数据落在 `out/<任务>/<任务>.breakdown.json`。
 
@@ -411,8 +416,8 @@ renderer: ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001636) Direct3D11 vs_5_0 ps_
 | `_three-lab`（Three.js 真网格） | 300 | 598.3 / 582.6 / 724.9 | 10.0 | 622.2 | 1.6% | **94.4%** |
 | `pv-king` 歌词段（2D 文字重） | 300 | 304.6 / 191.0 / 619.3 | 11.1 | 335.6 | 2.4% | **87.5%** |
 
-**读法**：三个样本渲染占比都在 **87–94%**，`readNV12` 回读稳定在 ~10–11ms/帧（NV12 已把传输压到很低），
-ffmpeg 背压 **< 3%**。瓶颈**完全在 GPU 渲染**，不在传输、不在编码。`demo` 的 p95 高达 1690ms 是 72 子帧的甩镜帧（子帧是线性成本，§2③）。
+**读法（仅限本节日期、机器与采样条件）**：三个样本渲染占比都在 **87–94%**，`readNV12` 回读稳定在 ~10–11ms/帧，
+ffmpeg 背压 **< 3%**。这组读数的主要耗时在**渲染阶段**；计时包围的是 `engine.render()`（`src/app.js`），并非独立 GPU 计时器。`demo` 的 p95 高达 1690ms 是 72 子帧的甩镜帧（子帧是线性成本，§2③）。
 
 ### 8.3 编码器横向对比（本机可用者；同 5s/300 帧片段，`-b:v 4M`，transcode 计时）
 

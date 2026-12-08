@@ -8,28 +8,119 @@
 ## 一、总量
 
 ```
-176 个提交 · 701 个文件 · +113,116 / −9,076 行
-基线 237e985　当前 9134f76 docs(waivers): 豁免纪律文档 + 分层/交付/诊断/交接同步
+266 个提交 · 1293 个文件 · +194,801 / −9,942 行
+基线 237e985　当前 fb89885 docs: reorganize docs/ into spec, guides, workflow, reference, status, generated and archives; update path references
 ```
 
 | 目录 | 文件 | 新增行 | 删除行 |
 |---|---:|---:|---:|
-| tasks | 338 | 56,597 | 308 |
-| assets | 14 | 16,801 | 0 |
-| scripts | 74 | 11,634 | 7,292 |
-| tools | 94 | 9,441 | 194 |
-| src | 70 | 8,764 | 171 |
-| docs | 82 | 7,694 | 695 |
-| skills | 20 | 1,724 | 0 |
-| (root) | 5 | 331 | 416 |
+| tasks | 675 | 111,802 | 359 |
+| tools | 189 | 20,084 | 316 |
+| scripts | 114 | 17,518 | 7,318 |
+| assets | 26 | 16,850 | 0 |
+| docs | 122 | 10,083 | 537 |
+| src | 87 | 9,794 | 551 |
+| (root) | 8 | 3,771 | 859 |
+| packages | 47 | 3,015 | 0 |
+| skills | 20 | 1,752 | 0 |
 | .github | 2 | 114 | 0 |
 | .githooks | 1 | 16 | 0 |
-| public | 1 | 0 | 0 |
+| public | 2 | 2 | 2 |
 
 ## 二、提交一览
 
 | 提交 | 日期 | 内容 |
 |---|---|---|
+| fb89885 | 2026-12-08 | docs: reorganize docs/ into spec, guides, workflow, reference, status, generated and archives; update path references |
+| b5fc881 | 2026-12-06 | docs(status): 标明2026-12-06转型状态——冻结非核心基建，方向1独立包video-qa-mcp v0.1落地 |
+| ce6b8c2 | 2026-12-06 | docs(engine): 清理跨文档冲突、瘦身 AGENTS.md、二元化评审表并新增状态账本与微基准 |
+| fc0e992 | 2026-12-06 | fix(mcp): 修复 SQLite WAL 冷启动并发锁竞争（busy_timeout 前置与初始化重试） |
+| e57ca2d | 2026-12-06 | docs: 对齐 Remotion 边界与文档分层，吸收网盘双 skill 工艺与二元硬门 |
+| cc5dd44 | 2026-12-05 | polish: PR #17 P2 沙丘手艺清警与 MP3 瘦身、MCP 三模式回归与文档对齐 |
+| 7732d43 | 2026-12-05 | refactor: PR #17 P1 架构性能与状态健壮性优化（bench 共享场景/SQLite WAL 流水/MCP 模式隔离/桌面路径解耦） |
+| 13b61a0 | 2026-12-05 | fix: PR #17 P0 跨平台与正确性修复（spawn-cmd/review 健壮性/沙丘 C5 与 --only） |
+| db6bf93 | 2026-12-05 | chore: 忽略本地制作片子（cognitive-noise / voice-pin-proof）并更新选题状态 |
+| b2f92ef | 2026-12-05 | chore: PR #17 合入后收尾优化（双轨评审并集/Node24与CI登记/MCP健壮性/沙丘试片修正） |
+| 82ae91f | 2026-12-05 | feat: 独立调度与跨 harness 盲审，加入沙丘实验开场试片 |
+| 68463bd | 2026-12-04 | chore: PR #16 合入后收尾优化（去重/CI登记/MCP环境变量/注释修正） |
+| ce1069c | 2026-12-04 | feat(engine): 视频 plate —— mcp/管线产出的 mp4 抽成帧序列，引擎按 t 取帧 |
+| 738996a | 2026-12-04 | feat(assets): desert-reel 三镜素材 + _desert-reel / _mcp-demo 任务 |
+| 81ea6a4 | 2026-12-04 | feat(pipeline): 提示词批量出片管线（SDXL 静帧 + MiniMax H3 视频） |
+| 79be2a5 | 2026-12-04 | feat(mcp): ComfyUI 与 ai-anim 的 MCP 服务 |
+| fcf5a03 | 2026-12-01 | feat(city-blue): preserve bottom-pivot 180-degree transition |
+| 606e528 | 2026-12-01 | feat(audio): 配乐系统 —— 谱面渲染 + 精确拍网格 |
+| 320f573 | 2026-12-01 | feat(children-of-the-city): add MV effects and scene templates |
+| 8108630 | 2026-11-29 | feat(tasks): City Blue / Children of the City 时间线骨架 |
+| 9d9fe1e | 2026-11-29 | docs: record four-short handoff status |
+| 2991900 | 2026-11-29 | feat: improve four reference shorts and validation tooling |
+| 6963a97 | 2026-11-29 | fix(opening): enforce hook contracts and evidence-bound export gates |
+| 0f7d683 | 2026-11-28 | feat(tasks): 入库三支科学短片的素材包（brief + 计算/生成脚本 + README） |
+| 4639d0b | 2026-11-28 | docs: nekohome-intro-ja 真实音画解除阻塞（矩阵 §3.5）+ R2 两项收口 |
+| c4b87d4 | 2026-11-28 | docs: 加「剩下的活 & Machine B 作业单」，修 nekohome 过时的重建说明 |
+| 40ddecb | 2026-11-28 | chore: ignore .workbuddy-ai/（助手侧项目记忆，只在本机） |
+| f3e14b6 | 2026-11-28 | docs: 修掉 4 处断链（指向已不存在的目录/把"上游"当链接） |
+| 422296e | 2026-11-28 | feat(acceptance): 解除 paperfold 真实音画阻塞 + 干净克隆音频盘点 |
+| f7b4ff0 | 2026-11-28 | feat(remotion): complete production acceptance, Three.js bridge & cross-GPU repro bundle |
+| 06339a7 | 2026-11-28 | fix: close audit tasklist findings |
+| bf73001 | 2026-11-28 | feat(remotion): 完成 Remotion 迁移收尾并切换为默认渲染与预览 |
+| a2c68ab | 2026-11-27 | chore(remotion): 收尾修复 Bridge/CLI/verify/THIRD-PARTY 与残留清理 |
+| 28584b5 | 2026-11-27 | fix(remotion): publicDir / verify 工具 / webgl 入口 / 频谱解析 / 转场不漂 / Bridge 泄漏 |
+| be8550e | 2026-11-27 | polish(world-execute-me): 全片统一终端屏幕 + 场景元素抽到 _kit |
+| 59fbc2b | 2026-11-27 | polish(tube-map): focus 框包住线网主体 + 六段场景回改 |
+| 5d00cf3 | 2026-11-27 | feat(remotion): Remotion 渲染器接线 + 子包化 + world.execute(me) MV 完片 |
+| 2cffa9c | 2026-11-23 | feat: 三层焦点验收体系+bit/aigen双档注意力+benford v7全改造+33支B站标杆加权校准 |
+| 509a218 | 2026-11-23 | docs: 交接文档HANDOVER-2026-11-23——7片成果+三件套修复+节奏v0.2+B站标杆校准+注意力落差塑形未完成(方案2节奏驱动render)+环境坑+验证命令 |
+| efdcfba | 2026-11-23 | feat(engine): B站标杆注意力分析——analyze-video-attention.mjs(ffmpeg抽帧+measureAttention外部视频);3标杆(星球612万落差0.42/氧气532万0.21/用户视频159s落差0.44);折线图渲染器;ATTENTION-CURVE-SPEC规范;R6-R8循环规则;cinematic节奏塑形+burst爆发 |
+| 7501ce2 | 2026-11-23 | feat(film): 注意力落差塑形——cinematic按f.rhythm角色调制(pressure压暗收紧/release提亮泛光推近震屏/residue回落);burst.js爆发特效(脉冲光环+四角闪光+pressure暗角);benford data柱spring弹入生长+1号柱发光;复杂度46注意力33(科普静态图表天花板) |
+| fcdf9e9 | 2026-11-23 | feat(engine): 认知注意力曲线设计规范——pressure改主动下蹲(0.58→0.32非上升)/hold期待/release峰/residue缓降不归零+前3s陡升+结尾小回扣;新增R6禁连续release/R7 release前须蓄势/R8 release后须residue;5片节奏表R1-R8全合规;ATTENTION-CURVE-SPEC.md文档;折线图渲染器 |
+| 30c70ec | 2026-11-23 | feat(film): 4片建rhythm.json(钩子可评)+datafield背景流场提复杂度——修attention events丢info_density;注意力曲线manhole35/coastline36/tube-map41/paperfold29全可评(之前missing_timeline);复杂度提升;R1块长合规 |
+| 82faf71 | 2026-11-23 | feat(film): 提复杂度——benford加数据流粒子+砸下冲击闪光环+1号柱发光脉冲+30%数值弹出+背景数据流场(datafield.js多锚点动态层);修attention events丢info_density bug;修rhythm.json末块8.4s超限致钩子missing_timeline;复杂度38→44注意力可评30 |
+| 6834184 | 2026-11-23 | feat(engine): 节奏v0.2复杂度/重复度评分——rhythm --complexity(复用attention采样);复杂度=显著分散度0.5+热点多样0.3+信息密度0.2;重复度=帧重复0.6+去趋势序列循环自相关0.4;注意力曲线复用加权方差;15项单测接regress |
+| 01b5159 | 2026-11-23 | fix(film): tube-map全段补cinematic setup(bridge等空格格式漏插) |
+| 816c62e | 2026-11-23 | feat(film): cinematic运镜特效全片接入——5片25段呼吸推拉+filmed质感+冲击震屏+透视微倾;修tube-map hook setup/paperfold bridge手写;qa全过 |
+| fb74712 | 2026-11-23 | feat(engine): cinematic运镜特效层——makeCinematic全片一台摄影机呼吸推拉+filmed预设(颗粒光晕暗角色散)+峰值冲击震屏+透视微倾+曝光跟音频呼吸;benford hook接入电影质感 |
+| cff847c | 2026-11-23 | feat(audio): 4片FL真实采样配乐——coastline梦幻管弦/manhole空气合唱弦乐/tube-map云钟琴/paperfold梦幻空气;各片特色采样组合避免雷同;mix归一-14LUFS达标;qa全过;彻底去示波器合成音 |
+| bd7a120 | 2026-11-23 | feat(audio): FL Studio真实采样铺底——make-sample-bed.mjs(ffmpeg -f ogg解FL RIFF-Vorbis采样+循环交叉淡化+双层垫音);benford用PAD_BellAir+PAD_Cloud温暖氛围,彻底去示波器合成音 |
+| 19e2723 | 2026-11-23 | feat(film): zipf齐普夫定律备选(benford姊妹篇)——hook词频the/of一半比例+safeZoom/mechanism log-log斜率-1直线/close 1949Zipf;paper暖纸底数据驱动冷门;brief全绿 |
+| cc3665d | 2026-11-23 | fix(film): safeZoom应用到manhole/coastline/tube-map hook——放大对准主体中心不裁切;coastline长度标注下移避字幕带 |
+| 323e81f | 2026-11-23 | fix(engine): safeZoom统一zoom punch——对准主体包围盒中心+倍率自适应min(W*margin/bw,H*margin/bh)不裁切;修benford hook放大对不齐;tasks/_shared/zoom.js共享helper |
+| 467705a | 2026-11-23 | fix(audio): make-ambient重写去示波器感——失谐合唱pad(3振荡器±0.3%)+三角波+低通800Hz+慢attack包络+混响延迟反馈+Cmaj7-Am7-Fmaj7-Gsus温暖和弦;benford remix |
+| 6161923 | 2026-11-23 | fix(film): benford柱加宽0.88+柱间淡竖纹降空格;EMPTY为reflex参考读数,柱状图合理留白符合克制美学(用户偏好),不过度填充 |
+| abcf7f6 | 2026-11-23 | fix(film): benford按审查重构data段——左右造假/真实对照+偏差连接带+四档亮度+30%数值弹出+zoom温和不裁切;mechanism公式下移避字幕带;填充率大幅提升 |
+| 6f89d3e | 2026-11-23 | fix(film): benford按独立审查重构hook——填充率提升(柱更高宽baseY低MAX_BAR_H620 SCALE3.0)+均匀虚线基线隐喻+zoom温和2x居中不裁切+去标题撞字幕带+数字标签zoom淡出;审查均分1.63待继续修data/世界层/高光 |
+| 5182aad | 2026-11-23 | feat(film): paperfold有声版——edge-tts旁白0叠句+ambient音乐+mix归一+timing+lt归一化;qa0错;paper暖纸底指数增长 |
+| c692884 | 2026-11-23 | feat(film): 3片加氛围背景音乐+mix闪避+--target streaming归一-14LUFS;4主推片全成品级草稿(旁白+音乐+paper暖纸底+zoom+延迟答案+captions)qa通过 |
+| 38d4c53 | 2026-11-23 | feat(film): benford加氛围背景音乐——make-ambient.mjs柔和pad合成+mix旁白闪避-13dB+--target streaming归一-14.7LUFS;qa0错发布级 |
+| 8161bb5 | 2026-11-23 | fix(film): 3片修叠句0处+重渲有声版qa通过——manhole/coastline/tube-map cue间距拉开;4主推片全0叠句发布级草稿 |
+| 1722f96 | 2026-11-23 | fix(film): benford修叠句(cue间距拉开)0处叠句+重渲有声版qa0错 |
+| 7c6f04f | 2026-11-23 | feat(film): tube-map有声版——edge-tts中文旁白6段+timing+lt归一化+captions;qa0错;paper暖纸底拓扑变形zoom punch延迟答案 |
+| f15599d | 2026-11-23 | feat(film): manhole有声版——edge-tts中文旁白+timing+lt归一化+captions;qa0错;paper暖纸底定宽图形 |
+| a846fef | 2026-11-23 | feat(film): coastline有声版——edge-tts中文旁白+timing驱动+lt归一化+captions;qa0错;paper暖纸底分形悖论 |
+| 9d2e3e6 | 2026-11-23 | feat(film): benford有声版——edge-tts中文旁白YunxiNeural11句+timing驱动时长+场景lt/stretch归一化+captions字幕;qa0错音量-22dB;paper暖纸底43.8s发布级草稿 |
+| 9579733 | 2026-11-23 | fix(film): paperfold标注位置修(次数/厚度分左右,地月对照anchor底部) |
+| dfeb561 | 2026-11-23 | feat(film): paperfold纸对折42次到月球备选(hook厚度mm/mechanism指数爆炸107km/data地月对照44万km/close理论vs实际≤8次)+hook动样;paper暖纸底;brief全绿;标注位置待打磨 |
+| 448baf6 | 2026-11-23 | style(film): penrose切paper统一+重画等距阶梯data(备选级,红海低优先) |
+| edf4732 | 2026-11-23 | fix(film): 4片anti-ppt全过——zoom punch段state.diff加light/material识别为强事件;manhole时长CoV0.24→0.40;重渲draft更新CV读数;钩子3/4+CV≥0.30+CoV≥0.25全绿 |
+| fdef317 | 2026-11-22 | feat(film): 补全备选缺失段——benford bridge三组数据/data造假vs真实对照(修zoom anchor);manhole bridge圆旋转不掉/coastline bridge小尺更长/data log-log分形维;penrose bridge微旋错位/data不可能阶梯;paper暖纸底统一 |
+| c364b9b | 2026-11-22 | style(film): 4片切paper暖纸底去AI味——coastline/benford/manhole/tube-map从flat纯黑/blueprint深蓝切paper米白横线纸;修浅底对比(柱alpha0.75→0.92,井口框graphite→ash);手绘笔记本质感;lint-color-family对比≥0.87过 |
+| 87c8179 | 2026-11-22 | feat(film): coastline海岸线分形悖论备选3帧(hook粗尺漏弯zoom/mechanism科赫递归细分越量越长/close Mandelbrot1967)+hook动样;测量悖论视觉美冷门;brief全绿 |
+| 5430eda | 2026-11-22 | feat(film): manhole井盖定宽备选3帧(hook方盖旋转掉入zoom/mechanism圆卡尺定宽/data勒洛三角反转)+hook动样;几何反直觉冷门;brief全绿 |
+| 99351bd | 2026-11-22 | feat(film): benford本福特定律备选3帧(hook均匀柱砸歪zoom1号/mechanism对数轴log公式/close查账1881)+hook动样;数据驱动冷门蓝海;brief全绿 |
+| 57f547d | 2026-11-22 | feat(film): penrose不可能图形备选3帧(hook zoom接缝问号/mechanism旋转揭示断口/close阶梯并置1958)+hook动样;blueprint;brief全绿 |
+| be998b4 | 2026-11-22 | feat(film): tube-map地铁图拓扑片全片6段——zoom punch悬念(hook放大市中心问号/bridge郊区空)+延迟答案(compare拓扑变形峰①/data路径规划峰②)+close电路回溯Beck1933;_net共享线网geo/topo双坐标lerp变形;setXform anchor缩放;flat风格;check无NaN/determinism一致/draft全渲 |
+| ef86a2b | 2026-11-22 | feat(film): tacoma-narrows接手——建config+5段骨架,手写3关键风格帧(hook贴地桥面扭转3D投影/mechanism剖面气流反馈三次递增摆幅+力矩弧/close风洞模型指针);blueprint深蓝坐标纸冷白钢线;修lines颜色须withAlpha线性数组非css;brief/rhythm门全绿 |
+| 0bcf135 | 2026-11-22 | docs(brief): 节奏双轨制设计brief v0.1——beat降级网格+事件轨呼吸(pressure/hold/release/residue)+节奏表数据结构+5硬规则+四步落地+引擎接线点(关联1-86/1-87) |
+| 4e91e0f | 2026-11-22 | docs(handover): 同步工作区清零与 47118c3/1c43b77 入库后的交接状态 |
+| 47118c3 | 2026-11-22 | feat(style): 清除默认后处理污染、补全浅底色自适应与模板配色修复 |
+| 1c43b77 | 2026-11-22 | fix(test): 移除 unit:cues 对被忽略本地任务 beast 的依赖 |
+| ce319bf | 2026-11-22 | docs(handover): 记录叙事节奏与开头钩子评价标准并更新交接状态 |
+| 8641e3d | 2026-11-22 | feat(craft): 补齐正面标杆、离线版面/切点预检、anim cues 与审查防漂移规范 |
+| 6981207 | 2026-11-22 | feat(oklab): 全片 6 段手写场景与主模型独立审查过线（round-29） |
+| fa1fb36 | 2026-11-21 | feat(oklab): 标杆片风格帧（hook / oklab_mech / close 独立审查过线） |
+| 7ad1df3 | 2026-11-21 | feat(craft): anim brief / lint-craft / anim review 与离线回归 |
+| 0f2d135 | 2026-11-21 | docs(craft): 首版即成片手艺规范、评分表、反面标杆与四步两停流程 |
+| ea5f48e | 2026-11-20 | fix(waivers): 列表与 check 同一把尺子（逐字复用/未知判据显示不成立） |
+| e2824ac | 2026-11-20 | docs(changes): 重生成改动清单（1-80② / 1-82② 入表） |
 | 9134f76 | 2026-11-20 | docs(waivers): 豁免纪律文档 + 分层/交付/诊断/交接同步 |
 | 65224e8 | 2026-11-20 | feat(judges): 1-82②/1-80② —— check 判据分层 + 豁免留痕接进两个判定点 |
 | cd8868f | 2026-11-17 | docs(handover): 2026-11-17 对标待办批量收口 1-75/79/80/81/82，CI 86/86 |

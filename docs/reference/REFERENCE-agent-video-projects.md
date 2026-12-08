@@ -262,3 +262,10 @@ DOM 盒子式的布局审计（我们的画面没有盒子）、13 个 frame pre
 
 **排最后的**：镜头包注册表（先把 spec 写对）、分布式/云渲染（我们的瓶颈不在那儿）、
 GUI 反向求解器（解决一个不存在的问题）、任何引入生成模型的机制（会毁掉确定性保证）。
+
+## 落地状态（2026-12-08 订正）
+
+- **结论：主要建议已吸收。** 音画合图已在 [sheet-audio.mjs](../../tools/sheet-audio.mjs) 实现（读取已有成片或接触表，不是 `sheet` 自动叠音频）；响度读数由 [media.mjs](../../scripts/lib/media.mjs) 的 `measureLoudness` 提供，接入 `check` / `mix`，默认报告，显式 `mix --target` 才归一化。词锚点见 [narration-anchors.mjs](../../scripts/lib/narration-anchors.mjs) 与 [say.mjs](../../scripts/lib/say.mjs)；四种语义断言见 [timeline.js](../../src/timeline.js) 的 `planMotionAssertions` / `motionVerdict`，由 [app.js](../../src/app.js) 采样、[check.mjs](../../scripts/cmd/check.mjs) 消费。spec、变体、评论、运动规则分别见 [镜头登记](../../src/shots/index.js)、[任务加载](../../src/tasks.js)、[评论协议](../../scripts/lib/cli/notes.mjs)、[motion.js](../../src/kit/motion.js)。对应 §1.B 的完成记录在 [已完成账本](../archives/history/BACKLOG-done-2026-10.md) §4.3 / §六。
+- **仍开放：** [BACKLOG](../status/BACKLOG.md) `1-30` 是真实素材裁切；`1-31` / `1-32` 是数字检查的数组漏检与格式参数误报；`1-33` 剩余运动上限的我方 A/B 标定，三条上限的实现已经完成；多语言整套制作流程在 §1.C 仍开放（未单列编号，前置 `1-23` 已完成）。不再把 §6 的旧排序当待办。
+- **过期判断（原文行号）：** 55–56、61、93–101、167–176 行的“未合图 / 只靠耳朵 / 无语义断言 / 缺词锚”已过期；116、126、186–189、198–210、252–261 行的模板数、spec、并行修复、变体、评论和实施顺序均是历史快照。语义断言并未照搬 DOM：`before` 判段的起止顺序，`noEdgeContent` **只判文字块 bbox**，不能据此声称能检查一切图形压边或 WCAG。213–214、264 行“一律不引入生成素材”的立场也已被 [素材管线](../../tools/pipeline/README.md) 和 [帧序列图层](../../src/kit/video.js) 更新；预生成素材与渲染期纯函数可并存。未逐项核实的 WCAG 建议色、整数吸附检查等仍记**未核实**。
+- **引用保护：** [评论协议](../../scripts/lib/cli/notes.mjs) 仍引用本文；本轮在 `src` / `scripts` / `tools` / `packages` / `tasks` 的源码检索中未发现本文的具体行号引用，但存在文档名引用。正文与章节仍作为历史出处，**不得改动正文或在中间、顶部增删行**。

@@ -26,11 +26,13 @@
 ```sh
 node tools/agent-mail.mjs send  --from gpt --to orchestrator --text "…" [--thread 5b] [--reply-to <id>]
 node tools/agent-mail.mjs inbox --for gpt [--thread 5b] [--after <id>]
-node tools/agent-mail.mjs wait  --for gpt --timeout 600 [--after <id>]   # 阻塞等新消息
+node tools/agent-mail.mjs wait  --for gpt --timeout 600 [--after <id>] [--cursor]   # 等新消息；重复等待应带游标
 node tools/agent-mail.mjs thread --name 5b                              # 只看某个话题
 ```
 
 退出码：`inbox` 有消息 0 / 空 1；`wait` 等到 0 / 超时 **2**（超时不算错 —— 写循环时靠它继续）。
+
+`wait --cursor` 从 `out/_mail/cursor-watch-<for>.json` 读取 `lastSeen`，收到消息后自动保存最后一条 id（未指定 `--for` 时文件后缀为 `any`）。显式 `--after <id>` 优先于已保存游标；同时带 `--cursor` 仍会更新游标。**不带 `--after` 且没有有效持久游标时，会把历史消息也输出**，首次使用 `--cursor` 也一样。游标按收件人保存，不按 thread 分开；同一收件人并行等不同 thread 时用各自的 `--after`，避免共用游标跳过消息。
 
 ## 3. GPT 那一侧怎么写（贴进 brief 就行）
 
@@ -44,7 +46,8 @@ node tools/agent-mail.mjs thread --name 5b                              # 只看
 - 卡住 / 有歧义 → 写「我打算这么处理，除非你说不行」并**先继续往下做别的**；
 - 需要我做决定（改测试、动别的目录、行为取舍）→ 写「等你一句话」，然后 `wait`：
 
-  node tools/agent-mail.mjs wait --for gpt --thread <话题> --timeout 900
+  node tools/agent-mail.mjs wait --for gpt --thread <话题> --timeout 900 --cursor
+  # 首次无持久游标会读历史；已处理到某条时，用 --after <最后已处理 id> --cursor 初始化位置。
 
 我的回复会出现在同一个信箱里（`inbox --for gpt`），**id 我带回**，你可以 `--reply-to` 继续这条线。
 ```
@@ -53,7 +56,7 @@ node tools/agent-mail.mjs thread --name 5b                              # 只看
 
 ```sh
 # 等它说话（我这边轮询，不占 CPU）
-node tools/agent-mail.mjs wait --for orchestrator --timeout 900
+node tools/agent-mail.mjs wait --for orchestrator --timeout 900 --cursor
 
 # 回它：带上它在等的 id，续同一个话题
 node tools/agent-mail.mjs send --from orchestrator --to gpt --thread 5b \
@@ -66,9 +69,11 @@ node tools/agent-mail.mjs send --from orchestrator --to gpt --thread 5b \
 |---|---|
 | 反向 MCP 服务 | codex 的 MCP 是**它连出去**，不是连进来；要写一个端口 + 握手，收益不值 |
 | 共享文件随手写 | 没有游标就不知道哪条读过；JSONL + `--after` 是最小的可用解 |
-| 让 codex 一直挂着交互式会话 | `codex exec` 是非交互的；`relay.mjs --session <threadId>` 已经能续会话，信箱补的是「它先开口」 |
+| 让 codex 一直挂着交互式会话 | `codex exec` 是非交互的；`relay.mjs --session <threadId>` 是外部续会话工具（**仓内无**），信箱补的是「它先开口」 |
 
 ## 6. 与 `relay.mjs` 的关系
+
+`relay.mjs` 是**外部工具，仓内无**；以下为原协作环境的用法记录，需先在外部环境确认工具路径与版本，不能作为本仓自带命令直接运行。
 
 - `relay.mjs --brief <file> --cd <repo>`：**开一个会话**（一次性任务）；
 - `relay.mjs --session <threadId> --brief <delta>`：**续同一个会话**（它记得上下文，只发改动部分）；
