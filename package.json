@@ -6,7 +6,7 @@
   "license": "MIT",
   "author": "suan-11",
   "engines": {
-    "node": ">=20.10"
+    "node": ">=22.13"
   },
   "scripts": {
     "dev": "npm run studio",

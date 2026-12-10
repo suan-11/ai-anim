@@ -71,7 +71,7 @@ function filesIn(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).flatMap(e => {
     if (['node_modules', '.git', 'out', '.cache', 'dist'].includes(e.name)) return [];
-    if (e.name === STAMP_FILE) return [];
+    if (e.name === STAMP_FILE || e.name === 'STATE.md') return [];
     const p = path.join(dir, e.name);
     return e.isDirectory() ? filesIn(p) : [p];
   });

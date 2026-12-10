@@ -350,7 +350,7 @@ export default {
 |---|---|---|---|---|
 | ① 解析投影 + 线段批 | `camera3` / `project3` / `clipSegment` / `depthScale` / `widthAt`（`cam.js`），几何交给 `ctx.lines` | 极低 | 建筑线框、柱林、塔、任何"用线能画出来"的 3D；**几何要自己给** | `tasks/pdoom-lab/scenes/{corridor,stack,columns,loop}.js` |
 | ② 真 raymarch | `GLSL3D_PRE` / `GLSL3D_KERNELS` + 场景自己的 SDF（`glsl3d.js`） | 高（GPU，每像素几十次 SDF） | 无限重复的晶格、圆角融合、内部空腔、雕版排线质感；**几何只是数学式子** | `tasks/pdoom-lab/scenes/corridor.js` + `_corridor.js` |
-| ③ 真网格（Three.js） | `src/core/three-bridge.js` + `src/kit/three.js` 的 `makeThreeShot()` | 中（独立 GL 上下文 + 每子帧一次全屏合成） | 要**深度缓冲/场景图/实例化/材质光照**，或以后要导入 `.glb`；代价是多一个依赖 | `tasks/_three-lab`（沙盒）、`tasks/_three-calib`（标定） |
+| ③ 真网格（Three.js） | `src/core/three-bridge.js` + `src/kit/three.js` 的 `makeThreeShot()` | 中（独立 GL 上下文 + 每子帧一次全屏合成） | 要**深度缓冲/场景图/实例化/材质光照**，或以后要导入 `.glb`；代价是独立 GL 上下文 + 每子帧一次全屏合成 | `tasks/_three-lab`（沙盒）、`tasks/_three-calib`（标定） |
 
 ### 3.7.1 世界坐标约定（① 和 ② 共用，写错不会报错）
 

@@ -11,7 +11,7 @@
  * `test-timeline-audit` `test-variants` `test-media-qa`。
  *
  * `scripts/anim.mjs`（8025 行）要拆成 `scripts/cmd/*.mjs` + `scripts/lib/cli/*.mjs`
- * （见 `docs/WORKORDER-gpt-2026-11-08.md` Stage 5）。拆完这些测试会全红 ——
+ * （见 `docs/history/WORKORDER-gpt-2026-11-08.md` Stage 5）。拆完这些测试会全红 ——
  * 不是因为接线断了，而是因为它们只认那一个文件。这个模块把「CLI 的全部源码」变成一个
  * 逻辑文件：测试改读它之后，**拆分前后都成立**。
  *

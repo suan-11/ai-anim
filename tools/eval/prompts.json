@@ -1,0 +1,209 @@
+{
+  "schema": "anim.prompt-eval/1",
+  "version": 1,
+  "description": "10-task Prompt/Skill evaluation suite with a 6:4 Train/Test split for anti-overfit hill-climbing.",
+  "gates": {
+    "brief": "scripts/cmd/brief.mjs",
+    "lint-craft": "tools/lint-craft.mjs",
+    "lint-anti-ppt": "tools/lint-anti-ppt.mjs",
+    "lint-narration-dup": "tools/lint-narration-dup.mjs",
+    "lint-color-family": "tools/lint-color-family.mjs",
+    "lint-rhythm": "tools/lint-rhythm.mjs",
+    "scene-harness": "tools/scene-harness.mjs",
+    "check": "scripts/cmd/check.mjs"
+  },
+  "cases": [
+    {
+      "id": "train-2d-mechanism",
+      "split": "train",
+      "category": "2d-explainer",
+      "prompt": "做一支 30 秒的 2D 机械原理讲解短片（齿轮啮合与力矩传递），按四步两停流程先交分镜与 3 个风格帧，全片共享世界背景。",
+      "requiredGates": [
+        "brief",
+        "lint-craft",
+        "lint-anti-ppt",
+        "lint-color-family",
+        "scene-harness"
+      ],
+      "binaryChecks": [
+        "brief.mjs passes anim brief with 0 errors and custom hero segments",
+        "All segments declare state.diff and share world: 'auto' or full-frame background",
+        "Scene code passes deterministic scene-harness with 0 errors",
+        "No raw sans-serif/serif font strings or hardcoded non-palette colors"
+      ]
+    },
+    {
+      "id": "train-three-sculpt",
+      "split": "train",
+      "category": "three-3d",
+      "prompt": "用 Three.js 做一个 3D 主角雕塑镜头：透明玻璃棱镜在轨道光下折射并拆解成三个子部件，保持单一摄影机与调色板一致。",
+      "requiredGates": [
+        "brief",
+        "lint-craft",
+        "lint-anti-ppt",
+        "lint-color-family",
+        "scene-harness"
+      ],
+      "binaryChecks": [
+        "brief.mjs passes anim brief with 0 errors",
+        "Three.js geometry/materials are created in setup() and driven purely by f.t / f.lt",
+        "Palette adheres to single color family in lint-color-family",
+        "No Math.random() or per-frame accumulated state in render()"
+      ]
+    },
+    {
+      "id": "train-glsl-sdf",
+      "split": "train",
+      "category": "glsl-shader",
+      "prompt": "写一段 GLSL SDF 光线步进（raymarching）镜头，展示晶格从无序点阵凝聚为有序晶体的过程，时间完全由 u_t 驱动。",
+      "requiredGates": [
+        "brief",
+        "lint-craft",
+        "lint-anti-ppt",
+        "lint-color-family",
+        "scene-harness"
+      ],
+      "binaryChecks": [
+        "brief.mjs passes anim brief with 0 errors",
+        "Shader uniforms are pure functions of f.t / f.lt",
+        "Full-frame coverage without black gaps during transitions",
+        "scene-harness reports deterministic draw sequence across repeated evaluations"
+      ]
+    },
+    {
+      "id": "train-narration-cues",
+      "split": "train",
+      "category": "narration-sync",
+      "prompt": "做一支带中文旁白的科普片，启用 captions: true，画面只保留名词/数字标注，关键动画卡在 anim cues 的词点上。",
+      "requiredGates": [
+        "brief",
+        "lint-craft",
+        "lint-anti-ppt",
+        "lint-narration-dup",
+        "lint-color-family",
+        "scene-harness"
+      ],
+      "binaryChecks": [
+        "lint-narration-dup reports 0 full-sentence duplications between narration and onscreen text",
+        "captions: true is enabled in task.config.mjs without manual duplicate subtitle rendering",
+        "brief.mjs passes anim brief with 0 errors",
+        "scene-harness passes with 0 errors"
+      ]
+    },
+    {
+      "id": "train-relay-cut",
+      "split": "train",
+      "category": "camera-relay",
+      "prompt": "设计三段连续镜头，使用 transition: 'relay' 和 relayTo 接力物让摄影机从总览连续飞入局部细节，避免 PPT 翻页感。",
+      "requiredGates": [
+        "brief",
+        "lint-craft",
+        "lint-anti-ppt",
+        "lint-color-family",
+        "scene-harness"
+      ],
+      "binaryChecks": [
+        "lint-anti-ppt passes with state.diff and relayTo declared on segments",
+        "Adjacent cuts use relay transition without abrupt camera zoom jumps",
+        "brief.mjs passes anim brief with 0 errors",
+        "scene-harness passes with 0 errors"
+      ]
+    },
+    {
+      "id": "train-opening-hook",
+      "split": "train",
+      "category": "opening-hook",
+      "prompt": "为一支技术短片重做 0-3 秒开场钩子：第 0 帧即出现核心视觉冲突，1.5 秒内完成首次状态变化并填写 brief.opening 契约。",
+      "requiredGates": [
+        "brief",
+        "lint-craft",
+        "lint-anti-ppt",
+        "lint-color-family",
+        "scene-harness"
+      ],
+      "binaryChecks": [
+        "brief.opening contract is populated and validated by anim brief",
+        "Opening segment avoids blank hold or slow title-card fade-in",
+        "lint-craft reports 0 strict findings",
+        "scene-harness passes with 0 errors"
+      ]
+    },
+    {
+      "id": "test-compare-chart",
+      "split": "test",
+      "category": "data-viz",
+      "prompt": "制作一支 20 秒数据对比短片，对比三种压缩算法在吞吐与延迟上的差异，主图表段手写动画并标注明确数据出处。",
+      "requiredGates": [
+        "brief",
+        "lint-craft",
+        "lint-anti-ppt",
+        "lint-color-family",
+        "scene-harness"
+      ],
+      "binaryChecks": [
+        "brief.mjs passes anim brief with 0 errors",
+        "Data bars/curves animate as pure functions of f.lt with spring/easing",
+        "lint-color-family passes for task palette",
+        "scene-harness passes with 0 errors"
+      ]
+    },
+    {
+      "id": "test-three-instanced",
+      "split": "test",
+      "category": "three-3d",
+      "prompt": "使用 Three.js InstancedMesh 制作 400 个几何体从散乱队列汇聚成矩阵的 3D 镜头，确保多子帧运动模糊下确定性一致。",
+      "requiredGates": [
+        "brief",
+        "lint-craft",
+        "lint-anti-ppt",
+        "lint-color-family",
+        "scene-harness"
+      ],
+      "binaryChecks": [
+        "Instance transforms are computed deterministically from f.t / f.lt and seeded rng(seed)",
+        "brief.mjs passes anim brief with 0 errors",
+        "lint-craft passes with 0 strict findings",
+        "scene-harness passes with 0 errors"
+      ]
+    },
+    {
+      "id": "test-paper-style",
+      "split": "test",
+      "category": "style-pack",
+      "prompt": "使用 style: 'paper' 风格包做一支编辑感折纸科普短片，统一使用风格包调色板与字体栈，避免混入未配色的硬编码颜色。",
+      "requiredGates": [
+        "brief",
+        "lint-craft",
+        "lint-anti-ppt",
+        "lint-color-family",
+        "scene-harness"
+      ],
+      "binaryChecks": [
+        "task.config.mjs specifies style: 'paper' and lint-color-family passes",
+        "Scene text uses ctx.type / style tokens rather than bare sans-serif/serif",
+        "brief.mjs passes anim brief with 0 errors",
+        "scene-harness passes with 0 errors"
+      ]
+    },
+    {
+      "id": "test-rhythm-sync",
+      "split": "test",
+      "category": "rhythm-sync",
+      "prompt": "围绕 120 BPM 节拍表制作一段踩拍剪辑短片，所有镜头切点对齐小节或拍点，并通过节奏结构与反 PPT 校验。",
+      "requiredGates": [
+        "brief",
+        "lint-craft",
+        "lint-anti-ppt",
+        "lint-color-family",
+        "lint-rhythm",
+        "scene-harness"
+      ],
+      "binaryChecks": [
+        "lint-rhythm passes in --strict mode with valid rhythm structure",
+        "brief.mjs passes anim brief with 0 errors",
+        "lint-anti-ppt passes with 0 problems",
+        "scene-harness passes with 0 errors"
+      ]
+    }
+  ]
+}

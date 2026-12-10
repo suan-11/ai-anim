@@ -104,6 +104,9 @@ const ITEMS = [
   // ── 纯 JS 单测（不需要 GPU、几秒钟）──
   { name: 'unit:doc-facts', cmd: ['tools/lint-doc-facts.mjs'], note: 'TIMELINE_KEYS（13 个）↔ 文档键表：漏键/数字不符就红（2026-10-17 focus 漏过一次）' },
   { name: 'unit:doc-facts-selftest', cmd: ['tools/lint-doc-facts.mjs', '--selftest'], note: '上面那个守门的判据自测（7 项，含"不误吃那 3 个面"的反例）' },
+  { name: 'unit:craft-rubric', cmd: ['tools/test-craft-rubric.mjs'], note: 'CRAFT-RUBRIC 8 维原子二元子项 + 复审成对比较 + review.mjs 表头对齐' },
+  { name: 'unit:task-state', cmd: ['tools/test-task-state.mjs'], note: 'tasks/<任务>/STATE.md 模板校验 + 不污染 render-stamp 与 opening 签名' },
+  { name: 'unit:eval-suite', cmd: ['tools/test-eval-suite.mjs'], note: 'Prompt/Skill 10 题 6:4 Train/Test 微基准 schema 与过拟合检测纯函数' },
                   { name: 'unit:anti-ppt', cmd: ['tools/test-anti-ppt.mjs'], note: '反 PPT 判据：状态差（透明度/缩放不算）/ 接力物断链 / 淡出转场 / 节奏 CoV / 钩子 / 歌词片豁免（12 项）' },
     { name: 'unit:sfx', cmd: ['tools/test-sfx.mjs'], note: '音效这一层：库查找（找不到要抛）/ 自动摆位（首段不摆、贴段首）/ 混音位置与越界记账 / 侧链把床压下去 / 索引完整（17 项）' },
     { name: 'unit:color-family', cmd: ['tools/lint-color-family.mjs'], note: '色系判据：32 套风格的主色系 ≥55% / 前二 ≥85% / 底与字亮度差 / 信号色拉得开（强调色跟着 signal 旋转）' },
@@ -138,6 +141,7 @@ const ITEMS = [
   { name: 'unit:event-density', cmd: ['tools/test-event-density.mjs'], note: '事件密度判据回归（合成静止/运动片）：静止跨度与稀薄窗口必须分开报对，纯静止片必须被报成问题' },
   { name: 'unit:tempo', cmd: ['tools/test-tempo.mjs'], note: 'tempo 估计回归（合成鼓 80/96/120/140 + 半拍踩镲诱饵）：bpm 偏 ≤0.6%、网格间隔偏 ≤1% —— 修的是「analyze 把 80bpm 报成 83.3」那个 4% 偏差' },
   { name: 'unit:music', cmd: ['tools/test-music.mjs'], note: '配乐系统离线回归：切点离拍 / --timing 旁白摆位 / 谱面网格 grid.provenance=score 与 PCM 包络（5 项）' },
+  { name: 'unit:mcp-review', needs: ['ffmpeg'], cmd: ['tools/mcp/aianim/fixtures/review-contract.mjs'], note: 'aianim MCP 独立调度与跨 harness 盲审协议回归（注册/盲看封存/防自审/工单隔离/乐观锁/回滚/文件篡改失效）' },
   { name: 'unit:tasks-meta', cmd: ['tools/test-tasks-meta.mjs'], note: 'tasks --json（1-58）的字段解析 + 变体块不许污染任务级字段 + 真实任务能解析；--table 表路径（1-23③）的接线自检' },
   { name: 'unit:motion-caps', cmd: ['tools/test-motion-caps.mjs'], note: '运动上限静态扫描（BACKLOG 1-33）：判据与 waterfallOver 同口径（items × stagger > 0.5）/ 元素个数怎么读（const 字符串、数组，别抓 family 样式值）/ 读不出进 unchecked（含简写）/ 接线自检 + 夹具 _motion-lab 的 --strict 红证明' },
   { name: 'unit:transition-collision', cmd: ['tools/test-transition-collision.mjs'], note: '碰撞式转场（BACKLOG 1-33 ③ / MOTION.md §3.5）：受害者时长 = 入侵者 × 0.40–0.50 —— 区间内原样返回 / 越界夹回并给说明（不静默）/ NaN·±Inf 当场抛 / enterDur ≤ 0 ⇒ 时长记 0 / victimSpan 与 planCollision 同口径 / **不传 victimRatio ⇒ shader 源码与四个 uniform 逐字不变**（已交付片子的画面一个像素都不许动）+ kit 转发与回归清单接线自检' },
