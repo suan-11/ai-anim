@@ -23,7 +23,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { taskLocalDeps } from './task-deps.mjs';
 
@@ -138,6 +138,37 @@ export function readStamp(root, task) {
   } catch { return null; }
 }
 
+function videoHash(file) {
+  const digest = createHash('sha256');
+  const data = Buffer.allocUnsafe(1024 * 1024);
+  const fd = openSync(file, 'r');
+  try {
+    let bytes;
+    while ((bytes = readSync(fd, data, 0, data.length, null)) > 0) digest.update(data.subarray(0, bytes));
+  } finally {
+    closeSync(fd);
+  }
+  return digest.digest('hex');
+}
+
+/** 返回产物与版本戳不匹配的原因。旧戳仍可按记录的路径和大小核对。 */
+export function stampArtifactProblem(root, stamp, selected) {
+  if (!stamp) return null;
+  const recorded = typeof stamp.video === 'string' && stamp.video ? path.resolve(root, stamp.video) : null;
+  const file = selected ?? recorded;
+  if (!file) return '找不到版本戳对应的成片文件';
+  if (recorded && path.relative(recorded, file) !== '') return '当前成片路径与版本戳记录不一致';
+  try {
+    const stats = statSync(file);
+    if (!stats.isFile() || stats.size === 0) return '成片文件不可用';
+    if (Number.isFinite(stamp.files) && stamp.files !== stats.size) return '成片文件大小与版本戳记录不一致';
+    if (stamp.videoHash && videoHash(file) !== stamp.videoHash) return '成片文件内容与版本戳记录不一致';
+  } catch (error) {
+    return error?.code === 'ENOENT' ? '找不到版本戳对应的成片文件' : '无法读取版本戳对应的成片文件';
+  }
+  return null;
+}
+
 /**
  * 写一个任务的戳。
  * @param {string} root
@@ -151,6 +182,11 @@ export function writeStamp(root, task, payload) {
     at: new Date().toISOString(),
     ...payload,
   };
+  if (typeof payload.video === 'string' && payload.video) {
+    const video = path.resolve(root, payload.video);
+    row.files = statSync(video).size;
+    row.videoHash = videoHash(video);
+  }
   writeFileSync(stampPath(root, task), JSON.stringify(row, null, 2) + '\n');
   return row;
 }

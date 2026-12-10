@@ -108,7 +108,7 @@ t('checkVerdictLine：结论行必须体现「N 项跳过」，两种结论都�
 const classify = (problems, ctx) => decideGateFailure({ problems, ...ctx });
 
 t('拼接：帧数少 3 帧 ⇒ 已知原因、确定性、**明确劝阻重跑**，并指向 apad/-shortest', () => {
-  const d = classify(['out/x.mp4：ffprobe 数出 15237 帧，期望 15240 帧（差 -3）'], { phase: 'stitch', expected: 15240 });
+  const d = classify(['out/x.mp4：ffprobe 数出 15237 帧，期望 15240 帧（差 -3）'], { phase: 'stitch', expected: 15240, audioMux: true });
   assert.equal(d.kind, 'stitch');
   assert.equal(d.known, true);
   assert.equal(d.retryWorthwhile, false, '拼接这一步是确定性的，retryWorthwhile 必须是 false');
@@ -120,6 +120,12 @@ t('拼接：帧数少 3 帧 ⇒ 已知原因、确定性、**明确劝阻重跑*
   assert.match(all, /-copyts/, '必须点名 concat 的 -copyts');
   assert.match(d.retryLine, /不要直接重跑/);
   assert.ok(!/重跑即可/.test(all), '不能再出现"重跑即可"这种把人指偏的说法');
+});
+
+t('并行拼接多一帧时定位帧区间', () => {
+  const d = decideGateFailure({ phase:'stitch', problems:['ffprobe 数出 140 帧，期望 139 帧'] });
+  assert.match(d.next.join('\n'), /整数帧区间/);
+  assert.doesNotMatch(d.next.join('\n'), /AAC|apad|已渲好的块/);
 });
 
 t('拼接：帧率不对（fps 漂）⇒ 已知原因，归到拼接这一类', () => {

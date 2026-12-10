@@ -72,7 +72,7 @@ export function lockRenderTask(task) {
 
 /**
  * 起一个无头 Chrome，打开 app，等它就绪。
- * @param {{ task: string, scale?: number, only?: string, offline?: boolean, lockHeld?: boolean }} o
+ * @param {{ task: string, scale?: number, only?: string, offline?: boolean, lockHeld?: boolean, prepareAudio?: (config: any) => Promise<void> }} o
  */
 async function openSession(o) {
   // 先留一份源文件 mtime 基线：页面中途失联时用它点名"是谁在渲染期间写了文件"（docs/history/IMPROVEMENTS-4-5.md §3）
@@ -189,16 +189,25 @@ async function launchSession(o, release, resources) {
   if (opt('variant', '')) params.set('variant', String(opt('variant')));
   params.set('hud', '0');
 
-  await page.goto(`${url}/?${params}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  const loadPage = async (query) => {
+    await page.goto(`${url}/?${query}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    const status = await page.waitForFunction(
+      () => { const a = /** @type {any} */ (window).__anim; return a && a.status && (a.status().state === 'ready' || a.status().state === 'error') ? a.status() : null; },
+      null, { timeout: 240000 },
+    ).then((h) => h.jsonValue());
+    if (status.state === 'error') throw Object.assign(new Error(`页面初始化失败：\n${status.error}`), { readable: true });
+    return page.evaluate(() => /** @type {any} */ (window).__anim.info());
+  };
 
-  // 等就绪或失败
-  const status = await page.waitForFunction(
-    () => { const a = /** @type {any} */ (window).__anim; return a && a.status && (a.status().state === 'ready' || a.status().state === 'error') ? a.status() : null; },
-    null, { timeout: 240000 },
-  ).then((h) => h.jsonValue());
-
-  if (status.state === 'error') throw Object.assign(new Error(`页面初始化失败：\n${status.error}`), { readable: true });
-  const info = await page.evaluate(() => /** @type {any} */ (window).__anim.info());
+  if (o.prepareAudio) {
+    const metadata = new URLSearchParams(params);
+    metadata.set('metadata', 'audio');
+    const preflight = await loadPage(metadata);
+    if (!preflight.audioConfig) throw new Error('预览服务没有返回任务音轨配置，请使用当前版本的预览服务。');
+    await o.prepareAudio(preflight.audioConfig);
+    sessionWatch = sourceMtimes();
+  }
+  const info = await loadPage(params);
   session = { browser, page, vite, url, consoleLog, info, task: o.task, release };
   return session;
 }

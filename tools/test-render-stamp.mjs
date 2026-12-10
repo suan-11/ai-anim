@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   STAMP_FILE, STAMP_SCHEMA, engineSig, taskSig, fileHash, sigOf,
-  readStamp, writeStamp, compareStamp, stampPath,
+  readStamp, writeStamp, compareStamp, stampPath, stampArtifactProblem,
 } from '../scripts/lib/render-stamp.mjs';
 import { taskLocalDeps } from '../scripts/lib/task-deps.mjs';
 
@@ -122,6 +122,19 @@ section('三档语义');
   const drift = compareStamp(stamp, { engine: 'e2', scene: 's1' });
   ok(/不作废/.test(drift.note), 'engine-drift 的说明里明写「交付物不作废」——这是这一层的立意');
   ok(/重渲/.test(compareStamp(stamp, { engine: 'e1', scene: 's2' }).note), 'scene-drift 的说明里点明「要重渲」');
+}
+
+section('成片与版本戳对应关系');
+{
+  const video = path.join(root, 'fixture.mp4');
+  writeFileSync(video, 'same-size-A');
+  const sealed = writeStamp(root, task, { engine: engineSig(root), scene: taskSig(root, task), video: 'fixture.mp4' });
+  ok(stampArtifactProblem(root, sealed, video) === null, '当前文件可通过校验');
+  writeFileSync(video, 'same-size-B');
+  ok(/内容/.test(stampArtifactProblem(root, sealed, video)), '同大小的替换文件也会被发现');
+  rmSync(video);
+  ok(/找不到/.test(stampArtifactProblem(root, sealed, null)), '成片删除后报告缺失');
+  ok(/路径/.test(stampArtifactProblem(root, sealed, path.join(root, 'elsewhere.mp4'))), '不同导出路径不共用戳');
 }
 
 section('签名工具');

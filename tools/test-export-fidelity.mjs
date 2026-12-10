@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import * as adapters from '../scripts/lib/render-output.mjs';
+import { resolveAudioTracks as readAudioTracks } from '../scripts/lib/cli/audio.mjs';
 import { blockSignature } from '../scripts/lib/blocksig.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-export-fidelity-'));
@@ -16,7 +17,8 @@ const noop = () => {};
 const rawCode = fs.readFileSync(new URL('../scripts/cmd/video.mjs', import.meta.url), 'utf8');
 const code = rawCode.split('\n').filter(l => !l.startsWith('import ') && !l.startsWith('export ')).join('\n');
 let source = 'source-A', renderCalls = 0, onOpen = noop, onRender = noop, onWorker = noop;
-let args = [], approvedOptions;
+let args = [], approvedOptions, stampedOutputs = [];
+const workerRanges = [];
 const options = new Map();
 const output = path.join(root, 'out', 'fixture.mp4');
 const info = { width: 320, height: 180, pw: 640, ph: 360, scale: 2, fps: 24, duration: 4, timeline: [{id:'hook', start:0, end:4}] };
@@ -31,15 +33,16 @@ for (const [only,full] of [['hook,close',true],['hook',false],['close',false],[n
 const context = vm.createContext({
   ...fs, ...adapters, path, ROOT: root, process, console, Buffer, setTimeout, clearTimeout, setInterval, clearInterval,
   pickTask: () => 'fixture', opt: (k,d) => options.has(k) ? options.get(k) : d, flag: k => options.has(k), rest: [],
-  checkFfmpeg: async () => true, openSession: async () => onOpen(), closeSession: async () => {}, getSession: () => ({info}), lockRenderTask: () => noop,
+  checkFfmpeg: async () => true, openSession: async (o) => onOpen(o), closeSession: async () => {}, getSession: () => ({info}), lockRenderTask: () => noop,
   resolveAudioTracks: () => ({}), openingContentSignature: () => source,
   assertOpeningForRender: async (_, opts) => { approvedOptions = opts; return {contentSource: source}; },
   log: noop, warn: noop, die: message => { throw new Error(message); }, taskOut: (_,file) => path.join('out',file),
   mb: String, signedExitCode: String, checkVideoFile: async () => [], checkTimestamps: async () => [], collectRenderErrors: async () => ({count:0,text:[]}),
-  stampEngineSig: () => 'engine', stampTaskSig: () => 'task', stampPath: () => path.join(root,'stamp.json'), writeStamp: () => ({}),
+  stampEngineSig: () => 'engine', stampTaskSig: () => 'task', stampPath: () => path.join(root,'stamp.json'), writeStamp: (_,__,record) => { stampedOutputs.push(record); return record; },
   conflictingParallelFlags: () => [], availableParallelism: () => 4, totalmem: () => 10*2**30,
   planParallelChunks: () => 2, planParallelConcurrency: () => ({n:1,capCpu:2,capMem:3,capChunks:2}), children: new Set(),
-  spawn: (_, actualArgs) => {
+  spawn: (_, actualArgs, {env}) => {
+    workerRanges.push(JSON.parse(env.ANIM_RENDER_FRAME_RANGE));
     onWorker();
     args.push(actualArgs); const p = new EventEmitter();
     fs.writeFileSync(actualArgs[actualArgs.indexOf('--out') + 1], 'worker output');
@@ -98,6 +101,37 @@ try {
   info.only=null;delete info.selectionIsFull;context.assertOpeningForRender=approve;
   check(!fs.readdirSync(path.dirname(output)).some(f=>f.startsWith('.anim-publish-')),'成功与失败的暂存目录均已清理');
   fs.writeFileSync(output,'old delivery');
+  fs.writeFileSync(path.join(audioRoot,'base.wav'),'base');
+  fs.writeFileSync(path.join(audioRoot,'alt.wav'),'alt');
+  const baseConfig = path.join(path.dirname(audioRoot),'task.config.mjs');
+  fs.writeFileSync(baseConfig, "export default {audio:'./audio/base.wav'};");
+  const audioConfig = { tracks:{music:null,vo:null,mix:'./audio/alt.wav',split:false}, analysis:null };
+  options.set('variant','alt'); options.delete('noaudio');
+  context.resolveAudioTracks=readAudioTracks;
+  context.analyzeTaskAudio=async(_, request)=>{
+    assert.equal(path.basename(request.tracks.analysisSource),'alt.wav');
+    assert.equal(path.basename(request.analysisFile),'alt.analysis.json');
+    fs.writeFileSync(request.analysisFile,'{}');
+    source='variant-analysis';
+    return {file:request.analysisFile};
+  };
+  onOpen=async({prepareAudio})=>{
+    await prepareAudio(audioConfig);
+    info.audioConfig=audioConfig;
+  };
+  const actualRender=context.renderToFile;
+  context.renderToFile=async(args)=>{
+    assert.equal(path.basename(args.audioFile),'alt.wav');
+    assert.equal(args.withAudio,true);
+    return actualRender(args);
+  };
+  await context.cmdVideo();
+  check(fs.existsSync(path.join(audioRoot,'alt.analysis.json')),'变体预检按实际音轨准备分析并传给封装');
+  context.renderToFile=actualRender;
+  context.resolveAudioTracks=()=>({}); onOpen=noop; delete info.audioConfig;
+  options.delete('variant'); options.set('noaudio',true); source='source-A';
+  fs.writeFileSync(output,'old delivery');
+
   const usualRender=context.injectedRender;
   context.renderToFile=async({out})=>{fs.writeFileSync(out,'error card');return {code:0,frames:96,renderErrors:[{id:'hook',t:0,message:'scene failure'}]};};
   context.collectRenderErrors=async()=>{throw Object.assign(new Error('render error collection unavailable'),{code:'RENDER_ERRORS_UNAVAILABLE'});};
@@ -162,17 +196,43 @@ try {
   options.delete('style'); abortAtSecond = false;
   const beforeRetry = rendered.length;
   await context.renderSegments(resume);
-  const inputs = fs.readFileSync(resume.out.replace('.mp4','.parts/concat.txt'),'utf8').split('\n').map(line=>line.slice(6,-1));
+  const inputs = fs.readFileSync(resume.out.replace('.mp4','.parts/concat.txt'),'utf8').split('\n').filter(line=>line.startsWith('file ')).map(line=>line.slice(6,-1));
   check(rendered.length===beforeRetry && inputs.every(file=>fs.readFileSync(file,'utf8')==='A'),'切回 A 后只拼接 A 的缓存，保留中断前写出的 B 块');
   context.renderToFile=usualRender;options.delete('segments');
+
+  options.set('segments','2'); options.set('draft',true);
+  options.set('out',path.join(root,'out','draft-cache.mp4'));
+  source='draft-audio-60'; await context.cmdVideo();
+  const beforeDraft=renderCalls;
+  source='draft-audio-120'; await context.cmdVideo();
+  const afterDraft=renderCalls;
+  await context.cmdVideo();
+  check(afterDraft>beforeDraft && renderCalls===afterDraft,'草稿按源签名重渲变更后的分析数据，未改动时复用');
+  options.delete('draft');
+  const beforeStamps=stampedOutputs.length;
+  await context.cmdVideo();
+  check(stampedOutputs.length===beforeStamps+1 && stampedOutputs.at(-1).video==='out/draft-cache.mp4','完整分块导出写入已发布文件的版本戳');
+  options.delete('segments'); options.set('out',output);
 
   args=[];options.set('style','paper');options.set('variant','v2');options.set('tol','7');
   const guard=adapters.createRenderSourceGuard(()=>source);
   await context.renderParallel({task:'fixture',info,out:output,from:0,to:4,fps:24,samples:'auto',shutter:.5,audioFile:null,withAudio:false,sourceGuard:guard});
+  const nonIntegral = { ...info, timeline:[{id:'a',start:0,end:3.5},{id:'b',start:3.5,end:6.06}] };
+  let allTimestamps;
+  context.planParallelConcurrency=()=>({n:2,capCpu:2,capMem:3,capChunks:2});
+  context.checkTimestamps=async(_,fps,total,opts)=>{ allTimestamps={fps,total,opts}; return []; };
+  workerRanges.length=0;
+  const savedArgs = args.length;
+  await context.renderParallel({task:'fixture',info:nonIntegral,out:output,from:0,to:6.06,fps:23,samples:'auto',shutter:.5,withAudio:false,sourceGuard:guard});
+  check(workerRanges.map(r=>r.end-r.first).join(',')==='81,58' && allTimestamps.total===139 && allTimestamps.opts.all,'并行子段使用全局整数帧区间，拼接检查全帧 PTS');
+  args.length=savedArgs;
+  context.planParallelConcurrency=()=>({n:1,capCpu:2,capMem:3,capChunks:2});
+  context.checkTimestamps=async()=>[];
   check(args.length>0 && args.every(a=>a[a.indexOf('--style')+1]==='paper' && a[a.indexOf('--variant')+1]==='v2'),'并行真实调用链保留style与variant');
   check(args.every(a=>a[a.indexOf('--renderer')+1]==='legacy' && a[a.indexOf('--fps')+1]==='24' && a[a.indexOf('--scale')+1]==='2'),'并行子任务固定原渲染器、实际fps和物理缩放');
   check(args.every(a=>a[a.indexOf('--tol')+1]==='7'),'并行子任务保留tol');
   check(args.every(a=>a[1]==='shot'),'并行中间件走shot，即使整段覆盖全片也不会以静音参数重复走正式门');
+  options.delete('variant');
   fs.writeFileSync(output,'old parallel delivery');source='source-A';onWorker=()=>{source='source-B';};options.set('parallel','2');
   await assert.rejects(()=>context.cmdVideo(),/未发布|基线/);
   check(fs.readFileSync(output,'utf8')==='old parallel delivery','并行worker期间改源阻断父进程发布并保留旧成片');

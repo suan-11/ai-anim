@@ -8,7 +8,7 @@ export function createRenderSourceGuard(readSignature) {
   const expected = readSignature();
   if (typeof expected !== 'string' || !expected) throw new Error('无法取得渲染源签名，未开始出片');
   const assertCurrent = () => {
-    if (readSignature() !== expected) throw new Error('源码或素材自加载前基线发生变化，当前渲染未发布；请重新 review 后再出片。');
+    if (readSignature() !== expected) throw new Error('源码或素材自加载前基线发生变化，当前渲染未发布；请以当前版本重新发起渲染。');
   };
   return { expected, assertCurrent, bindOpening(approval) {
     if (approval.contentSource !== expected) throw new Error('开头评审来源与加载前源签名不一致，未开始渲染。');
