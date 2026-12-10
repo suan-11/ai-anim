@@ -293,7 +293,7 @@ t('源码自检：--quick 下结论行不许说"两条路径都验过了"（没�
 });
 
 t('源码自检：1-3 的三处措辞都换了（不再有"修好之后重跑同一条命令即可"）', () => {
-  // 只看**输出串**（die(`…`) 里的内容），不看解释性注释
+  // 只看输出串，不看解释性注释。
   assert.ok(!/`  修好之后重跑同一条命令即可/.test(src), '`--parallel` 那句"重跑即可"还在');
   assert.ok(!/`  修好之后重跑同一条命令：其他块会跳过/.test(src), '分块那句无条件的"重跑即可"还在');
   // 分块路径必须仍然说清"重跑只补这一块"（那是**真的**，别一刀切删掉）
@@ -305,10 +305,10 @@ t('源码自检：1-3 的三处措辞都换了（不再有"修好之后重跑同
   assert.match(src, /步骤没有可复用的块|这一步没有可复用的块/);
 });
 
-t('源码自检：产物守门四处都走 gateFailureLines/decideGateFailure', () => {
+t('源码自检：产物守门保留统一判据，失败向上传递以完成清理', () => {
   const callSites = [
-    /die\(gateFailureLines\(\s*\{ title: `第 \$\{i \+ 1\} 块的产物验收不通过/,
-    /die\(gateFailureLines\(\s*\{ title: `产物验收不通过，已删除 \$\{path\.relative\(ROOT, out\)\}/,
+    /abortVideo\(gateFailureLines\(\s*\{ title: `第 \$\{i \+ 1\} 块的产物验收不通过/,
+    /abortVideo\(gateFailureLines\(\s*\{ title: `产物验收不通过，已删除 \$\{path\.relative\(ROOT, out\)\}/,
     /\{ title: '并行拼接后的产物不合格：'/,
     /\{ title: `第 \$\{i \+ 1\} 段的产物验收不通过：`/,
   ];
