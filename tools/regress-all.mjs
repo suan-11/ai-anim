@@ -119,6 +119,7 @@ const ITEMS = [
   { name: 'unit:remotion-task-eval', cmd: ['tools/test-remotion-task-eval.mjs'], note: 'Remotion 阶段 2A 任务解析对照：834 帧 / _info-lab 变体合并 / nekohome-intro-ja 六段切点与音轨字幕' },
   { name: 'unit:remotion-audio-fixture', cmd: ['tools/test-remotion-audio-fixture.mjs'], needs: ['ffmpeg'], note: 'Remotion 阶段 2C CI 夹具：合成短音频 / 段边界 / 缺失素材报告 / 字幕±1帧' },
   { name: 'unit:remotion-cli', cmd: ['tools/test-remotion-cli.mjs'], note: 'Remotion CLI 选路、默认自动路由、回退、帧区间、分块目录、成片选择、采样默认、scale 提示与参数报错' },
+  { name: 'unit:remotion-engine-lifecycle', cmd: ['tools/test-remotion-engine-lifecycle.mjs'], note: 'Remotion WebGL 桥的并发初始化、取消与资源释放' },
   { name: 'unit:remotion-typecheck', bin: 'npm', cmd: ['run', 'typecheck', '-w', '@ai-anim/remotion'], note: 'Remotion TypeScript 严格类型检查' },
   { name: 'unit:remotion-registry', cmd: ['tools/test-remotion-registry.mjs'], note: 'Remotion 登记表校验、ID 清洗与 bridges.generated.tsx 同步检查' },
   { name: 'unit:cross-gpu-repro', cmd: ['tools/test-cross-gpu-repro.mjs'], note: '跨 GPU/驱动复现对照包纯函数逻辑（清单校验、目录隔离、像素差分容差与媒体流规格比对，离线单测）' },

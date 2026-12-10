@@ -866,7 +866,8 @@ const api = {
       throw err;
     }
     ws.binaryType = 'arraybuffer';
-    const total = Math.max(0, Math.round((o.to - o.from) * o.fps));
+    const frameRange = o.frameRange;
+    const total = frameRange ? frameRange.end - frameRange.first : Math.max(0, Math.round((o.to - o.from) * o.fps));
     let i = 0;
     let inflight = 0;
     perfBreakdown = o.breakdown ? [] : null;
@@ -930,7 +931,7 @@ const api = {
 
     const step = () => {
       if (i >= total) { ws.send(JSON.stringify({ done: i })); return; }
-      const t = o.from + i / o.fps;
+      const t = frameRange ? frameRange.origin + (frameRange.first + i) / o.fps : o.from + i / o.fps;
       // 每 scanNf 帧扫一次这一帧的浮点 RT（NaN / ±Inf）。第 0 帧必扫 —— 一开场就错的场景
       // 不该等到第 30 帧才报出来。扫描由 render 顺带做，不额外渲一帧。
       const doScan = scanNf > 0 && i % scanNf === 0;

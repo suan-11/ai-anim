@@ -12,7 +12,7 @@
  * 时钟、kill、log 都由调用方注入 —— `tools/test-cli-hardening.mjs` 因此能离线测全。
  */
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /* --------------------------------------------------------------------------
@@ -200,34 +200,96 @@ export function clearRenderLock(file) {
   rmSync(file, { force: true });
 }
 
+function removeEmptyLockDirectory(directory) {
+  try { rmdirSync(directory); }
+  catch (error) {
+    // A contender may already have installed its populated directory at this path.
+    if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error;
+  }
+}
+
 /**
- * 拿渲染锁（E-1 的落点，openSession 在会话起好后调用）。
- *
- *   · 没有锁 → 直接写 { pid, task, startedAt, cmd }；
- *   · 有锁且 pid 活着 → 返回 { ok:false, holder }（调用方 die 点名）；
- *   · 有锁但 pid 已死 / 内容损坏 → 打一行"清掉残留锁"后覆写（死进程的锁不值钱）。
+ * The populated directory is installed atomically. A stale contender can unlink only
+ * the marker it observed, then remove the directory only if it is still empty.
+ * The JSON file at the established path remains readable by older tools.
  *
  * @param {{ root: string, task: string, pid: number, startedAt: string, cmd: string,
  *           log?: (s: string) => void, probe?: typeof probePid }} o
- * @returns {{ ok: boolean, file: string, holder?: any }}
+ * @returns {{ ok: true, file: string, release: () => void } | { ok: false, file: string, holder: any }}
  */
 export function acquireRenderLock(o) {
   const log = o.log ?? (() => {});
   const probe = o.probe ?? probePid;
   const file = path.join(o.root, o.task, RENDER_LOCK_FILE);
-  if (existsSync(file)) {
-    const { lock, corrupt } = readRenderLock(file);
-    const pid = lock ? Number(lock.pid) : NaN;
-    if (Number.isInteger(pid) && pid > 0) {
-      const v = probe(pid);
-      if (v.alive) return { ok: false, file, holder: lock };
-      log(`· 清掉残留锁 ${renderLockRel(o.task)}（pid ${pid} 已不在，${v.why}）`);
-    } else {
-      log(`· 清掉残留锁 ${renderLockRel(o.task)}（内容${corrupt ? '损坏' : '缺 pid'}，不是一把有效的锁）`);
-    }
-    clearRenderLock(file);
-  }
+  const directory = `${file}.state`;
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(renderLockBody(o), null, 2) + '\n');
-  return { ok: true, file };
+  const scratch = mkdtempSync(`${file}.new-`);
+  const token = `${path.basename(scratch)}.json`;
+  const staged = path.join(scratch, token);
+  const marker = path.join(directory, token);
+  const payload = JSON.stringify(renderLockBody(o), null, 2) + '\n';
+  try {
+    writeFileSync(staged, payload, { flag: 'wx' });
+    for (;;) {
+      try { renameSync(scratch, directory); break; }
+      catch (error) {
+        if (!['EEXIST', 'ENOTEMPTY', 'EPERM', 'EACCES'].includes(error.code)) throw error;
+        // Windows reports EPERM or EACCES for an existing destination directory.
+        if (!existsSync(directory)) {
+          if (error.code === 'EEXIST' || error.code === 'ENOTEMPTY') continue;
+          try { renameSync(scratch, directory); break; }
+          catch (retryError) { if (!existsSync(directory)) throw retryError; }
+        }
+      }
+      let entries;
+      try { entries = readdirSync(directory); }
+      catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+      const [owner] = entries;
+      if (owner) {
+        if (entries.length !== 1 || !/^\.render-lock\.new-[\w-]+\.json$/.test(owner)) {
+          throw new Error(`渲染锁目录内容无法识别：${directory}`);
+        }
+        const ownerFile = path.join(directory, owner);
+        const { lock } = readRenderLock(ownerFile);
+        if (!lock) {
+          if (!existsSync(ownerFile)) continue;
+          throw new Error(`无法读取渲染锁持有者：${ownerFile}`);
+        }
+        const status = probe(Number(lock.pid));
+        if (status.alive) return { ok: false, file, holder: lock };
+        clearRenderLock(ownerFile);
+      }
+      removeEmptyLockDirectory(directory);
+    }
+  } finally {
+    clearRenderLock(staged);
+    removeEmptyLockDirectory(scratch);
+  }
+
+  const relinquish = () => {
+    clearRenderLock(marker);
+    removeEmptyLockDirectory(directory);
+  };
+  try {
+    if (existsSync(file)) {
+      const { lock, corrupt } = readRenderLock(file);
+      const pid = Number(lock?.pid);
+      const status = Number.isInteger(pid) && pid > 0 ? probe(pid) : { alive: false, why: 'invalid-pid' };
+      if (status.alive) {
+        relinquish();
+        return { ok: false, file, holder: lock };
+      }
+      const reason = Number.isInteger(pid) && pid > 0 ? `pid ${pid} 已不在，${status.why}` : `内容${corrupt ? '损坏' : '缺 pid'}`;
+      log(`· 清掉残留锁 ${renderLockRel(o.task)}（${reason}）`);
+      clearRenderLock(file);
+    }
+    writeFileSync(file, payload, { flag: 'wx' });
+  } catch (error) {
+    relinquish();
+    throw error;
+  }
+  return { ok: true, file, release() {
+    if (!existsSync(marker)) return;
+    try { clearRenderLock(file); } finally { relinquish(); }
+  } };
 }

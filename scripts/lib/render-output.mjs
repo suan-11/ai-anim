@@ -1,6 +1,7 @@
 // @ts-check
 /** Keep a render tied to the source loaded before its browser/config, then publish atomically. */
 import { mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 export function createRenderSourceGuard(readSignature) {
@@ -27,6 +28,16 @@ export function stageRenderOutput(output, assertCurrent = () => {}) {
   }, cleanup() { rmSync(directory, { recursive: true, force: true }); } };
 }
 
+export function legacyVideoName(task, { short, draft, from, to, duration, partialSelection }) {
+  if (short) return `shot_${from}-${to}.mp4`;
+  const range = from !== 0 || to < duration ? `.${from}-${to}` : '';
+  return `${task}${draft ? '.draft' : ''}${partialSelection ? '.only' : ''}${range}.mp4`;
+}
+
+export function segmentCacheKey({ signature, source, origin, first, end, only }) {
+  return createHash('sha256').update(JSON.stringify([signature, source ?? null, origin, first, end, only ?? null])).digest('hex').slice(0, 24);
+}
+
 /** Child workers must receive effective values; neither implicit routing nor task defaults suffice. */
 export function parallelWorkerArgs({ root, task, file, from, to, fps, samples, shutter, scale, scanNf, value = () => null, nfStop = false }) {
   // A worker produces a silent intermediate. Even a single full-range job is a shot,
@@ -49,7 +60,7 @@ export function legacyVideoFilter() {
   return 'vflip,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=limited';
 }
 
-export function legacyStreamOptions({ from, to, fps, samples, shutter, ws, tol = null, inflight = 4, scanNf, breakdown }) {
+export function legacyStreamOptions({ from, to, fps, samples, shutter, ws, tol = null, inflight = 4, scanNf, breakdown, frameRange = null }) {
   return { from, to, fps, ws, samples: samples === 'auto' ? 'auto' : Number(samples), shutter,
-    ...(tol == null ? {} : { tol: Number(tol) }), inflight: Number(inflight), scanNf, breakdown: !!breakdown };
+    ...(tol == null ? {} : { tol: Number(tol) }), ...(frameRange ? { frameRange } : {}), inflight: Number(inflight), scanNf, breakdown: !!breakdown };
 }

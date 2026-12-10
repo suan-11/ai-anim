@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import * as adapters from '../scripts/lib/render-output.mjs';
+import { blockSignature } from '../scripts/lib/blocksig.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-export-fidelity-'));
 const noop = () => {};
@@ -30,11 +31,11 @@ for (const [only,full] of [['hook,close',true],['hook',false],['close',false],[n
 const context = vm.createContext({
   ...fs, ...adapters, path, ROOT: root, process, console, Buffer, setTimeout, clearTimeout, setInterval, clearInterval,
   pickTask: () => 'fixture', opt: (k,d) => options.has(k) ? options.get(k) : d, flag: k => options.has(k), rest: [],
-  checkFfmpeg: async () => true, openSession: async () => onOpen(), closeSession: async () => {}, getSession: () => ({info}),
+  checkFfmpeg: async () => true, openSession: async () => onOpen(), closeSession: async () => {}, getSession: () => ({info}), lockRenderTask: () => noop,
   resolveAudioTracks: () => ({}), openingContentSignature: () => source,
   assertOpeningForRender: async (_, opts) => { approvedOptions = opts; return {contentSource: source}; },
   log: noop, warn: noop, die: message => { throw new Error(message); }, taskOut: (_,file) => path.join('out',file),
-  mb: String, checkVideoFile: async () => [], checkTimestamps: async () => [], collectRenderErrors: async () => ({count:0,text:[]}),
+  mb: String, signedExitCode: String, checkVideoFile: async () => [], checkTimestamps: async () => [], collectRenderErrors: async () => ({count:0,text:[]}),
   stampEngineSig: () => 'engine', stampTaskSig: () => 'task', stampPath: () => path.join(root,'stamp.json'), writeStamp: () => ({}),
   conflictingParallelFlags: () => [], availableParallelism: () => 4, totalmem: () => 10*2**30,
   planParallelChunks: () => 2, planParallelConcurrency: () => ({n:1,capCpu:2,capMem:3,capChunks:2}), children: new Set(),
@@ -69,6 +70,26 @@ try {
   source='source-A';onRender=noop;await context.cmdVideo();
   check(fs.readFileSync(output,'utf8')==='new delivery','来源不变且产物验证通过后发布');
   check(approvedOptions.fps===24 && approvedOptions.noaudio===true,'正式门收到实际fps与noaudio状态');
+  fs.writeFileSync(output,'approved master');
+  options.delete('out'); options.set('draft',true);
+  await context.cmdVideo();
+  check(fs.readFileSync(output,'utf8')==='approved master' && fs.existsSync(output.replace('.mp4','.draft.mp4')),'legacy 草稿默认写入独立文件');
+  options.delete('draft'); options.set('out',output);
+  const audioRoot = path.join(root,'tasks','fixture','audio');
+  const analysis = path.join(audioRoot,'track.analysis.json');
+  fs.mkdirSync(audioRoot,{recursive:true});
+  context.resolveAudioTracks=()=>({analysisSource:path.join(audioRoot,'track.wav')});
+  context.analyzeTaskAudio=async()=>{fs.writeFileSync(analysis,'{}');source='prepared-audio';return {file:analysis};};
+  onOpen=()=>assert.ok(fs.existsSync(analysis),'analysis is available before the browser loads');
+  await context.cmdVideo();
+  check(fs.readFileSync(output,'utf8')==='new delivery','首次准备音频分析后采集源签名，正式发布成功');
+  context.resolveAudioTracks=()=>({});onOpen=noop;source='source-A';
+  fs.writeFileSync(output,'approved master');
+  const normalEncoder = context.renderToFile;
+  context.renderToFile=async(args)=>({...await normalEncoder(args),code:51});
+  await assert.rejects(()=>context.cmdVideo(),/ffmpeg 退出码 51/);
+  check(fs.readFileSync(output,'utf8')==='approved master' && !fs.readdirSync(path.dirname(output)).some(f=>f.startsWith('.anim-publish-')),'真实编码失败分支走清理并保留旧成片');
+  context.renderToFile=normalEncoder;
   const approve = context.assertOpeningForRender;
   context.assertOpeningForRender = async () => { throw new Error('opening pending'); };
   info.only=['hook'];info.selectionIsFull=true;
@@ -88,9 +109,9 @@ try {
   context.renderToFile=usualRender;context.collectRenderErrors=async()=>({count:0,text:[]});
 
   context.engineAtoms=()=>({global:'engine',atoms:new Map()});
-  context.sceneFileIndex=()=>({all:['tasks/fixture/scenes/hook.js'],shared:[]});
-  context.entryEngineDeps=()=>({unresolved:[],deps:new Map()});context.blockSignature=()=> 'unchanged-block';
-  const sourceContext=vm.createContext({...fs,path,ROOT:root,opt:(k,d)=>options.has(k)?options.get(k):d});
+  context.sceneFileIndex=()=>({all:['tasks/fixture/scenes/hook.js'],shared:[],byId:new Map()});
+  context.entryEngineDeps=()=>({unresolved:[],deps:new Map()});context.blockSignature=blockSignature;
+  const sourceContext=vm.createContext({...fs,path,process,ROOT:root,opt:(k,d)=>options.has(k)?options.get(k):d});
   const sourceCode=fs.readFileSync(new URL('../scripts/lib/cli/sources.mjs',import.meta.url),'utf8')
     .split('\n').filter(l=>!l.startsWith('import ')&&!l.startsWith('export ')).join('\n');
   vm.runInContext(sourceCode,sourceContext);
@@ -114,12 +135,36 @@ try {
   check(renderCalls===beforeScale+1,'缓存绑定实际scale，隐式草稿缩放不能复用正式尺寸块');
   beforeScale=renderCalls;info.scale=2;options.set('scale','2');options.delete('style');
   await context.renderSegments({...segmentOptions,sourceGuard:adapters.createRenderSourceGuard(()=>source)});
-  check(renderCalls===beforeScale+1,'回到正式尺寸与风格也会重渲');
+  check(renderCalls===beforeScale,'回到已验证的正式尺寸与风格时复用对应的缓存');
   options.set('force',true);
   context.renderToFile=async({out})=>{fs.writeFileSync(out,'mixed revisions');return {code:0,frames:96,changedSources:['hook.js changed and restored']};};
   await assert.rejects(()=>context.renderSegments({...segmentOptions,sourceGuard:adapters.createRenderSourceGuard(()=>source)}),/发生过改动/);
-  check(!fs.readdirSync(output.replace('.mp4','.parts')).some(f=>f.startsWith('part_')&&f.endsWith('.mp4')),'legacy分块即使内容恢复，mtime检测到临时变动也会删块并阻断');
+  check(!fs.readdirSync(output.replace('.mp4','.parts')).some(f=>f.startsWith('.anim-publish-')),'legacy分块检测到临时变动后清理半成品并保留已验证缓存');
   context.renderToFile=usualRender;options.delete('force');
+
+  const resume = { ...segmentOptions, out: path.join(root,'out','resume.mp4'), to: 6.06,
+    info: { ...info, timeline: [{id:'a',start:0,end:2.02},{id:'b',start:2.02,end:4.04},{id:'c',start:4.04,end:6.06}] } };
+  const rendered = [];
+  options.set('segments','2.02');
+  let abortAtSecond = true;
+  context.renderToFile=async({out,frameRange})=>{
+    if(abortAtSecond && frameRange.first===48) throw Error('interrupted');
+    fs.writeFileSync(out,options.get('style')??'A');
+    rendered.push(frameRange.first);
+    return {frames:frameRange.end-frameRange.first,code:0,elapsed:10};
+  };
+  await assert.rejects(()=>context.renderSegments(resume),/interrupted/);
+  abortAtSecond = false;
+  const resumed = await context.renderSegments(resume);
+  check(resumed.frames===145 && rendered.join(',')==='0,48,97','断点复用首块，三个分块覆盖整段 145 帧');
+  options.set('style','paper'); abortAtSecond = true;
+  await assert.rejects(()=>context.renderSegments(resume),/interrupted/);
+  options.delete('style'); abortAtSecond = false;
+  const beforeRetry = rendered.length;
+  await context.renderSegments(resume);
+  const inputs = fs.readFileSync(resume.out.replace('.mp4','.parts/concat.txt'),'utf8').split('\n').map(line=>line.slice(6,-1));
+  check(rendered.length===beforeRetry && inputs.every(file=>fs.readFileSync(file,'utf8')==='A'),'切回 A 后只拼接 A 的缓存，保留中断前写出的 B 块');
+  context.renderToFile=usualRender;options.delete('segments');
 
   args=[];options.set('style','paper');options.set('variant','v2');options.set('tol','7');
   const guard=adapters.createRenderSourceGuard(()=>source);
@@ -138,7 +183,7 @@ try {
   check(encoderArgs[encoderArgs.indexOf('-s')+1]==='640x360' && !/scale=/.test(encoderArgs[encoderArgs.indexOf('-vf')+1]),'legacy编码保留physical尺寸，不把scale 2降回logical');
   const streamBody=rawCode.slice(rawCode.indexOf('  const started = await getSession().page.evaluate'),rawCode.indexOf('  if (started.err)'));
   let streamOptions;
-  const stream=new Function('getSession','from','to','fps','samples','shutter','wsUrl','scanNf','breakdown','opt','legacyStreamOptions','return (async()=>{'+streamBody+'})();');
+  const stream=new Function('getSession','from','to','fps','samples','shutter','wsUrl','scanNf','breakdown','opt','legacyStreamOptions','const frameRange=null;return (async()=>{'+streamBody+'})();');
   await stream(()=>({page:{evaluate:async(_,value)=>{streamOptions=value;return {ok:true};}}}),0,4,24,'auto',.5,'ws:test',30,false,(k,d)=>k==='tol'?'7':d,adapters.legacyStreamOptions);
   check(streamOptions.tol===7,'实际stream调用将tol下发给页面');
 
@@ -151,7 +196,7 @@ try {
   const rmOutput=path.join(root,'out','remotion.mp4');
   const meta={composition:'fixture-comp',eval:'task-eval',samples:1};
   const rmContext=vm.createContext({
-    ...fs,...adapters,path,os,createHash,ROOT:root,process,console,Buffer,log:noop,warn:noop,
+    ...fs,...adapters,path,os,createHash,ROOT:root,process,console,Buffer,log:noop,warn:noop,lockRenderTask:()=>noop,
     readRegistry:()=>({tasks:{fixture:meta}}),openingContentSignature:()=>source,
     evaluateRegisteredTask:async()=>{onEval();return {fps:24,width:320,height:180,durationInFrames:96,segments:[{id:'hook',startFrame:0,endFrame:96}]};},
     assertOpeningForRender:async(_,value)=>{remotionApproval=value;return {contentSource:source};},

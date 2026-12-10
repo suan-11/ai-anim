@@ -3,10 +3,10 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { chromium } from "playwright-core";
 import { flag, opt } from "./args.mjs";
-import { die, log, warn } from "./log.mjs";
+import { log, warn } from "./log.mjs";
 import { ROOT } from "./paths.mjs";
 import { changedSources, sourceMtimes } from "./sources.mjs";
-import { acquireRenderLock, clearRenderLock, renderLockRel } from "../render-guard.mjs";
+import { acquireRenderLock, renderLockRel } from "../render-guard.mjs";
 /**
  * 本进程直接拉起的子进程（Vite），退出时统一收掉。
  * 注意：**只收自己拉的**。绝不要按进程名去 kill 系统里别的 node——
@@ -47,9 +47,32 @@ async function portReady(url, timeoutMs = 40000) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const activeRenderLocks = new Set();
+
+export function lockRenderTask(task) {
+  if (process.env.ANIM_RENDER_LOCK_SKIP === '1') return () => {};
+  const got = acquireRenderLock({
+    root: path.join(ROOT, 'out'), task, pid: process.pid, startedAt: new Date().toISOString(),
+    cmd: `anim ${process.argv.slice(2).join(' ')}`.trim(), log,
+  });
+  if (!got.ok) {
+    const holder = got.holder ?? {};
+    throw Object.assign(new Error(
+      `任务 ${task} 正在被 pid ${holder.pid ?? '?'} 渲染（startedAt ${holder.startedAt ?? '?'}），锁：${renderLockRel(task)}\n` +
+      `  锁内容：${JSON.stringify(holder)}`,
+    ), { readable: true });
+  }
+  activeRenderLocks.add(got.release);
+  log(`· 渲染锁：${renderLockRel(task)}（pid ${process.pid}）`);
+  return () => {
+    got.release();
+    activeRenderLocks.delete(got.release);
+  };
+}
+
 /**
  * 起一个无头 Chrome，打开 app，等它就绪。
- * @param {{ task: string, scale?: number, only?: string, offline?: boolean }} o
+ * @param {{ task: string, scale?: number, only?: string, offline?: boolean, lockHeld?: boolean }} o
  */
 async function openSession(o) {
   // 先留一份源文件 mtime 基线：页面中途失联时用它点名"是谁在渲染期间写了文件"（docs/history/IMPROVEMENTS-4-5.md §3）
@@ -58,8 +81,24 @@ async function openSession(o) {
   // 根因已定位并修好（顶点着色器用物理分辨率换算裁剪空间，见 gl.js 的 LineBatch VS），
   // 现在 scale 1..4 都可用。
   if (o.scale && (Number(o.scale) < 0.25 || Number(o.scale) > 4)) {
-    die(`--scale 只接受 0.25..4（收到 ${o.scale}）。1 = 1080p，2 = 真 4K，0.5 = 草稿档（--draft 用的就是这个）。`);
+    throw Object.assign(new Error(`--scale 只接受 0.25..4（收到 ${o.scale}）。1 = 1080p，2 = 真 4K，0.5 = 草稿档（--draft 用的就是这个）。`), { readable: true });
   }
+  const release = o.lockHeld ? () => {} : lockRenderTask(o.task);
+  const resources = { browser: null, vite: null };
+  try {
+    return await launchSession(o, release, resources);
+  } catch (error) {
+    try { await resources.browser?.close(); } catch { /* already closed */ }
+    try {
+      if (resources.vite) { children.delete(resources.vite); resources.vite.kill(); }
+    } finally {
+      release();
+    }
+    throw error;
+  }
+}
+
+async function launchSession(o, release, resources) {
   const wantUrl = opt('url', '');
   let url = wantUrl;
   let vite = null;
@@ -80,10 +119,12 @@ async function openSession(o) {
         env: { ...process.env, ANIM_NO_HMR: '1' },
       });
       children.add(vite);
+      resources.vite = vite;
+      vite.on('error', (error) => warn('vite:', error.message));
       vite.stdout.on('data', () => {});
       vite.stderr.on('data', (d) => { const s = String(d); if (/error/i.test(s)) warn('vite:', s.trim()); });
       url = `http://127.0.0.1:${port}`;
-      if (!(await portReady(url))) { vite.kill(); die('Vite 启动失败，试试手动 npm run dev 再带 --url'); }
+      if (!(await portReady(url))) throw new Error('Vite 启动失败，试试手动 npm run dev 再带 --url');
       log(`· 已启动私有 Vite 服务 ${url}`);
     }
   }
@@ -129,6 +170,7 @@ async function openSession(o) {
       ...(opt('gpu', 'auto') === 'high' || flag('force-gpu') ? ['--force_high_performance_gpu'] : []),
     ],
   });
+  resources.browser = browser;
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1,
@@ -155,45 +197,9 @@ async function openSession(o) {
     null, { timeout: 240000 },
   ).then((h) => h.jsonValue());
 
-  if (status.state === 'error') {
-    await browser.close();
-    vite?.kill();
-    die(`页面初始化失败：\n${status.error}`);
-  }
+  if (status.state === 'error') throw Object.assign(new Error(`页面初始化失败：\n${status.error}`), { readable: true });
   const info = await page.evaluate(() => /** @type {any} */ (window).__anim.info());
-  // E-1：per-任务渲染锁。会话已经**真的起来了**（浏览器 + 页面就绪），这时锁才有意义 ——
-  // 锁落在 out/<任务>/.render-lock（out/ 不进 git，锁天然只属于本机工作区）。
-  // 判定与读写都在 scripts/lib/render-guard.mjs；并行模式的子进程是**同一把锁的持有者之一**
-  // （父进程先渲着、又 spawn 我们），带 ANIM_RENDER_LOCK_SKIP=1 跳过 —— 不跳过就是自己锁死自己。
-  // verify/qa/clean 这些不开渲染会话的命令不走 openSession，天然不受影响。
-  let renderLockPath = null;
-  if (process.env.ANIM_RENDER_LOCK_SKIP === '1') {
-    log('· 渲染锁：--parallel 子进程跳过（父进程持有同一把锁）');
-  } else {
-    const got = acquireRenderLock({
-      root: path.join(ROOT, 'out'),
-      task: o.task,
-      pid: process.pid,
-      startedAt: new Date().toISOString(),
-      cmd: `anim ${process.argv.slice(2).join(' ')}`.trim(),
-      log,
-    });
-    if (!got.ok) {
-      const h = got.holder ?? {};
-      try { await browser.close(); } catch { /* ignore */ }
-      vite?.kill();
-      die(
-        `任务 ${o.task} 正在被 pid ${h.pid ?? '?'} 渲染（startedAt ${h.startedAt ?? '?'}），锁：${renderLockRel(o.task)}；
-` +
-        `  锁内容：${JSON.stringify(h)}
-` +
-        `  确认没有别的进程在渲就删掉锁文件重跑：del out\\${o.task}\\.render-lock`,
-      );
-    }
-    renderLockPath = got.file;
-    log(`· 渲染锁：${renderLockRel(o.task)}（pid ${process.pid}）`);
-  }
-  session = { browser, page, vite, url, consoleLog, info, task: o.task, renderLockPath };
+  session = { browser, page, vite, url, consoleLog, info, task: o.task, release };
   return session;
 }
 
@@ -201,11 +207,7 @@ async function closeSession() {
   if (!session) return;
   try { await session.browser.close(); } catch { /* ignore */ }
   try { if (session.vite) { children.delete(session.vite); session.vite.kill(); } } catch { /* ignore */ }
-  // E-1：会话结束（正常收尾 / 异常退出 finally）都清锁。锁里记着我们的 pid，
-  // 就算这里没清掉（进程被 -9），下一次 acquireRenderLock 的探活也会判出"死进程"并清掉。
-  if (session.renderLockPath) {
-    try { clearRenderLock(session.renderLockPath); } catch { /* ignore */ }
-  }
+  try { session.release(); } catch { /* exit hook retries */ }
   session = null;
 }
 
@@ -253,11 +255,10 @@ function getSession() { return session; }
 process.on('exit', cleanupChildren);
 process.on('SIGINT', () => { cleanupChildren(); process.exit(130); });
 process.on('SIGTERM', () => { cleanupChildren(); process.exit(143); });
-// E-1 兜底：closeSession 只在"走到了 finally"的路径上清锁；kill / 未捕获异常不走它。
-// 'exit' 是同步的，rmSync 在这里可靠（异步 API 在 exit 里来不及跑）。
-// 锁只在 openSession 成功后存在（renderLockPath），没渲染过的命令这里什么也不做。
 process.on('exit', () => {
-  if (session?.renderLockPath) { try { clearRenderLock(session.renderLockPath); } catch { /* ignore */ } }
+  for (const release of activeRenderLocks) {
+    try { release(); } catch { /* 下一次持锁前回收 */ }
+  }
 });
 
 export { children, closeSession, evaluateSafe, getSession, openSession };

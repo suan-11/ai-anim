@@ -195,6 +195,7 @@ ok(renderLockRel('demo') === 'out/demo/.render-lock', '报错里的锁路径固�
   writeFileSync(lockOf(task), JSON.stringify({ task }));
   const r = acquireRenderLock({ root, task, pid: 555, startedAt: 'T5', cmd: 'x', log });
   ok(r.ok === true && logLines.some((s) => s.includes('缺 pid')), '合法 JSON 但缺 pid → 清掉后拿到');
+  r.release();
 }
 // EPERM（进程存在但探不到）→ 也当活的拒绝
 {
@@ -219,6 +220,25 @@ ok(renderLockRel('demo') === 'out/demo/.render-lock', '报错里的锁路径固�
   ok(readRenderLock(lockOf(task)).corrupt === true, '删掉后再读 = corrupt（不抛）');
   clearRenderLock(lockOf(task)); // 幂等
   ok(true, 'clearRenderLock 幂等（文件已不在也不抛）');
+}
+
+// The first contender pauses after reading the stale holder. The second contender
+// takes over and stays alive before the first stale probe returns.
+{
+  const task = 'takeover';
+  const initial = { root, task, pid: 888, startedAt: 'before', cmd: 'fixture' };
+  const stale = acquireRenderLock(initial);
+  let winner;
+  const delayed = acquireRenderLock({ ...initial, pid: 222, probe: (pid) => {
+    if (pid !== initial.pid) return { alive: true, why: 'ok' };
+    winner = acquireRenderLock({ ...initial, pid: 333, probe: () => ({ alive: false, why: 'esrch' }) });
+    return { alive: false, why: 'esrch' };
+  } });
+  ok(winner?.ok && !delayed.ok && delayed.holder.pid === 333, '并发回收同一残留锁时仅有一名持有者');
+  stale.release();
+  ok(readRenderLock(winner.file).lock?.pid === 333, '旧持有者的释放操作保留现任持有者');
+  winner.release();
+  ok(!existsSync(winner.file), '当前持有者释放后锁文件清理成功');
 }
 
 /* --------------------------------- ④ 渲染守门只盯"这一支"（2026-11-30） */

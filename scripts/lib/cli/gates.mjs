@@ -353,7 +353,7 @@ async function readRenderErrors(page, opts = {}) {
  * 于是 CLI 打印 ✓、成片里却有一段是崩溃卡片。旧行为更糟 —— 整帧暗红，
  * 连"这是崩了"都看不出来（beast 那次 check 三次全绿）。
  */
-function failOnRenderErrors(errs, extra = '') {
+function failOnRenderErrors(errs, extra = '', abort = die) {
   if (!errs || !errs.count) return;
   warn(`\n✗ 有 ${errs.count} 帧渲染时场景抛异常，画面不可用：`);
   for (const line of errs.text.slice(0, 8)) warn('  · ' + line);
@@ -368,7 +368,7 @@ function failOnRenderErrors(errs, extra = '') {
   warn(`          ③ 改代码 —— **不要直接重跑出片**：不修代码的重跑会得到同样的错帧卡片。`);
   if (extra) warn('\n' + extra);
   process.exitCode = 1;
-  die(`场景抛异常，已停止（不产出成片）。`);
+  abort(`场景抛异常，已停止（不产出成片）。`);
 }
 
 /**

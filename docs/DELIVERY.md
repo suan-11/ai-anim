@@ -120,6 +120,8 @@ node tools/regress-all.mjs --ci                 # CI 那批（unit:/meta:/harnes
 
 ## 3. 渲染与导出的长说明（对应 `AGENTS.md` §7）
 
+Legacy 草稿默认写入 `<任务>.draft.mp4`，区间导出会在文件名中带上起止秒数，部分场景导出另加 `.only`。正式成片仍用 `<任务>.mp4`。显式 `--out` 始终优先。
+
 ### 分块渲染的判断粒度
 
 切点只落在段边界、避开转场。**块级判断**（BACKLOG 1-45）：
@@ -130,6 +132,8 @@ node tools/regress-all.mjs --ci                 # CI 那批（unit:/meta:/harnes
 | 改 `src/core` `src/style` `src/app.js` `src/timeline.js` `public/` | 整批 |
 | 改 `src/kit` `src/shots` | 只重渲**真正 import 到它**的块（按 import 图收窄） |
 | 渲染参数变了 | 整批 |
+
+Legacy 分块通过验收后即单独保存，可以在拼接前中断并续跑。旧版按时间命名的缓存会在首次使用新版流程时重新渲染。
 
 > ⚠ 这条管的是**正在渲的那一支**，不是已交付的成片 —— 见 `anim stamp`（`engine-drift` 不需要重渲）。
 

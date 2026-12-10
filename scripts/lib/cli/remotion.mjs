@@ -11,7 +11,7 @@ import { log, warn } from './log.mjs';
 import { checkTimestamps, checkVideoFile, ffmpegCmd, runFfmpeg } from './media.mjs';
 import { ROOT, taskOut } from './paths.mjs';
 import { extractRenderer, REMOTION_SUPPORTED_CMDS } from './renderer.mjs';
-import { children } from './session.mjs';
+import { children, lockRenderTask } from './session.mjs';
 import { assertOpeningForRender } from '../opening-gate.mjs';
 import { openingContentSignature } from '../opening.mjs';
 import { createRenderSourceGuard } from '../render-output.mjs';
@@ -452,7 +452,12 @@ async function renderParts(output, { task, id, ranges, fps, scale, crf, samples,
 }
 
 export async function runRemotion(command, args) {
-  const { task, id, meta, options } = parseArgs(command, args);
+  const parsed = parseArgs(command, args);
+  const release = lockRenderTask(parsed.task);
+  try { await renderRemotion(command, parsed); } finally { release(); }
+}
+
+async function renderRemotion(command, { task, id, meta, options }) {
   const sourceGuard = createRenderSourceGuard(() => openingContentSignature(ROOT, task, { renderer: 'remotion' }));
   // parseArgs reads the registry before the baseline; reject a meta value from an older version.
   if (JSON.stringify(getRegisteredTask(task).meta) !== JSON.stringify(meta)) throw new Error('Remotion登记信息在加载期间变动，未开始渲染。');
@@ -527,17 +532,17 @@ export async function runRemotion(command, args) {
   if (options.has('dry-run')) {
     const probeFrames = Math.min(10, total);
     const probeEnd = first + probeFrames - 1;
-    const tmpOut = path.join(ROOT, 'out', '_remotion-migration', '.tmp', `dryrun-${task}.mp4`);
-    mkdirSync(path.dirname(tmpOut), { recursive: true });
-    log(`dry-run：测 ${probeFrames} 帧（${first}–${probeEnd}）…`);
-    const t0 = Date.now();
-    await runCli(['render', ...argsBase, tmpOut, `--frames=${first}-${probeEnd}`, `--scale=${scale}`, '--codec=h264', `--crf=${crf}`, '--muted']);
-    const sec = (Date.now() - t0) / 1000;
-    const fpsRate = probeFrames / sec;
-    const estMin = (total / fpsRate) / 60;
-    log(`  测速 ${fpsRate.toFixed(2)} fps（${sec.toFixed(1)}s / ${probeFrames} 帧）`);
-    log(`  全片 ${total} 帧 ≈ ${estMin.toFixed(1)} 分钟（${size.join('×')} @${fps}fps crf${crf}）`);
-    rmSync(tmpOut, { force: true });
+    const temporary = stageRenderOutput(path.join(ROOT, 'out', '_remotion-migration', '.tmp', `dryrun-${task}.mp4`));
+    try {
+      log(`dry-run：测 ${probeFrames} 帧（${first}–${probeEnd}）…`);
+      const t0 = Date.now();
+      await runCli(['render', ...argsBase, temporary.pending, `--frames=${first}-${probeEnd}`, `--scale=${scale}`, '--codec=h264', `--crf=${crf}`, '--muted']);
+      const sec = (Date.now() - t0) / 1000;
+      const fpsRate = probeFrames / sec;
+      const estMin = (total / fpsRate) / 60;
+      log(`  测速 ${fpsRate.toFixed(2)} fps（${sec.toFixed(1)}s / ${probeFrames} 帧）`);
+      log(`  全片 ${total} 帧 ≈ ${estMin.toFixed(1)} 分钟（${size.join('×')} @${fps}fps crf${crf}）`);
+    } finally { temporary.cleanup(); }
     return;
   }
 
