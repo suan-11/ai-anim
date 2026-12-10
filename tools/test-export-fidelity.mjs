@@ -150,6 +150,24 @@ try {
     .split('\n').filter(l=>!l.startsWith('import ')&&!l.startsWith('export ')).join('\n');
   vm.runInContext(sourceCode,sourceContext);
   context.segmentManifest=(...values)=>sourceContext.segmentManifest(...values);
+  const packaging = path.join(audioRoot, 'alt.wav');
+  let seek, muxSeek;
+  const muxArgs = context.audioMuxArgs;
+  context.resolveAudioTracks=()=>({packaging});
+  context.audioMuxArgs=(_,__,start,target)=>{muxSeek=start;return [target];};
+  context.renderToFile=async (inputs)=>{seek=inputs.audioFrom;return actualRender(inputs);};
+  info.only=['later']; info.onlyDuration=4; info.rhythmOffset=2;
+  options.delete('noaudio'); options.set('from','0.25'); options.set('out',path.join(root,'out','selected.mp4'));
+  await context.cmdVideo();
+  check(seek===2.25,'Legacy 单进程选段音轨加回原片起点');
+  options.set('segments','2');
+  await context.cmdVideo();
+  check(muxSeek===2.25,'Legacy 分块选段封装使用同一个音频起点');
+  delete info.only; delete info.onlyDuration; delete info.rhythmOffset;
+  options.delete('from'); options.delete('segments'); options.set('noaudio',true); options.set('out',output);
+  context.renderToFile=actualRender;context.audioMuxArgs=muxArgs;context.resolveAudioTracks=()=>({});
+  fs.writeFileSync(output,'old delivery');
+
   const segmentOptions={task:'fixture',info,out:output,from:0,to:4,fps:24,samples:'auto',shutter:.5,audioFile:null,withAudio:false};
   source='source-A';onRender=()=>{source='source-B';};
   await assert.rejects(()=>context.renderSegments({...segmentOptions,sourceGuard:adapters.createRenderSourceGuard(()=>source)}),/未发布|基线/);

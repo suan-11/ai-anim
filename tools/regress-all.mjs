@@ -121,6 +121,7 @@ const ITEMS = [
   { name: 'unit:remotion-timeline', cmd: ['tools/test-remotion-timeline.mjs'], note: 'Remotion 样片帧数与切点、绝对边界取整、未支持排程的报错' },
   { name: 'unit:remotion-task-eval', cmd: ['tools/test-remotion-task-eval.mjs'], note: 'Remotion 阶段 2A 任务解析对照：834 帧 / _info-lab 变体合并 / nekohome-intro-ja 六段切点与音轨字幕' },
   { name: 'unit:remotion-audio-fixture', cmd: ['tools/test-remotion-audio-fixture.mjs'], needs: ['ffmpeg'], note: 'Remotion 阶段 2C CI 夹具：合成短音频 / 段边界 / 缺失素材报告 / 字幕±1帧' },
+  { name: 'unit:verify-frames', cmd: ['tools/test-verify-frames.mjs'], note: '成片逐帧比对的采样坐标、完整帧数与尺寸防护' },
   { name: 'unit:remotion-cli', cmd: ['tools/test-remotion-cli.mjs'], note: 'Remotion CLI 选路、默认自动路由、回退、帧区间、分块目录、成片选择、采样默认、scale 提示与参数报错' },
   { name: 'unit:remotion-engine-lifecycle', cmd: ['tools/test-remotion-engine-lifecycle.mjs'], note: 'Remotion WebGL 桥的并发初始化、取消与资源释放' },
   { name: 'unit:remotion-typecheck', bin: 'npm', cmd: ['run', 'typecheck', '-w', '@ai-anim/remotion'], note: 'Remotion TypeScript 严格类型检查' },

@@ -186,7 +186,7 @@ async function printEstimate({ task, info, from, to, fps, samples, shutter, labe
  *   ③ 过短的块（< 1.5s）并进前一块。
  * 于是「块数 ≈ 时长 / 目标时长」，且每块都是完整的镜头。
  */
-async function renderSegments({ task, info, out, cacheOut = out, from, to, fps, samples, shutter, audioFile, withAudio, sourceGuard }) {
+async function renderSegments({ task, info, out, cacheOut = out, from, to, fps, samples, shutter, audioFile, withAudio, sourceGuard, audioFrom = from }) {
   sourceGuard?.assertCurrent();
   const segStart = Date.now();
   // 目标块时长（秒）。默认 15：块间有固定开销（重连浏览器 + 下发推流参数），块越小越亏 ——
@@ -287,7 +287,7 @@ async function renderSegments({ task, info, out, cacheOut = out, from, to, fps, 
       warn(`  [${i + 1}/${chunks.length}] 缓存块验证失败，重渲`);
     }
     log(`  [${i + 1}/${chunks.length}] ${c.from.toFixed(2)}–${c.to.toFixed(2)}s  ${expect} 帧 …`);
-    const part = stageRenderOutput(file, sourceGuard?.assertCurrent);
+    const part = stageRenderOutput(file, sourceGuard?.assertForPublish);
     let r;
     try {
       r = await renderToFile({
@@ -404,7 +404,7 @@ async function renderSegments({ task, info, out, cacheOut = out, from, to, fps, 
     //   只有声音没有画面的尾巴。正确做法是让**视频当唯一的长短基准**：
     //   `apad` 把音轨补成无限长（补的是静音），于是 `-shortest` 必然停在视频的最后一帧上。
     //   两个方向都对：音轨短了会被补齐，音轨长了会被切掉，而**视频一帧都不会丢**。
-    await runFfmpeg(audioMuxArgs(stitched, audioFile, from, out));
+    await runFfmpeg(audioMuxArgs(stitched, audioFile, audioFrom, out));
   } else {
     await runFfmpeg(['-y', '-loglevel', 'error', '-i', stitched, '-c', 'copy', '-movflags', '+faststart', out]);
   }
@@ -573,7 +573,7 @@ async function prepareRenderAudio(task, tracks, analysisFile) {
 async function renderVideo(task, short) {
   if (!(await checkFfmpeg())) abortVideo('找不到 ffmpeg。装一个，或用 ANIM_FFMPEG 环境变量指定路径。');
   const variant = String(opt('variant', '')).trim();
-  const takeBaseline = () => createRenderSourceGuard(() => openingContentSignature(ROOT, task, { renderer: 'legacy' }));
+  const takeBaseline = () => createRenderSourceGuard(hashFile => openingContentSignature(ROOT, task, { renderer: 'legacy', hashFile }));
   let tracks, audioConfig, sourceGuard;
   const prepareAudio = variant ? async (config) => {
     audioConfig = config;
@@ -621,6 +621,7 @@ async function renderVideo(task, short) {
     mkdirSync(path.dirname(out), { recursive: true });
 
     const audioFile = tracks.packaging;
+    const audioFrom = from + (info.only ? Number(info.rhythmOffset ?? 0) : 0);
     const withAudio = !short && !!audioFile && !flag('noaudio');
     if (draft) {
       log(`· 草稿档（--draft）：${info.pw}×${info.ph}、samples=${samples} —— **不是成片**，只用来审节奏与信息密度；`);
@@ -648,7 +649,7 @@ async function renderVideo(task, short) {
         tol: opt('tol', null) == null ? null : Number(opt('tol', null)), requireOpening: flag('require-opening'), strict: flag('strict') });
       sourceGuard.bindOpening(approval);
     }
-    publication = stageRenderOutput(finalOut, sourceGuard.assertCurrent);
+    publication = stageRenderOutput(finalOut, sourceGuard.assertForPublish);
     out = publication.pending;
     const publish = () => {
       publication.publish();
@@ -683,7 +684,7 @@ async function renderVideo(task, short) {
 
     // --segments：分块渲染 + 拼接（已渲好的块自动复用）
     if (flag('segments') || opt('segments', null)) {
-      await renderSegments({ task, info, out, cacheOut: finalOut, from, to, fps, samples, shutter, audioFile, withAudio, sourceGuard });
+      await renderSegments({ task, info, out, cacheOut: finalOut, from, to, fps, samples, shutter, audioFile, withAudio, sourceGuard, audioFrom });
       reportErrors(getSession().info);
       publish();
       log(`✓ ${path.relative(ROOT, finalOut)}`);
@@ -692,7 +693,7 @@ async function renderVideo(task, short) {
 
     const r = await renderToFile({
       task, info, out, from, to, fps, samples, shutter, withAudio, audioFile,
-      breakdown: flag('breakdown'), frameRange,
+      breakdown: flag('breakdown'), frameRange, audioFrom,
     });
     const { code, frames, samplesHist, elapsed } = r;
 
@@ -862,7 +863,7 @@ function reportIntermediates(task, out) {
 }
 
 /** 用给定的浏览器会话逐帧渲染，并通过 WebSocket 推给 ffmpeg。 */
-async function renderToFile({ task, info, out, from, to, fps, samples, shutter, withAudio, audioFile, quiet, chunk, breakdown, frameRange = null }) {
+async function renderToFile({ task, info, out, from, to, fps, samples, shutter, withAudio, audioFile, quiet, chunk, breakdown, frameRange = null, audioFrom = from }) {
   const pw = info.pw, ph = info.ph;
   const args = [
     '-y', '-loglevel', 'error',
@@ -871,7 +872,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
     // 传输（Chrome→Node 的 ws 上限 ~110MB/s）从 ~73ms/帧降到 ~28ms/帧（docs/PERF.md §5.3–§5.4）。
     '-f', 'rawvideo', '-pix_fmt', 'nv12', '-s', `${pw}x${ph}`, '-r', String(fps), '-i', 'pipe:0',
   ];
-  if (withAudio) args.push('-ss', String(from), '-i', audioFile);
+  if (withAudio) args.push('-ss', String(audioFrom), '-i', audioFile);
   // 像素已经是 BT.709 limited 的物理尺寸 YUV420：这里只做**翻转**（读回自下而上），
   // 再打色彩标记 —— 不标记的话播放器会按 BT.601 解释而偏色。
   // ⚠ 不要再让它做 RGB→YUV 转换（原来的 `scale=out_color_matrix=bt709`）：那一步已经被搬到 GPU。

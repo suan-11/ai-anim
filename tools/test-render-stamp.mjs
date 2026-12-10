@@ -11,14 +11,16 @@
  *   ③ `compareStamp` 的三档语义 —— `engine-drift` 不等于「要重渲」，`scene-drift` 才是。
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, utimesSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   STAMP_FILE, STAMP_SCHEMA, engineSig, taskSig, fileHash, sigOf,
-  readStamp, writeStamp, compareStamp, stampPath, stampArtifactProblem,
+  readStamp, writeStamp, compareStamp, stampPath, stampArtifactProblem, createFileHashCache,
 } from '../scripts/lib/render-stamp.mjs';
 import { taskLocalDeps } from '../scripts/lib/task-deps.mjs';
+import { createRenderSourceGuard } from '../scripts/lib/render-output.mjs';
+import { openingContentSignature } from '../scripts/lib/opening.mjs';
 
 let fail = 0;
 let pass = 0;
@@ -144,6 +146,47 @@ section('签名工具');
   ok(fileHash(path.join(scenes, 'nope.js')) === 'missing', '读不到 ⇒ missing（不让签名静默相等）');
   const one = [f];
   ok(sigOf(root, one) === sigOf(root, [...one].reverse()), 'sigOf 排序 ⇒ 文件顺序不影响签名');
+}
+
+section('单次渲染的内容哈希缓存');
+{
+  const asset = path.join(root, 'plate-a.bin');
+  const replacement = path.join(root, 'plate-b.bin');
+  const time = new Date(0);
+  writeFileSync(asset, 'asset-A');
+  utimesSync(asset, time, time);
+  let reads = 0;
+  const hashFile = createFileHashCache((file) => { reads++; return fileHash(file); });
+  const first = hashFile(asset);
+  ok(hashFile(asset) === first && reads === 1, '未变化的素材只读一次');
+  writeFileSync(replacement, 'asset-B');
+  utimesSync(replacement, time, time);
+  renameSync(replacement, asset);
+  ok(hashFile(asset) !== first && reads === 2, '同大小同 mtime 的替换文件重新哈希');
+  rmSync(asset);
+  ok(hashFile(asset) === 'missing', '删除后缓存不再返回旧哈希');
+}
+{
+  const asset = path.join(root, 'tasks', task, 'plate.bin');
+  writeFileSync(asset, 'A');
+  const oldHash = fileHash(asset);
+  let firstCache;
+  let freshReads = 0;
+  // Keep returning the original asset hash for checks that reuse the first cache.
+  const guard = createRenderSourceGuard((hashFile) => {
+    firstCache ??= hashFile;
+    const selected = hashFile === firstCache ? (file) => file === asset ? oldHash : hashFile(file) : hashFile;
+    if (selected === hashFile) freshReads++;
+    return openingContentSignature(root, task, { hashFile: selected });
+  });
+  writeFileSync(asset, 'B');
+  try {
+    guard.assertCurrent();
+    guard.assertForPublish();
+    ok(false, '发布前重查素材内容');
+  } catch (error) {
+    ok(freshReads === 1 && /未发布/.test(error.message), '发布前使用独立缓存重查素材内容');
+  }
 }
 
 rmSync(root, { recursive: true, force: true });

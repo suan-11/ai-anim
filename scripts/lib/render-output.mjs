@@ -3,14 +3,18 @@
 import { mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { createFileHashCache } from './render-stamp.mjs';
 
 export function createRenderSourceGuard(readSignature) {
-  const expected = readSignature();
+  const hashFile = createFileHashCache();
+  const expected = readSignature(hashFile);
   if (typeof expected !== 'string' || !expected) throw new Error('无法取得渲染源签名，未开始出片');
-  const assertCurrent = () => {
-    if (readSignature() !== expected) throw new Error('源码或素材自加载前基线发生变化，当前渲染未发布；请以当前版本重新发起渲染。');
+  const assertUsing = (hash) => {
+    if (readSignature(hash) !== expected) throw new Error('源码或素材自加载前基线发生变化，当前渲染未发布；请以当前版本重新发起渲染。');
   };
-  return { expected, assertCurrent, bindOpening(approval) {
+  const assertCurrent = () => assertUsing(hashFile);
+  const assertForPublish = () => assertUsing(createFileHashCache());
+  return { expected, assertCurrent, assertForPublish, bindOpening(approval) {
     if (approval.contentSource !== expected) throw new Error('开头评审来源与加载前源签名不一致，未开始渲染。');
     assertCurrent();
   } };

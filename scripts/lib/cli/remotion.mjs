@@ -423,7 +423,7 @@ async function renderParts(output, { task, id, ranges, fps, scale, crf, samples,
         const issues = await verify(pending, frames, true);
         if (issues.length) throw new Error(issues.join('\n'));
         sourceGuard.assertCurrent();
-      }, sourceGuard.assertCurrent);
+      }, sourceGuard.assertForPublish);
     }
     files.push({ part, frames });
     completed += frames;
@@ -448,7 +448,7 @@ async function renderParts(output, { task, id, ranges, fps, scale, crf, samples,
       if (issues.length) throw new Error(issues.join('\n'));
       sourceGuard.assertCurrent();
     },
-  ), sourceGuard.assertCurrent);
+  ), sourceGuard.assertForPublish);
 }
 
 export async function runRemotion(command, args) {
@@ -458,7 +458,7 @@ export async function runRemotion(command, args) {
 }
 
 async function renderRemotion(command, { task, id, meta, options }) {
-  const sourceGuard = createRenderSourceGuard(() => openingContentSignature(ROOT, task, { renderer: 'remotion' }));
+  const sourceGuard = createRenderSourceGuard(hashFile => openingContentSignature(ROOT, task, { renderer: 'remotion', hashFile }));
   // parseArgs reads the registry before the baseline; reject a meta value from an older version.
   if (JSON.stringify(getRegisteredTask(task).meta) !== JSON.stringify(meta)) throw new Error('Remotion登记信息在加载期间变动，未开始渲染。');
   const { fps, width, height, durationInFrames, segments, audio: parsedAudio } = await evaluateRegisteredTask(task, meta);
@@ -585,7 +585,7 @@ async function renderRemotion(command, { task, id, meta, options }) {
     try {
       await produceSilent(silent);
       await verifySilent(silent);
-      await runFfmpeg(audioMuxArgs(silent, audioTrack, from, pending));
+      await runFfmpeg(audioMuxArgs(silent, audioTrack, first / fps, pending));
       const issues = await verify(pending, total);
       if (issues.length) throw new Error(issues.join('\n'));
       sourceGuard.assertCurrent();
@@ -607,7 +607,7 @@ async function renderRemotion(command, { task, id, meta, options }) {
         const issues = await verify(target, total);
         if (issues.length) throw new Error(issues.join('\n'));
       },
-    ), sourceGuard.assertCurrent);
+    ), sourceGuard.assertForPublish);
   }
   if (audioTrack) {
     log(`音轨：${path.basename(audioTrack)}（mix）→ ${path.relative(ROOT, output)}`);
