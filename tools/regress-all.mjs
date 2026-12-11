@@ -113,6 +113,11 @@ const ITEMS = [
     { name: 'meta:changes-fresh', cmd: ['tools/gen-changes.mjs', '--check'], note: '相对上游基线的改动清单不许过期（生成物，--check 比对磁盘）' },
     { name: 'unit:agents-refs', cmd: ['tools/lint-agents-refs.mjs'], note: 'AGENTS.md 的章节号是外部锚点：全部 § 引用可解析（docs/archives/history/ 的归档断链不计）' },
   { name: 'unit:agents-size', cmd: ['tools/lint-agents-size.mjs'], note: 'AGENTS.md 体积预算：超过 65536 B 会被注入器从尾部静默截断（当前余 ~10 KB）' },
+  { name: 'unit:scan-determinism', cmd: ['tools/test-scan-determinism.mjs'], note: '确定性铁律静态表（scene-harness 与 check 共用）：每条能红 / 注释与 setup 预计算不打扰 / 引擎 text 误用仅 task 域（变异夹具）' },
+  { name: 'unit:remotion-rules', cmd: ['tools/test-remotion-rules.mjs'], note: 'Remotion 红线 lint 的变异夹具：双 clamp / CSS 动画 / 定时器 / delayRender 启发式 / 领域键零误报 / 行内豁免' },
+  { name: 'unit:remotion-redlines', cmd: ['tools/lint-remotion-rules.mjs'], note: 'Remotion 红线真实 corpus 门：packages/remotion 渲染代码无随机/墙钟/定时器/CSS 动画，interpolate 全带双 clamp（AGENTS.md §4.5 从 prose 变代码）' },
+  { name: 'unit:doc-commands', cmd: ['tools/lint-doc-commands.mjs'], note: 'prose 里叫读者跑的命令必须存在：anim 分发表键 / tools 路径（172 个 md，archives 除外；曾抓到 DIAGNOSIS 引用已删探针）' },
+  { name: 'unit:doc-commands-selftest', cmd: ['tools/lint-doc-commands.mjs', '--selftest'], note: '上面那个守门的判据自测：不存在的命令/工具能红，合法引用与叙述性提及不打扰' },
   // CI 自己的守门（2026-10-30）：verify.yml 必须还在按清单跑（不是手抄），且清单没被悄悄排空。
   // 它守的不是某个功能，而是**「CI 有没有在跑东西」这件事本身** —— 上一版手抄了 4 条、
   // 清单里 43 条，漂移方向只有少跑，而少跑没有任何输出会提醒你。

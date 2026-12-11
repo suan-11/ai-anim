@@ -9,12 +9,12 @@
 > 本文件只保留三样：**会改变你决策的命令**、**写错不报错的坑**、**交付前的门**。
 >
 > **⚠ 章节号是外部锚点。** `§4` / `§10.10` / `§5.5` 这些编号被 docs、`src/`、`tools/` 和已交付片子的场景代码
-> 引用着（实测 **221 处 / 61 个文件**）—— **不要改名、不要重排、不要删章节**，压缩只能发生在章节内部。
+> 引用着（处数以 `lint-agents-refs` 的输出为准，别手抄数字进 prose —— 会过期）—— **不要改名、不要重排、不要删章节**，压缩只能发生在章节内部。
 > 改完跑这两个守门（**两个都必须绿**）：
 >
 > ```sh
 > node tools/lint-agents-size.mjs   # 体积 + 最肥的 5 节（硬线 65536 B）
-> node tools/lint-agents-refs.mjs   # 221 处引用是否还都解析得到
+> node tools/lint-agents-refs.mjs   # 全部 § 引用是否还都解析得到
 > ```
 
 ---
@@ -290,6 +290,8 @@ export default makeShot('chart', {
 | 一帧多段共存时共用 `engine.text` | 每段场景有自己的 `ctx.text`，别用引擎的 | 一律用 `ctx.text` / `ctx.type` |
 | 声明了 `handlesTransition` 却不铺整帧背景 | 底是**纯黑**（仅 grain/暗角）且不报错 | 写 `cut(shot, { world: 'auto' })` 让引擎铺，或自己画全屏 Pass；`check` 会报出来 |
 
+> **这张表已经是代码**：`tools/lib/scan-determinism.mjs` 是唯一静态表 —— `scene-harness` 与 `check` 共用（前者静态 error 拦退出码，后者只报读数）。提交前先跑 `node tools/scene-harness.mjs <任务>`。
+
 `f` 上已经给你准备好了：`t`（整片时间）、`dt`（本帧步长；子帧路径=子帧间距）、`lt`（段内时间）、`p`（段内进度）、`idx`（帧号）、`seed`、`beat` / `bar` / `beatPhase`、`a`（音频特征快照）、`tin` / `tout`、`start` / `end`。
 
 > **`tin` / `tout` 的准确含义**（容易误解）：
@@ -305,6 +307,8 @@ export default makeShot('chart', {
 > 2. `interpolate()` 必传 `{ extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }`；
 > 3. 异步字体/数据/媒体用 `delayRender()` / `continueRender()` 包裹；
 > 4. 动态时长在 `calculateMetadata` 从实测音频计算，不手猜帧数。
+>
+> 这四条有静态门：`node tools/lint-remotion-rules.mjs`（CI `unit:remotion-redlines`；行内豁免写 `// remotion:allow <kind>`）。
 
 一切镜头就"跳"，**通常不是引擎问题，是剪辑设计问题**：每个场景各建背景、各写 post，一切换世界就变了。
 `src/core/trans.js` 里有一套验证过的配方，四条缺一条就露馅：
@@ -557,7 +561,7 @@ node scripts/anim.mjs perf <任务> --from 20 --to 24 --gpu high   # 先量再�
 node scripts/anim.mjs check <任务>
 ```
 
-它会：静态扫描禁止的写法（`Math.random` 等）→ 逐段试渲染 → 报每段平均亮度（近乎全黑 = 没画东西）→ 打印控制台错误。
+它会：静态扫铁律表（与 `scene-harness` 共用同一张表，配置档任务也扫）→ 逐段试渲染 → 报每段平均亮度（近乎全黑 = 没画东西）→ 打印控制台错误。
 
 常见症状（**完整表 + 输出词释义只在 `docs/reference/DIAGNOSIS.md`**，这里只留最高频的）：
 

@@ -1,5 +1,5 @@
 // @ts-check
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { flag, opt } from "../lib/cli/args.mjs";
 import { resolveAudioTracks } from "../lib/cli/audio.mjs";
@@ -20,6 +20,7 @@ import { layoutReport, layoutSummary } from "../../src/layout.js";
 import { build } from "../../src/timeline.js";
 import { decodeDiffSeries, motionStats } from "../../tools/lib/diff-series.mjs";
 import { TIER_LEGEND, formatTriggered, summarizeCheckFindings } from "../../tools/lib/judge-tiers.mjs";
+import { scanSource } from "../../tools/lib/scan-determinism.mjs";
 import { auditExemptions, auditWaiverFile } from "../lib/waivers.mjs";
 import { checkOpeningGate } from '../lib/opening-gate.mjs';
 import { segmentCheckTimes } from '../lib/check-samples.mjs';
@@ -1937,25 +1938,31 @@ async function cmdCheck(opts = {}) {
     }
 }
 
-/** 扫描场景源码里的非确定性写法。 */
+/**
+ * 扫描场景源码里的非确定性写法。与 scene-harness 共用同一张铁律表
+ * （tools/lib/scan-determinism.mjs，AGENTS.md §4）：递归扫 scenes/** 并带上 task.config.mjs ——
+ * 配置档任务没有 scenes/，以前一个文件都扫不到（「空 ≠ 干净」）。
+ * 口径不变：只报不拦（scene.determinism 是 finish 层，见 tools/lib/judge-tiers.mjs）。
+ */
 function scanScenes(task) {
+  const dir = path.join(ROOT, 'tasks', task);
+  const files = [];
+  const walk = (d) => {
+    if (!existsSync(d)) return;
+    for (const f of readdirSync(d)) {
+      const p = path.join(d, f);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (f.endsWith('.js') || f.endsWith('.mjs')) files.push(p);
+    }
+  };
+  walk(path.join(dir, 'scenes'));
+  const cfg = path.join(dir, 'task.config.mjs');
+  if (existsSync(cfg)) files.push(cfg);
   const out = [];
-  const dir = path.join(ROOT, 'tasks', task, 'scenes');
-  if (!existsSync(dir)) return out;
-  const files = readdirSync(dir).filter((f) => f.endsWith('.js'));
-  const bad = [
-    [/Math\.random\s*\(/, 'Math.random() —— 换成 rng(seed)（离线渲染会乱序多次调用本函数）'],
-    [/Date\.now\s*\(/, 'Date.now() —— 时间只能来自 f.t'],
-    [/performance\.now\s*\(/, 'performance.now() —— 时间只能来自 f.t'],
-    [/new\s+Date\s*\(/, 'new Date() —— 时间只能来自 f.t'],
-  ];
-  for (const f of files) {
-    const src = readFileSync(path.join(dir, f), 'utf8');
-    const lines = src.split('\n');
-    lines.forEach((line, i) => {
-      if (/^\s*(\/\/|\*)/.test(line)) return; // 注释里提到不算
-      for (const [re, why] of bad) if (re.test(line)) out.push(`${f}:${i + 1} ${why}`);
-    });
+  for (const p of files) {
+    for (const s of scanSource(p, path.basename(p), { scope: 'task' })) {
+      out.push(`${s.file}:${s.line} ${s.message}`);
+    }
   }
   return out;
 }

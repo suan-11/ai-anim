@@ -71,6 +71,7 @@ import { layoutSummary } from '../src/layout.js';
 import {
   resolveLayoutLimits, evaluateOfflineLayout, mergeEffectivePost, evaluateCutZoomContinuity,
 } from './lib/harness-checks.mjs';
+import { scanSource } from './lib/scan-determinism.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** 与任务无关的过程性提醒（读不到分析文件、调色板少名字…） */
@@ -156,65 +157,8 @@ const short = (s) => { const t = String(s); return t.length > 20 ? t.slice(0, 20
 /** 段内最后一帧的时刻（别落到段外） */
 const lastFrame = (dur, fps) => Math.max(0, dur - 1 / fps);
 
-/* ══════════════════════════════════════════════════════════ 静态扫描 */
-
-/**
- * 把注释去掉再扫：注释里出现 `Math.random()` 是在解释"为什么不用它"（原型们的教训）。
- * 模板字符串**保留** —— GLSL 就住在里面，而 GLSL 里不会有 `this.x +=` 这种 JS 写法。
- */
-function stripComments(src) {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
-    .replace(/(^|[^:\\])\/\/[^\n]*/g, (m, p1) => p1 + ' '.repeat(m.length - p1.length));
-}
-
-/** 这一行属于哪个方法（只认顶格/两格缩进的方法名，够用了） */
-function methodAt(lines, idx) {
-  for (let i = idx; i >= 0; i--) {
-    const m = /^\s{0,2}(?:async\s+)?([A-Za-z_$][\w$]*)\s*\(/.exec(lines[i]);
-    if (m) return m[1];
-  }
-  return null;
-}
-
-const FORBIDDEN = [
-  { re: /Math\.random\s*\(/g, level: 'error', kind: 'random', msg: 'Math.random() —— 一帧会被拆成多个子帧乱序渲染，每子帧都调一次 ⇒ 画面抖动。用 rng(seed) 在 setup 里预计算' },
-  { re: /\bDate\.now\s*\(/g, level: 'error', kind: 'wallclock', msg: 'Date.now() —— 时间只能来自 f.t / f.lt' },
-  { re: /\bperformance\.now\s*\(/g, level: 'error', kind: 'wallclock', msg: 'performance.now() —— 时间只能来自 f.t / f.lt' },
-  { re: /\bnew Date\s*\(/g, level: 'error', kind: 'wallclock', msg: 'new Date() —— 时间只能来自 f.t / f.lt' },
-  { re: /Math\.floor\s*\([^)]*\*\s*60\s*\)/g, level: 'warn', kind: 'frameflip', msg: 'Math.floor(t*60) 按帧抖帧 —— 一帧内所有子帧会取到不同值（双重曝光）。逐帧抖动要用 f.idx；手持感用 shakeSmooth(f.t, amp)' },
-  { re: /\bthis\.[\w$]+\s*\+=/g, level: 'accum', kind: 'accumulate', msg: '逐帧累积状态（this.x += …）—— 子帧乱序、可任意 seek，累积值没有意义。把位置写成时间的函数：x = f(t - birth)' },
-  { re: /\bthis\.[\w$]+\s*=\s*this\.[\w$]+\s*\+/g, level: 'accum', kind: 'accumulate', msg: '逐帧累积状态（this.x = this.x + …）—— 同上' },
-  { re: /\b(?:setTimeout|setInterval|requestAnimationFrame)\s*\(/g, level: 'warn', kind: 'async', msg: 'render 里起异步 / 定时器 —— render 必须是同步的纯函数，异步改状态会让每一帧都不一样' },
-];
-
-/** 扫一个文件，返回 findings（带 文件:行号 + 所在方法） */
-function scanSource(file, rel) {
-  const src = readFileSync(file, 'utf8');
-  const code = stripComments(src);
-  const lines = code.split('\n');
-  const rawLines = src.split('\n');
-  const out = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    for (const f of FORBIDDEN) {
-      f.re.lastIndex = 0;
-      let m;
-      while ((m = f.re.exec(line))) {
-        const method = methodAt(lines, i);
-        let level = f.level;
-        // `this.x += ` 在 setup 里是正常的预计算；在 render/draw 里才是逐帧累积。
-        if (level === 'accum') level = method === 'render' || method === 'draw' ? 'error' : method === 'setup' ? 'skip' : 'warn';
-        if (level === 'skip') continue;
-        out.push({
-          file: rel, line: i + 1, col: m.index + 1, level, kind: f.kind, method,
-          message: f.msg, snippet: rawLines[i].trim().slice(0, 120),
-        });
-      }
-    }
-  }
-  return out;
-}
+/* ══════════════════════════════════════════════════════════ 静态扫描
+ * 铁律表与扫描器在 tools/lib/scan-determinism.mjs（与 `check` 共用同一张表，AGENTS.md §4）。 */
 
 /* ══════════════════════════════════════════════════ GLSL 形状检查 */
 
@@ -1059,7 +1003,7 @@ async function main() {
   const staticFindings = [];
   for (const f of sourceFiles(T.dir)) {
     if (wantedFiles && claimed.has(f) && !wantedFiles.has(f)) continue;
-    try { staticFindings.push(...scanSource(f, rel(f))); }
+    try { staticFindings.push(...scanSource(f, rel(f), { scope: 'task' })); }
     catch (e) {
       staticFindings.push({ file: rel(f), line: 0, col: 0, level: 'error', kind: 'read', method: null, message: `读不了这个文件：${errLine(e)}`, snippet: '' });
     }

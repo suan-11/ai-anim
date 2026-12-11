@@ -71,6 +71,7 @@ node tools/lint-cut-beats.mjs <任务>            # 纯音乐片子的切点是�
 node tools/lint-event-density.mjs <任务>        # 每一秒都有东西看
 node tools/lint-narration-dup.mjs <任务>        # 画面文字不要复述旁白
 node tools/lint-fabricated-numbers.mjs <任务>   # 画面上每个数字都要有出处
+node tools/lint-remotion-rules.mjs              # Remotion 红线（改 packages/remotion 时；AGENTS.md §4.5）
 
 # L2：二元硬门 + 独立手艺/开头/叙事评审（docs/workflow/CRAFT-RUBRIC.md + docs/workflow/OPENING.md）
 node scripts/anim.mjs review <任务>             # 生成评审包 + lint-craft + 空白评分表
