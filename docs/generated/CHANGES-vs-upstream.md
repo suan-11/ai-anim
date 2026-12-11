@@ -8,20 +8,20 @@
 ## 一、总量
 
 ```
-266 个提交 · 1293 个文件 · +194,801 / −9,942 行
-基线 237e985　当前 fb89885 docs: reorganize docs/ into spec, guides, workflow, reference, status, generated and archives; update path references
+273 个提交 · 1300 个文件 · +196,094 / −10,219 行
+基线 237e985　当前 971fd60 fix: PR #18/#19 合并后审查修复（并行报错/分块告警/AGENTS 与文档清理）
 ```
 
 | 目录 | 文件 | 新增行 | 删除行 |
 |---|---:|---:|---:|
-| tasks | 675 | 111,802 | 359 |
-| tools | 189 | 20,084 | 316 |
-| scripts | 114 | 17,518 | 7,318 |
+| tasks | 676 | 111,803 | 360 |
+| tools | 191 | 20,454 | 322 |
+| scripts | 114 | 17,709 | 7,325 |
 | assets | 26 | 16,850 | 0 |
-| docs | 122 | 10,083 | 537 |
-| src | 87 | 9,794 | 551 |
-| (root) | 8 | 3,771 | 859 |
-| packages | 47 | 3,015 | 0 |
+| docs | 126 | 10,785 | 794 |
+| src | 87 | 9,806 | 553 |
+| (root) | 8 | 3,775 | 863 |
+| packages | 47 | 3,028 | 0 |
 | skills | 20 | 1,752 | 0 |
 | .github | 2 | 114 | 0 |
 | .githooks | 1 | 16 | 0 |
@@ -31,6 +31,13 @@
 
 | 提交 | 日期 | 内容 |
 |---|---|---|
+| 971fd60 | 2026-12-11 | fix: PR #18/#19 合并后审查修复（并行报错/分块告警/AGENTS 与文档清理） |
+| f7d932c | 2026-12-10 | fix: align clip audio and verify media on the exported frame grid |
+| 38d74f8 | 2026-12-10 | test: isolate render-lock fixtures from host PIDs |
+| 5098435 | 2026-12-10 | fix: validate render frames, audio inputs and published artifacts |
+| 171b8fe | 2026-12-10 | test: align render guard assertions with cleanup-first errors |
+| 8ca8cf1 | 2026-12-10 | fix: isolate render output and resource lifecycles |
+| eda6459 | 2026-12-08 | docs: correct outdated content across docs, unify attention-curve wording, archive settled BACKLOG sections, add reference/archives indexes, regenerate CHANGES-vs-upstream |
 | fb89885 | 2026-12-08 | docs: reorganize docs/ into spec, guides, workflow, reference, status, generated and archives; update path references |
 | b5fc881 | 2026-12-06 | docs(status): 标明2026-12-06转型状态——冻结非核心基建，方向1独立包video-qa-mcp v0.1落地 |
 | ce6b8c2 | 2026-12-06 | docs(engine): 清理跨文档冲突、瘦身 AGENTS.md、二元化评审表并新增状态账本与微基准 |
