@@ -631,7 +631,7 @@ node scripts/anim.mjs check <任务>
 | `docs/workflow/WAIVERS.md` | **豁免纪律**（judge+guard+reason / `check` 怎么消费 / 判据分层 floor·reflex·finish） |
 | `docs/guides/MOTION.md` | 运动规则表（什么时候用哪个、数值上限、证据分级） |
 | `docs/spec/NARRATION.md` | 旁白 / 口播这一层（A/B/C 三档） |
-| `docs/generated/CHANGES-vs-upstream.md` | **相对上游 237e985 的全部改动**（37 提交 / 381 文件，按引擎·工作台·模板·风格·判据·流程分块） |
+| `docs/generated/CHANGES-vs-upstream.md` | **相对上游 237e985 的全部改动**（提交/文件数以生成物头部活读数为准，按引擎·工作台·模板·风格·判据·流程分块） |
 | `docs/guides/FILM-HTML.md` | **单文件播放器**（`anim film-html` → 一个 HTML，双击就播）+ OpenFilm 对照 |
 | `docs/guides/SFX.md` | 音效层：从 SoundDino 取（授权/配额/记账）、`anim` 侧的接入缺口 |
 | `docs/guides/THREE.md` | 第 3 种 3D：Three.js 镜头 |
