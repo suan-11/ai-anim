@@ -32,7 +32,7 @@ async function cmdAssets() {
     for (const e of r.errs) log('      ' + e);
   }
   log('');
-  log(bad ? '✗ ' + bad + ' 条不合法（四个字段 + 文件都要在，见 docs/guides/ASSETS.md）' : '✓ 全部合法');
+  log(bad ? '✗ ' + bad + ' 条不合法（五个字段 + 文件都要在，见 docs/guides/ASSETS.md）' : '✓ 全部合法');
   log('用法：import { loadAsset, drawAsset } from \'../kit/assets.js\'（只能在 setup 里 load）');
   if (bad) process.exitCode = 1;
 }

@@ -320,7 +320,7 @@ import { makeTransitionKit, cameraPost, enterOffset } from '../../../src/core/tr
 
 export default {
   id: 'shot_a',
-  handlesTransition: true,                     // ⚠ 不写引擎会先做交叉溶解（见 §4 铁律）
+  handlesTransition: true,                     // ⚠ 不写则由引擎默认转场（push；要改写 transition: 'mix' 等）接管，见 §4 铁律
   setup(ctx) { this.tk = makeTransitionKit(ctx); this.world = /* 全片共用的背景 Pass */; },
   render(ctx) {
     const { f } = ctx;
@@ -334,7 +334,7 @@ export default {
 
 时间线上让两段重叠即可：`cut(shot_b, { dur: 6, overlap: 0.6, handlesTransition: true })`。
 
-> ⚠ **文字量大的画面不要用交叉溶解**（引擎默认）：两屏字叠一起会糊，必须让旧的"走掉"—— 这正是 `transitionPass` 的理由。
+> ⚠ **文字量大的画面不要用交叉溶解**（若切到 `transition: 'mix'`）：两屏字叠一起会糊，默认 `push` 或自控 `transitionPass` 会把旧画面"甩走"。
 
 **另一种更省事的"一台摄影机"**：`ctx.setXform({…})` 把整张 `ctx.out` 当一组做变换 —— 它**做不出视差**
 （分层视差要把偏移乘进每层自己的坐标），是整层运镜与整层透视的入口（`docs/spec/ENGINE.md` §3.5 / §3.7.5）。
@@ -664,8 +664,6 @@ node scripts/anim.mjs check <任务>
 11.55 **颜色在一个色系里**：`tools/lint-color-family.mjs`（主色系 ≥55% / 前二 ≥85% / 底字对比 ≥0.25）；连着发布两支再 `--compare` 判撞色系。
 11.56 **别让它变成 PPT**：每段声明 `state.diff` 与 `relayTo`，跑 `tools/lint-anti-ppt.mjs`（状态差 / 接力物 / 淡出转场 / 时长 CoV / 钩子 / 匀速漂移）。
 11.6 **每一秒都有东西看**：`check` 的事件密度（最长静止 ≤3.5s、稀薄窗口 ≤25%）；补**大面积持续运动**，别补 2px 游标。
-> **`qyac/ai-anim` 是用户自己的 fork**：接到发布代码的指令时，核验回归和目标提交后直接快进推送到该 fork 的 `master`。用户明确要求 PR 时按其要求。
-
 11.7 提交前钩子：`tools/install-git-hooks.mjs` 装一次，`git commit` 会对改到的任务跑 `anim report`；绕过 `--no-verify`。
 11.8 机器判据过了之后，人再过一遍 `docs/workflow/RULES.md`（R/Q/S/C/P 十七条判例准则）。
 12. **自检最多 3 轮**，3 轮不过就交人；发布前按双轨派独立审查（单 CLI 用同档只读子代理 `Model: "inherit"`，多 CLI 用[外部独立评审](docs/workflow/INDEPENDENT-REVIEW.md)盲看当前候选），交回按时间码排序的问题清单 + 证据。

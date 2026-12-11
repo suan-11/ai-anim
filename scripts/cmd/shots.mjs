@@ -21,7 +21,7 @@ const SHOTS_SCHEMA = 'anim.shots/1';
  * 三条**读法**（它们和字段名一样是契约，写在文档里）：
  *   · `required: true` ⟺ 这个参数**没有默认值**（不传时模板拿到 `undefined`）。
  *     JSON 里没有 `undefined`，所以这时 `default` 恒为 `null`、由 `required` 区分。
- *     当前 11 个模板的每个参数都有默认值 ⇒ 全是 `false`（这只说明"省掉它不会出错"，
+ *     当前 29 个模板的每个参数都有默认值 ⇒ 全是 `false`（这只说明"省掉它不会出错"，
  *     **不**说明"这个参数没用"——画面照样是模板自带的那一段）。
  *   · **缺字段 ≠ false / 空**：`requires` / `outputs` 是 1-21 补上的**声明式 spec**
  *     （`src/shots/*.js` 的 `xxxShot.spec`）。没有 spec 的模板，这两个键**根本不出现** ——
@@ -182,7 +182,7 @@ async function cmdShots() {
     for (const s of list) {
       log(`  ${s.name.padEnd(w)}   ${String(s.params.length).padStart(2)} 个参数   ${s.summary}`);
       // 第二行只放"选镜头时最先要回答的两件事"：多响、什么时候用。
-      // `avoid` 留在详情页 —— 列表里塞三段话会让人扫不动（11 个模板 × 3 行）。
+      // `avoid` 留在详情页 —— 列表里塞三段话会让人扫不动（29 个模板 × 3 行）。
       if (s.energy || s.use) log(`  ${' '.repeat(w)}   能量 ${(s.energy ?? '?').padEnd(2)}  ·  ${s.use ?? ''}`);
     }
     log('\n用法：scenes/xxx.js 里 export default shot(\'名字\', { 参数 })');

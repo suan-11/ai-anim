@@ -14,7 +14,7 @@
  *   node scripts/anim.mjs styles                          列出风格包（task.config.mjs 里写 style: '名字'，
  *                                                         一行换掉整片观感；docs/spec/STYLE.md）
  *   ── 只写配置出片（B 档）：timeline 里直接写 { type: 'title', … }，连 scenes/ 都不需要；
- *      节点字段、11 个模板、排错表见 docs/guides/CONFIG-ONLY.md，可跑的完整示例见 tasks/example-config-only/
+ *      节点字段、29 个模板、排错表见 docs/guides/CONFIG-ONLY.md，可跑的完整示例见 tasks/example-config-only/
  *   node scripts/anim.mjs still <task> -t 1.5,2,3 [-o dir] 出单帧 PNG（agent 用它看图）
  *   node scripts/anim.mjs cover <task> -t 12 --title "…" [--sub "…"] [--scale 2]
  *                                                        出封面：那一帧 + 压字（底部渐变压暗 → 主标题 →

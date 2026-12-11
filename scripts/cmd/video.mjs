@@ -425,7 +425,7 @@ async function renderSegments({ task, info, out, cacheOut = out, from, to, fps, 
     //   并行路径、直播路径共用一个判据，免得同一件事在四个地方四种说法。
     abortVideo(gateFailureLines(
       { title: `产物验收不通过，已删除 ${path.relative(ROOT, out)}：`, problems: bad },
-      { phase: 'stitch', expected: frames, note: '各块本身都通过了守门，所以问题出在**拼接 / 封装**这一步' },
+      { phase: 'stitch', expected: frames, audioMux, note: '各块本身都通过了守门，所以问题出在**拼接 / 封装**这一步' },
     ).join('\n'));
   }
 
@@ -562,6 +562,9 @@ function stampLegacyOutput(task, output, { frames, fps, scale, samples }) {
 async function prepareRenderAudio(task, tracks, analysisFile) {
   if (!tracks.analysisSource) return;
   log(`音频：${tracks.note}`);
+  if (tracks.isSplit && !tracks.music && tracks.vo) {
+    warn('  ⚠ 分轨写法里没有 music —— 节拍会从旁白里测，建议补上 music 轨。');
+  }
   const basename = path.basename(tracks.analysisSource, path.extname(tracks.analysisSource));
   const target = analysisFile ?? path.join(ROOT, 'tasks', task, 'audio', basename + '.analysis.json');
   if (existsSync(target)) return;
@@ -1663,7 +1666,7 @@ async function renderParallel({ task, info, out, cacheOut = out, from, to, fps, 
           phase: 'parallel',
           step: '并行渲染（这一段）',
           chunk: { i: i + 1, n: chunks.length, range: `${r.from.toFixed(2)}–${r.to.toFixed(2)}s` },
-          expected: expect,
+          expected: r.expect,
         },
       ).join('\n'));
     }

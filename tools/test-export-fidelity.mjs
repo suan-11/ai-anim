@@ -255,6 +255,23 @@ try {
   await assert.rejects(()=>context.cmdVideo(),/未发布|基线/);
   check(fs.readFileSync(output,'utf8')==='old parallel delivery','并行worker期间改源阻断父进程发布并保留旧成片');
   source='source-A';onWorker=noop;options.delete('parallel');
+  {
+    const gateCalls=[];
+    const savedGateFailureLines=context.gateFailureLines;
+    context.gateFailureLines=(payload,meta)=>{ gateCalls.push({payload,meta}); return [payload.title, ...(payload.problems||[])]; };
+    const savedCheckVideo=context.checkVideoFile;
+    const freshGuard=adapters.createRenderSourceGuard(()=>source);
+    context.checkVideoFile=async(_,__,opts)=>opts?.what?.startsWith('第 ')?['chunk probe failed']:[];
+    await assert.rejects(()=>context.renderParallel({task:'fixture',info,out:output,from:0,to:4,fps:24,samples:'auto',shutter:.5,audioFile:null,withAudio:false,sourceGuard:freshGuard}),/第 1 段的产物验收不通过/);
+    check(gateCalls.at(-1)?.meta?.expected===96,'并行分块验收失败传入 r.expect，不抛 ReferenceError');
+    context.checkVideoFile=async(_,__,opts)=>(opts?.what?.endsWith('块')||opts?.what==='拼接结果')?[]:['final mux failed'];
+    context.renderToFile=async({out})=>{fs.writeFileSync(out,'seg');return {code:0,frames:96,elapsed:10};};
+    await assert.rejects(()=>context.renderSegments({...segmentOptions,audioFile:'mix.wav',withAudio:true,sourceGuard:freshGuard}),/产物验收不通过/);
+    check(gateCalls.at(-1)?.meta?.audioMux===true,'分块封装验收失败向 gateFailureLines 传入 audioMux');
+    context.checkVideoFile=savedCheckVideo;
+    context.renderToFile=usualRender;
+    context.gateFailureLines=savedGateFailureLines;
+  }
   const encoderBody=rawCode.slice(rawCode.indexOf('  const pw = info.pw, ph = info.ph;',rawCode.indexOf('async function renderToFile')), rawCode.indexOf('  const ffCmd = ffmpegCmd();'));
   const encoder= new Function('info','out','fps','withAudio','from','audioFile','opt','pickVideoEncoder','die','warn','legacyVideoFilter',encoderBody+'; return args;');
   const encoderArgs=encoder(info,output,24,false,0,null,(_,d)=>d,()=> 'libx264',m=>{throw Error(m);},noop,adapters.legacyVideoFilter);
