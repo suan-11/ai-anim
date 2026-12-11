@@ -127,6 +127,7 @@ let clock = 0;
 let playing = false;
 let frameCount = 0;
 let lastName = '';
+let audioConfig = null;
 /** 推流状态：CLI 卡住时靠它定位（readyState 0=CONNECTING 1=OPEN 2=CLOSING 3=CLOSED） */
 const streamState = { started: 0, url: '', readyState: -1, sent: 0, total: 0, lastError: '' };
 /**
@@ -148,6 +149,12 @@ async function boot() {
   // preTask 决定"有没有音乐/要不要先分析"，task 才是真正跑的那份；只带一次会出现
   // "音乐按变体加载、时间线按原配置"的错位。
   const variantName = q.get('variant') || null;
+  if (q.get('metadata') === 'audio') {
+    const spec = await loadTask(taskName, { variant: variantName });
+    audioConfig = { tracks: spec.audioTracks, analysis: spec.analysis ?? null };
+    status.state = 'ready';
+    return;
+  }
   if (variantName) console.info('[variant] 使用变体 "' + variantName + '"');
   // 1-8（2026-10-31）：外挂旁白表在**第一次 loadTask 之前**取好 —— build() 发生在 loadTask 内部，
   // 表必须在那时就在位，`dur: { vo: id }` 才能与"旁白表放在外部 json 里"同时用。
@@ -176,6 +183,7 @@ async function boot() {
     }
   }
   const preTask = await loadTask(taskName, { variant: variantName, narrationData: narrationPreload });
+  audioConfig = { tracks: preTask.audioTracks, analysis: preTask.analysis ?? null };
   /**
    * 任务里的路径（audio / lyrics / analysis）都是**相对任务目录**的：
    * './audio/x.mp3' 指的是 tasks/<任务>/audio/x.mp3。
@@ -560,6 +568,7 @@ const api = {
       only: engine?.only ?? null,
       selectionIsFull: engine?.selectionIsFull ?? false,
       bpm: engine?.music?.bpm ?? 0,
+      audioConfig,
       timeline: (engine?.timeline ?? []).map((i) => ({
         id: i.id, start: i.start, end: i.end, note: i.note ?? '',
         state: i.state, transition: i.transition, params: { mode: i.params?.mode },
@@ -866,7 +875,8 @@ const api = {
       throw err;
     }
     ws.binaryType = 'arraybuffer';
-    const total = Math.max(0, Math.round((o.to - o.from) * o.fps));
+    const frameRange = o.frameRange;
+    const total = frameRange ? frameRange.end - frameRange.first : Math.max(0, Math.round((o.to - o.from) * o.fps));
     let i = 0;
     let inflight = 0;
     perfBreakdown = o.breakdown ? [] : null;
@@ -930,7 +940,7 @@ const api = {
 
     const step = () => {
       if (i >= total) { ws.send(JSON.stringify({ done: i })); return; }
-      const t = o.from + i / o.fps;
+      const t = frameRange ? frameRange.origin + (frameRange.first + i) / o.fps : o.from + i / o.fps;
       // 每 scanNf 帧扫一次这一帧的浮点 RT（NaN / ±Inf）。第 0 帧必扫 —— 一开场就错的场景
       // 不该等到第 30 帧才报出来。扫描由 render 顺带做，不额外渲一帧。
       const doScan = scanNf > 0 && i % scanNf === 0;

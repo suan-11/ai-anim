@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { readCliSource } from './lib/cli-source.mjs';
 
 import {
-  parseDetectIntervals, classifyMediaScan, run, tryRun, ffmpegArgv, scanMediaFile,
+  parseDetectIntervals, classifyMediaScan, assessExpectations, run, tryRun, ffmpegArgv, scanMediaFile,
 } from '../scripts/lib/media.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -171,6 +171,23 @@ if (probe.spawnError || probe.status !== 0) {
     assert.ok(v.warnings.some((w) => /黑场/.test(w.text)), JSON.stringify(v.warnings));
   });
   t('端到端：解码校验通过（文件是我们自己编的）', () => assert.equal(scan.decode.ok, true, scan.decode.error));
+  const truncated = path.join(dir, 'audio-longer-than-video.mp4');
+  const av = run([
+    ...ffmpegArgv(), '-v', 'error', '-y',
+    '-f', 'lavfi', '-i', 'testsrc2=size=160x96:rate=24:duration=1',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4',
+    '-c:v', 'libx264', '-c:a', 'aac', truncated,
+  ], { timeout: 120000 });
+  t('端到端：音轨较长时按视频流验收时长', () => {
+    assert.equal(av.status, 0, av.stderr);
+    const result = scanMediaFile(truncated, { timeoutMs: 120000 });
+    assert.equal(result.duration, 4);
+    assert.equal(result.videoDuration, 1);
+    assert.equal(result.videoFrames, 24);
+    assert.equal(assessExpectations(result, { duration: '4' }).find(s => s.spec === 'duration').status, 'fail');
+    assert.ok(classifyMediaScan(result).warnings.some(w => w.kind === 'audio-tail'));
+  });
+
 }
 
 /* ---------------------------------------------------------------- 汇总 */

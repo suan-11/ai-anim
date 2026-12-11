@@ -33,13 +33,15 @@ function findAudio(task, root = ROOT) {
  *   · `music` 没给 → 用 `mix`（退回老行为，并**明确提示**"节拍是从混音里测的"）；
  *   · 分析的目标是 `music`，封装的目标是 `mix`。
  *
- * @param {any} task 任务配置对象（`task.config.mjs` 的 default）
+ * @param {string} task 任务名
+ * @param {string} [root] 仓库根目录
+ * @param {{ audio?: any, fallback?: boolean }} [options] 页面已求值的音轨，可覆盖文本解析
  * @returns {{ music: string|null, vo: string|null, mix: string|null,
  *             analysisSource: string|null, packaging: string|null,
  *             isSplit: boolean, note: string }}
  *           路径都是**绝对路径**；不存在的文件会被判成 null。
  */
-function resolveAudioTracks(task, root = ROOT) {
+function resolveAudioTracks(task, root = ROOT, { audio, fallback = audio === undefined } = {}) {
   const dir = path.join(root, 'tasks', task);
   const abs = (p) => {
     if (!p || typeof p !== 'string') return null;
@@ -48,34 +50,36 @@ function resolveAudioTracks(task, root = ROOT) {
   };
   // 从 task.config.mjs 里**文本读**出 audio 字段：CLI 侧没法直接 import 任务配置
   //（它是 Vite 模块，可能 import 图片/字体）。够用的解析：字符串或对象字面量。
-  let spec = null;
-  try {
-    const src = readFileSync(path.join(dir, 'task.config.mjs'), 'utf8');
-    const code = blankJsComments(src);
-    const m = /(^|[,{[\s])audio\s*:\s*(\{[^}]*\}|'[^']*'|"[^"]*")/.exec(code);
-    if (m) {
-      const raw = m[2];
-      if (raw.startsWith('{')) {
-        spec = {};
-        for (const kv of raw.slice(1, -1).split(',')) {
-          const mm = /(\w+)\s*:\s*['"]([^'"]+)['"]/.exec(kv);
-          if (mm) spec[mm[1]] = mm[2];
+  let spec = audio;
+  if (audio === undefined) {
+    try {
+      const src = readFileSync(path.join(dir, 'task.config.mjs'), 'utf8');
+      const code = blankJsComments(src);
+      const m = /(^|[,{[\s])audio\s*:\s*(\{[^}]*\}|'[^']*'|"[^"]*")/.exec(code);
+      if (m) {
+        const raw = m[2];
+        if (raw.startsWith('{')) {
+          spec = {};
+          for (const kv of raw.slice(1, -1).split(',')) {
+            const mm = /(\w+)\s*:\s*['"]([^'"]+)['"]/.exec(kv);
+            if (mm) spec[mm[1]] = mm[2];
+          }
+        } else {
+          spec = raw.slice(1, -1);
         }
-      } else {
-        spec = raw.slice(1, -1);
       }
-    }
-  } catch { /* 读不到就走"扫目录"那条老路 */ }
+    } catch { /* 读不到就走"扫目录"那条老路 */ }
+  }
 
   let music = null, vo = null, mix = null;
   if (typeof spec === 'string') mix = abs(spec);
   else if (spec && typeof spec === 'object') {
     music = abs(spec.music); vo = abs(spec.vo); mix = abs(spec.mix);
   }
-  const isSplit = !!(spec && typeof spec === 'object');
+  const isSplit = !!(spec && typeof spec === 'object' && spec.split !== false);
 
   // 老写法（或分轨但没写全）：从 audio/ 里扫第一个音频文件当"唯一那条轨"
-  if (!music && !vo && !mix) mix = findAudio(task, root);
+  if (fallback && !music && !vo && !mix) mix = findAudio(task, root);
   // 补缺省
   if (!mix && !music && !vo) return { music: null, vo: null, mix: null, analysisSource: null, packaging: null, isSplit, note: '(没有音频)' };
   const analysisSource = music ?? mix ?? vo;
@@ -135,8 +139,7 @@ function readWavMono(file) {
  *   从带人声的混音里测 bpm 会被带偏（beast 实测 136 vs 实际 96）。
  *   没有独立 music 轨时会退回混音，但**明确警告**。
  */
-async function analyzeTaskAudio(task) {
-  const tracks = resolveAudioTracks(task);
+async function analyzeTaskAudio(task, { tracks = resolveAudioTracks(task), analysisFile } = {}) {
   const audioFile = tracks.analysisSource;
   // 返回值从"裸 null / 路径"改成**可判定的结果**（BACKLOG 头部 ④，2026-10-16）：
   // 以前"没做成"只 warn 一句就返回 null，调用方（cmdVideo / ensureAnalysis）拿到 null
@@ -144,7 +147,7 @@ async function analyzeTaskAudio(task) {
   // 现在三种结局各有名字：`no-audio` / `no-ffmpeg` / 成功（file 有值）。
   if (!audioFile) return { file: null, skipped: 'no-audio', message: '任务没有配 audio，没有可分析的轨' };
   const base = audioFile.replace(/\.[^.]+$/, '');
-  const target = path.join(ROOT, 'tasks', task, 'audio', path.basename(base) + '.analysis.json');
+  const target = analysisFile ?? path.join(ROOT, 'tasks', task, 'audio', path.basename(base) + '.analysis.json');
   /**
    * **谱面网格不许被 FFT 覆盖**：`anim music` 写的 analysis 带 `grid.provenance='score'`，
    * 那是"写出来的拍子"；用 `analyze` 重算会把网格换回估计值（实测合成床能偏 4%），
@@ -193,6 +196,7 @@ async function analyzeTaskAudio(task) {
     beats: a.beats, downbeats: a.downbeats, kicks: a.kicks, snares: a.snares, hats: a.hats, sections: a.sections,
   };
   for (const k of envKeys) out[k] = Array.from(a[k], (x) => Math.round(x * 1000) / 1000);
+  mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, JSON.stringify(out));
   const mb = (statSync(target).size / 1048576).toFixed(2);
   log(`✓ 音频分析 ${path.relative(ROOT, target)}  bpm ${out.bpm.toFixed(1)}  ${out.beats.length} 拍  ${out.kicks.length} kick  ${out.snares.length} snare  (${mb} MB, ${((Date.now() - t0) / 1000).toFixed(1)}s)`);

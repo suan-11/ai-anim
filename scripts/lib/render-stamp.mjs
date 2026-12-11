@@ -23,7 +23,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { taskLocalDeps } from './task-deps.mjs';
 
@@ -71,10 +71,42 @@ function walk(dir, accept, out = []) {
   return out;
 }
 
+const hashBuffer = Buffer.allocUnsafe(256 * 1024);
+
+function digestFile(file) {
+  const digest = createHash('sha256');
+  const fd = openSync(file, 'r');
+  try {
+    let bytes;
+    while ((bytes = readSync(fd, hashBuffer, 0, hashBuffer.length, null)) > 0) digest.update(hashBuffer.subarray(0, bytes));
+  } finally {
+    closeSync(fd);
+  }
+  return digest.digest('hex');
+}
+
 /** 一个文件的**内容**哈希（sha256 的前 16 位十六进制；够用：只比"变没变"） */
 export function fileHash(file) {
-  try { return createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16); }
+  try { return digestFile(file).slice(0, 16); }
   catch { return 'missing'; }
+}
+
+/** One render's content hashes. A fresh cache re-reads the file before publication. */
+export function createFileHashCache(hash = fileHash) {
+  const entries = new Map();
+  return (file) => {
+    let stat;
+    try { stat = statSync(file, { bigint: true }); }
+    catch { entries.delete(file); return 'missing'; }
+    if (!stat.isFile()) return 'missing';
+    const key = [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':');
+    const saved = entries.get(file);
+    if (saved?.key === key) return saved.digest;
+    const digest = hash(file);
+    if (digest === 'missing') entries.delete(file);
+    else entries.set(file, { key, digest });
+    return digest;
+  };
 }
 
 /**
@@ -82,24 +114,25 @@ export function fileHash(file) {
  * 逐字节可复现的关键：**排序 + 只写相对路径与内容哈希**，不带 mtime、不带绝对路径。
  * @param {string} root
  * @param {string[]} files
+ * @param {(file: string) => string} [hashFile]
  * @returns {string}
  */
-export function sigOf(root, files) {
+export function sigOf(root, files, hashFile = fileHash) {
   const rows = files
-    .map((f) => path.relative(root, f).split(path.sep).join('/') + ':' + fileHash(f))
+    .map((f) => path.relative(root, f).split(path.sep).join('/') + ':' + hashFile(f))
     .sort();
   return createHash('sha256').update(rows.join('\n')).digest('hex').slice(0, 16);
 }
 
 /** **引擎签名**：`src/**` + `public/**` + `vite.config.mjs`（与 engine-graph 的地基名单同口径） */
-export function engineSig(root) {
+export function engineSig(root, hashFile = fileHash) {
   const files = [];
   for (const d of ENGINE_DIRS) walk(path.join(root, d), SOURCE_EXT, files);
   for (const f of ENGINE_FILES) {
     const p = path.join(root, f);
     if (existsSync(p)) files.push(p);
   }
-  return sigOf(root, files);
+  return sigOf(root, files, hashFile);
 }
 
 /**
@@ -109,13 +142,13 @@ export function engineSig(root) {
  * @param {string} root
  * @param {string} task
  */
-export function taskSig(root, task) {
+export function taskSig(root, task, hashFile = fileHash) {
   const files = walk(path.join(root, 'tasks', task), SOURCE_EXT);
   for (const rel of taskLocalDeps(root, task)) {
     const abs = path.join(root, ...rel.split('/'));
     if (!files.includes(abs)) files.push(abs);
   }
-  return sigOf(root, files);
+  return sigOf(root, files, hashFile);
 }
 
 /** 戳文件路径 */
@@ -138,6 +171,24 @@ export function readStamp(root, task) {
   } catch { return null; }
 }
 
+/** 返回产物与版本戳不匹配的原因。旧戳仍可按记录的路径和大小核对。 */
+export function stampArtifactProblem(root, stamp, selected) {
+  if (!stamp) return null;
+  const recorded = typeof stamp.video === 'string' && stamp.video ? path.resolve(root, stamp.video) : null;
+  const file = selected ?? recorded;
+  if (!file) return '找不到版本戳对应的成片文件';
+  if (recorded && path.relative(recorded, file) !== '') return '当前成片路径与版本戳记录不一致';
+  try {
+    const stats = statSync(file);
+    if (!stats.isFile() || stats.size === 0) return '成片文件不可用';
+    if (Number.isFinite(stamp.files) && stamp.files !== stats.size) return '成片文件大小与版本戳记录不一致';
+    if (stamp.videoHash && digestFile(file) !== stamp.videoHash) return '成片文件内容与版本戳记录不一致';
+  } catch (error) {
+    return error?.code === 'ENOENT' ? '找不到版本戳对应的成片文件' : '无法读取版本戳对应的成片文件';
+  }
+  return null;
+}
+
 /**
  * 写一个任务的戳。
  * @param {string} root
@@ -151,6 +202,11 @@ export function writeStamp(root, task, payload) {
     at: new Date().toISOString(),
     ...payload,
   };
+  if (typeof payload.video === 'string' && payload.video) {
+    const video = path.resolve(root, payload.video);
+    row.files = statSync(video).size;
+    row.videoHash = digestFile(video);
+  }
   writeFileSync(stampPath(root, task), JSON.stringify(row, null, 2) + '\n');
   return row;
 }

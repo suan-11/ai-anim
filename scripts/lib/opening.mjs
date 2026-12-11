@@ -134,19 +134,19 @@ function openingDependencies(root, task) {
 }
 
 /** Content-only guard can be taken before evaluating config or opening a browser. */
-export function openingContentSignature(root, task, { renderer = 'legacy' } = {}) {
+export function openingContentSignature(root, task, { renderer = 'legacy', hashFile = fileHash } = {}) {
   const assets = [...openingDependencies(root, task), ...filesIn(path.join(root, 'public'))];
   const remotion = renderer === 'remotion'
     ? filesIn(path.join(root, 'packages', 'remotion')).filter(f => /[.](tsx?|jsx?|mjs|json|css)$/.test(f)) : [];
-  return hash({ task: taskSig(root, task), engine: engineSig(root), assets: sigOf(root, assets),
-    remotion: sigOf(root, remotion), runtime: sigOf(root, ['package.json', 'package-lock.json'].map(file => path.join(root, file))),
+  return hash({ task: taskSig(root, task, hashFile), engine: engineSig(root, hashFile), assets: sigOf(root, assets, hashFile),
+    remotion: sigOf(root, remotion, hashFile), runtime: sigOf(root, ['package.json', 'package-lock.json'].map(file => path.join(root, file)), hashFile),
     pipeline: sigOf(root, ['scripts/cmd/review.mjs', 'scripts/cmd/video.mjs', 'scripts/lib/opening.mjs',
       'scripts/lib/opening-gate.mjs', 'scripts/lib/opening-evidence.mjs', 'scripts/lib/review-frame.mjs',
       'scripts/lib/render-output.mjs', 'scripts/lib/cli/session.mjs', 'scripts/lib/cli/media.mjs', 'scripts/lib/cli/sources.mjs',
       'scripts/lib/cli/audio.mjs', 'scripts/lib/cli/renderer.mjs', 'scripts/lib/cli/gates.mjs',
       ...(renderer === 'remotion' ? ['scripts/lib/cli/remotion.mjs', 'scripts/lib/cli/remotion-api.mjs'] : []),
-    ].map(file => path.join(root, file))),
-    migrationPolicy: fileHash(path.join(root, 'scripts', 'lib', 'opening-legacy-tasks.json')) });
+    ].map(file => path.join(root, file)), hashFile),
+    migrationPolicy: hashFile(path.join(root, 'scripts', 'lib', 'opening-legacy-tasks.json')) });
 }
 
 /** Bind review to task assets, shared engine, renderer and presentation options. */

@@ -146,6 +146,7 @@ function checkVerdictLine(o = {}) {
  *   step?: string,             // 人话的"哪一步"（默认按 phase 取）
  *   chunk?: { i: number, n: number, range?: string },  // 分块路径才有
  *   reusable?: boolean,        // 分块路径：已渲好的块会被复用（= 重跑真的能只补没渲完的块）
+ *   audioMux?: boolean,        // 只有音频已封装且实际少帧才考虑 AAC 尾部截断
  *   retryable?: boolean,       // 调用方**已判定**能靠重跑恢复（例如纯渲染帧数不足）
  * }} o
  * @returns {{ kind: 'input'|'transient'|'encode'|'stitch'|'scene'|'unknown',
@@ -199,7 +200,7 @@ function decideGateFailure(o) {
   }
   // 调用方**确知**是哪一类时可以直接指定（例如 checkTimestamps 的报错文案里没有上面那些
   // 关键词，但"帧数对、时间戳不齐"在语义上就是拼接这一步的问题）。
-  if (!o?.hint && text && /帧距不齐|首帧 PTS|时间戳/.test(text) && !frameDiff) kind = 'stitch';
+  if (!o?.hint && text && /帧距不齐|PTS|时间戳/.test(text) && !frameDiff) kind = 'stitch';
   if (o?.hint) kind = String(o.hint);
 
   const STEP = {
@@ -221,13 +222,14 @@ function decideGateFailure(o) {
       '        ④ 修完再跑 —— 这一步的结果由文件与参数决定，**不修任何东西的重跑一定是同一个错**。',
     ],
     stitch: [
-      `已知原因（确定性）：拼接 / 封装这一步出错，画面本身没问题（各块都已经单独通过守门）。`,
-      frameDiff && diff != null && Math.abs(diff) <= 60
-        ? `  上面这条「${nGot} ≠ ${nExp}（差 ${diff > 0 ? '+' : ''}${diff}）」是**尾部被切掉**的典型签名：音轨封装用了 -shortest 却没有 -af apad —— AAC 有 priming/padding，音频流的记账时长比视频短几十毫秒，于是视频尾巴被当成"多余"切掉几帧。`
-        : '  先看上面那条 ffprobe 到底差了几帧、差在哪个方向，再对号入座。',
-      '下一步：① 核对封装参数：`-af apad` 与 `-shortest` 必须**成对**出现（apad 让音轨变无限长，-shortest 才会停在视频最后一帧）；',
-      '        ② 核对拼接参数：concat 必须带 `-copyts`（否则帧数对、时间戳不均匀，帧率会变成 60.08 那种）；',
-      '        ③ 改完再跑同一条命令 —— 已渲好的块会跳过，不需要重渲画面。',
+      '已知原因（确定性）：拼接 / 封装验收失败。',
+      ...(frameDiff && diff < 0 && diff >= -60 && o?.audioMux === true
+        ? ['  音轨封装后少了少量帧，检查 -af apad 与 -shortest 是否成对。AAC 的 priming/padding 可能影响封装时长。']
+        : frameDiff && diff > 0
+          ? [`  实际多出 ${diff} 帧，核对片段分配的整数帧区间与拼接清单。`]
+          : ['  核对分段帧数、切缝和时间戳。']),
+      '下一步：核对拼接参数 -copyts 和各块时长，确认时间戳从 0 开始并均匀递增。',
+      ...(o?.reusable === true ? ['  修好后可以复用已验证的块。'] : []),
     ],
     scene: [
       chunkTag
@@ -353,7 +355,7 @@ async function readRenderErrors(page, opts = {}) {
  * 于是 CLI 打印 ✓、成片里却有一段是崩溃卡片。旧行为更糟 —— 整帧暗红，
  * 连"这是崩了"都看不出来（beast 那次 check 三次全绿）。
  */
-function failOnRenderErrors(errs, extra = '') {
+function failOnRenderErrors(errs, extra = '', abort = die) {
   if (!errs || !errs.count) return;
   warn(`\n✗ 有 ${errs.count} 帧渲染时场景抛异常，画面不可用：`);
   for (const line of errs.text.slice(0, 8)) warn('  · ' + line);
@@ -368,7 +370,7 @@ function failOnRenderErrors(errs, extra = '') {
   warn(`          ③ 改代码 —— **不要直接重跑出片**：不修代码的重跑会得到同样的错帧卡片。`);
   if (extra) warn('\n' + extra);
   process.exitCode = 1;
-  die(`场景抛异常，已停止（不产出成片）。`);
+  abort(`场景抛异常，已停止（不产出成片）。`);
 }
 
 /**

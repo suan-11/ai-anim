@@ -370,7 +370,7 @@ if (IS_MAIN) {
     process.exit(process.exitCode ?? 0);
   } catch (err) {
     await closeSession();
-    die(err && err.stack ? err.stack : String(err));
+    die(err?.readable ? err.message : err?.stack ?? String(err));
   }
 }
 

@@ -39,11 +39,13 @@ export type EngineBridgeProps = {
   shutter?: number;
 };
 
-type BridgeState = {
-  engine: any | null;
-  error: string | null;
-  ready: boolean;
-};
+type EngineEntry = { refs: number; engine: any; ready: Promise<any> };
+type BridgeState = { taskMod: any; key: string; lease: { released: boolean }; engine?: any; error?: string; settle?: () => void };
+
+function disposeEngine(engine: any) {
+  try { engine.dispose(); }
+  finally { engine.gl?.ctx?.getExtension('WEBGL_lose_context')?.loseContext(); }
+}
 
 /** Small JSON/FNV fingerprint for render inputs that affect the cached engine. */
 function dataFingerprint(value: unknown): string {
@@ -58,8 +60,7 @@ function dataFingerprint(value: unknown): string {
   return `${text.length}:${(hash >>> 0).toString(16).padStart(8, '0')}`;
 }
 
-/** 全局单例缓存：同一任务在同一页面只建一次引擎（Studio 拖帧不重建）。 */
-const engineCache = new Map<string, { engine: any; refs: number }>();
+const engineCache = new WeakMap<object, Map<string, EngineEntry>>();
 
 export const EngineBridge: React.FC<EngineBridgeProps> = ({
   taskId, allowUnsupported = false, taskMod, narrationData, music, analysis, rhythm, samples = 1, shutter,
@@ -69,40 +70,36 @@ export const EngineBridge: React.FC<EngineBridgeProps> = ({
   const { delayRender, continueRender } = useDelayRender();
   const { isRendering } = useRemotionEnvironment();
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
-  const stateRef = React.useRef<BridgeState>({ engine: null, error: null, ready: false });
-  const [handle] = React.useState(() => delayRender('engine-init'));
+  const [state, setState] = React.useState<BridgeState | null>(null);
 
   // ⚠ 缓存键要覆盖所有初始化期会影响画面的输入；同 taskId 不同旁白/音乐分析/节奏/快门不可串用。
   const cacheKey = React.useMemo(() => [
-    taskId ?? taskMod?.default?.title ?? 'task', `${width}x${height}`, fps,
+    taskId ?? taskMod?.default?.title ?? 'task', `${width}x${height}`, fps, allowUnsupported,
     samples === 'auto' ? 'auto' : 'fixed', `shutter=${shutter ?? 'default'}`,
     `narration=${dataFingerprint(narrationData)}`,
     `analysis=${dataFingerprint(analysis)}`,
     `rhythm=${dataFingerprint(rhythm)}`,
     `music=${dataFingerprint(music)}`,
-  ].join('@'), [taskId, taskMod, width, height, fps, samples, shutter, narrationData, analysis, rhythm, music]);
-  // 引擎就绪状态必须进 React state：ref 变化不触发重渲染，canvas 会一直不挂载（首帧全黑）。
-  const [ready, setReady] = React.useState(false);
-  const [initError, setInitError] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    // delayRender 必须成对释放：init 没跑完就卸载（切 Composition / Studio 改 props）时
-    // 原来会漏掉 continueRender，Remotion 一路等到 120s 超时。
+  ].join('@'), [taskId, taskMod, width, height, fps, allowUnsupported, samples, shutter, narrationData, analysis, rhythm, music]);
+  React.useLayoutEffect(() => {
+    const lease = { released: false };
     let settled = false;
-    const settle = () => { if (!settled) { settled = true; continueRender(handle); } };
+    const handle = delayRender('engine-init');
+    const settle = () => {
+      if (!settled) {
+        settled = true;
+        continueRender(handle);
+      }
+    };
+    let cache = engineCache.get(taskMod);
+    if (!cache) {
+      cache = new Map();
+      engineCache.set(taskMod, cache);
+    }
+    const entries = cache;
     const init = async () => {
+      let engine;
       try {
-        // 命中缓存则复用（Studio 里拖帧 / 重挂载不重建上下文）
-        const cached = engineCache.get(cacheKey);
-        if (cached) {
-          cached.refs++;
-          stateRef.current = { engine: cached.engine, error: null, ready: true };
-          settle();
-          setReady(true);
-          return;
-        }
-
         const { Engine } = await import('@/engine/engine');
         const { makePalette } = await import('@/engine/palette');
         const { resolveStyle } = await import('@/engine/style');
@@ -141,7 +138,7 @@ export const EngineBridge: React.FC<EngineBridgeProps> = ({
 
         const canvas = document.createElement('canvas');
         canvas.width = width; canvas.height = height;
-        const engine = new Engine(canvas, { width, height, scale: 1, fps, palette });
+        engine = new Engine(canvas, { width, height, scale: 1, fps, palette });
         // HUD 默认开（engine.js:133 this.hud=true）——离屏导出必须关，否则画面带调试读数。
         engine.hud = false;
 
@@ -163,53 +160,68 @@ export const EngineBridge: React.FC<EngineBridgeProps> = ({
         if (engine.errors.length) {
           throw new Error('引擎装载错误：' + engine.errors.join('；'));
         }
-        if (cancelled) { engine.dispose(); return; }
+        return engine;
+      } catch (error) {
+        if (engine) disposeEngine(engine);
+        throw error;
+      }
+    };
 
-        engineCache.set(cacheKey, { engine, refs: 1 });
-        stateRef.current = { engine, error: null, ready: true };
+    let entry = entries.get(cacheKey);
+    if (!entry) {
+      const pending: EngineEntry = { refs: 0, engine: null, ready: init() };
+      pending.ready = pending.ready.then(engine => {
+        if (pending.refs === 0) {
+          entries.delete(cacheKey);
+          disposeEngine(engine);
+        } else {
+          pending.engine = engine;
+        }
+        return engine;
+      }, error => {
+        entries.delete(cacheKey);
+        throw error;
+      });
+      entries.set(cacheKey, pending);
+      entry = pending;
+    }
+    const acquired = entry;
+    acquired.refs++;
+    void acquired.ready.then(engine => {
+      if (lease.released) return;
+      setState({ taskMod, key: cacheKey, lease, engine, settle });
+    }, cause => {
+      if (lease.released) return;
+      const error = cause instanceof Error ? cause : new Error(String(cause));
+      if (isRendering) {
+        settled = true;
+        cancelRender(error);
+      } else {
+        setState({ taskMod, key: cacheKey, lease, error: error.message });
         settle();
-        setReady(true);
-      } catch (err: any) {
-        if (!cancelled) {
-          const error = err instanceof Error ? err : new Error(String(err));
-          stateRef.current = { engine: null, error: String(error.message), ready: false };
-          if (isRendering) {
-            settled = true;
-            cancelRender(error);
-            return;
-          }
-          settle();
-          setInitError(String(error.message));
-        }
       }
-    };
-    init();
+    });
     return () => {
-      cancelled = true;
-      // 初始化还没落地就被卸载：这里补释放，并把半成品引擎收掉。
+      lease.released = true;
       settle();
-      const cached = engineCache.get(cacheKey);
-      if (cached) {
-        cached.refs--;
-        if (cached.refs <= 0) {
-          cached.engine.dispose();
-          const gl = cached.engine.gl?.ctx;
-          gl?.getExtension('WEBGL_lose_context')?.loseContext();
-          engineCache.delete(cacheKey);
-        }
+      acquired.refs--;
+      if (acquired.refs === 0 && acquired.engine) {
+        entries.delete(cacheKey);
+        disposeEngine(acquired.engine);
       }
     };
+    // The key covers initialization inputs. The task module also identifies its cache.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cacheKey]);
+  }, [taskMod, cacheKey]);
+
+  const current = state && !state.lease.released && state.taskMod === taskMod && state.key === cacheKey ? state : null;
 
   // 每帧绘制：t = frame / fps，纯函数求值。
-  // ⚠ 依赖里必须有 ready：canvas 在就绪后才挂载，首帧绘制要等它出现。
   React.useEffect(() => {
-    const st = stateRef.current;
     const cv = canvasRef.current;
-    if (!ready || !st.engine || !cv) return;
+    const engine = current?.engine;
+    if (!current || !engine || !cv || current.lease.released) return;
     const t = frame / fps;
-    const engine = st.engine;
     const prevErrors = engine.renderErrors?.length ?? 0;
     engine.render(t, { samples, shutter, seeked: true, preview: false });
     if ((engine.renderErrors?.length ?? 0) > prevErrors) {
@@ -227,12 +239,13 @@ export const EngineBridge: React.FC<EngineBridgeProps> = ({
       img.data.set(buf.subarray(src, src + row), y * row);
     }
     ctx.putImageData(img, 0, 0);
-  }, [frame, fps, width, height, samples, shutter, ready]);
+    current.settle?.();
+  }, [frame, fps, width, height, samples, shutter, current]);
 
-  if (initError) {
+  if (current?.error) {
     return (
       <AbsoluteFill style={{ background: '#200', color: '#f88', justifyContent: 'center', alignItems: 'center', fontFamily: 'monospace', fontSize: 24, padding: 40 }}>
-        EngineBridge 初始化失败：{initError}
+        EngineBridge 初始化失败：{current.error}
       </AbsoluteFill>
     );
   }
