@@ -8,21 +8,21 @@
 ## 一、总量
 
 ```
-273 个提交 · 1300 个文件 · +196,094 / −10,219 行
-基线 237e985　当前 971fd60 fix: PR #18/#19 合并后审查修复（并行报错/分块告警/AGENTS 与文档清理）
+276 个提交 · 1306 个文件 · +196,880 / −10,280 行
+基线 237e985　当前 c1342d6 fix(docs): AGENTS.md §9 改动清单统计改指生成物活读数
 ```
 
 | 目录 | 文件 | 新增行 | 删除行 |
 |---|---:|---:|---:|
 | tasks | 676 | 111,803 | 360 |
-| tools | 191 | 20,454 | 322 |
-| scripts | 114 | 17,709 | 7,325 |
+| tools | 196 | 21,003 | 382 |
+| scripts | 114 | 17,716 | 7,325 |
 | assets | 26 | 16,850 | 0 |
-| docs | 126 | 10,785 | 794 |
+| docs | 127 | 11,009 | 794 |
 | src | 87 | 9,806 | 553 |
-| (root) | 8 | 3,775 | 863 |
+| (root) | 8 | 3,780 | 864 |
 | packages | 47 | 3,028 | 0 |
-| skills | 20 | 1,752 | 0 |
+| skills | 20 | 1,753 | 0 |
 | .github | 2 | 114 | 0 |
 | .githooks | 1 | 16 | 0 |
 | public | 2 | 2 | 2 |
@@ -31,6 +31,9 @@
 
 | 提交 | 日期 | 内容 |
 |---|---|---|
+| c1342d6 | 2026-12-11 | fix(docs): AGENTS.md §9 改动清单统计改指生成物活读数 |
+| 8cbf578 | 2026-12-11 | feat(tools): AI 向 prose 审计落地 —— 统一铁律扫描 / Remotion 红线门 / 命令存在性门 |
+| 4d68ab6 | 2026-12-11 | docs(generated): 更新 CHANGES-vs-upstream.md |
 | 971fd60 | 2026-12-11 | fix: PR #18/#19 合并后审查修复（并行报错/分块告警/AGENTS 与文档清理） |
 | f7d932c | 2026-12-10 | fix: align clip audio and verify media on the exported frame grid |
 | 38d74f8 | 2026-12-10 | test: isolate render-lock fixtures from host PIDs |
