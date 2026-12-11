@@ -1,7 +1,7 @@
 /**
  * NekoClicker 介绍片 · 有声版（33.6s）。
  *
- * 时间源换成了**旁白**（docs/NARRATION.md §6.5）：每段 `dur` 取 `audio/timing.json` 的 `slot`，
+ * 时间源换成了**旁白**（docs/spec/NARRATION.md §6.5）：每段 `dur` 取 `audio/timing.json` 的 `slot`，
  * 所以改一句词 → 重跑 `say` → 段长自己变；画面模板不用动。
  *
  * 三层音频：

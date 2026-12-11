@@ -11,7 +11,7 @@
  * 站点事实（2026-10 实测）：分类页里每条曲目带 data-id / data-duration / data-track；
  * 音频是同域静态文件；首页 FAQ 写明免费、可商用、无需署名。
  * ⚠ 页脚有匿名配额「Downloads left today Sounds 5/5 · Music 5/5」—— 所以默认 --max 5、--gap 800，
- *   宁可多跑几次，也不去顶站点限额（docs/RULES.md S3）。
+ *   宁可多跑几次，也不去顶站点限额（docs/workflow/RULES.md S3）。
  *
  * 索引（catalog）只存**元数据**，不含音频，可以放心进仓库；
  * 下下来的 mp3 连同 sfx.manifest.json 一起落在 --dir 目录（出处 + 许可 + sha1 都记着）。

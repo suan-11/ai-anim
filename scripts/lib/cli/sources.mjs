@@ -7,7 +7,7 @@ import { isGlobalSource } from "../engine-graph.mjs";
 /* ------------------------------------------------------------------ 分块复用指纹 */
 
 /**
- * 分块的**渲染参数指纹**（`docs/history/IMPROVEMENTS-1-3.md` P1-1）。
+ * 分块的**渲染参数指纹**（`docs/archives/history/IMPROVEMENTS-1-3.md` P1-1）。
  *
  * 为什么必须要有：`out/<任务>/<任务>.parts/` 里的分块只按时间区间命名，
  * 复用时不看任何参数。于是做了 x264 vs NVENC 对照实验时，第二次运行**秒完成**

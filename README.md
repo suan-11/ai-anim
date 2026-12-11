@@ -2,7 +2,7 @@
 
 ![写代码，就是做动画](docs/images/demo-title.webp)
 
-**写代码就是做动画。它不是一个剪辑软件，也不是一个扩散模型 —— 画面是代码算出来的。** 没有图片素材、没有视频素材：每一个像素都由 WebGL2 着色器与几何实时算出来。导出时用无头 Chrome 逐帧渲染，ffmpeg 编码成 mp4。
+**写代码就是做动画。它不是一个剪辑软件，也不是一个扩散模型 —— 画面是代码算出来的。** 默认不需要图片或视频素材：画面由 WebGL2 着色器与几何实时算出来；需要时，真 logo、截图、照片和视频帧序列也可以作为图层使用。导出时用无头 Chrome 逐帧渲染，ffmpeg 编码成 mp4。
 
 这个项目是**为 AI agent 设计**的：`AGENTS.md` 是写给模型看的操作契约，它能自己读代码、渲染、看图、改，直到片子对为止。
 
@@ -22,7 +22,7 @@
 
 | 需要什么 | 为什么 | 怎么确认 |
 |---|---|---|
-| **Node ≥ 20.10** | 引擎与 CLI 都跑在 Node 上 | `node --version` |
+| **Node ≥ 22.13** | 引擎与 CLI 都跑在 Node 上 | `node --version` |
 | **Google Chrome（官方版）** | ⚠ **必装**。`playwright-core` **不会**替你下载浏览器 —— 代码走的是 `channel: 'chrome'`，用的是**你系统里装好的官方 Chrome**。没装就是一句 "Chromium distribution 'chrome' is not found" | 打开 `chrome://version` 能看到版本号即可 |
 | **ffmpeg 与 ffprobe** | 编码成片与核对产物。**两个都要，且都要在 PATH 里** | `ffmpeg -version` 和 `ffprobe -version` 都能打印 |
 | **可用的 GPU / WebGL2** | 无头 Chrome 需要真的 WebGL2 环境；纯软件渲染（SwiftShader）会极慢甚至直接跑不起来 | `node scripts/anim.mjs gpu demo` 打印 GPU 信息（`gpu` 要求带上一个任务名） |
@@ -70,7 +70,7 @@ npm run studio                                   # 同 npm run dev
 
 已登记任务（`example-config-only` / `nekohome-intro-ja` / `paperfold` / `world-execute-me` 及 `anim new` 新建任务）默认走 Remotion（覆盖 `still`/`shot`/`video`/`check`/`review`/`verify`/`qa`），未登记旧任务走旧引擎；可用 `--renderer legacy` 显式切回。
 Remotion 产物带 `.remotion` 后缀，草稿和截段另有文件名；成片自动封装 mix 音轨。
-`--segments` 分块避开交叠转场窗，中断重跑复用已渲块。 [迁移进度与复跑命令](docs/HANDOVER-remotion.md)
+`--segments` 分块避开交叠转场窗，中断重跑复用已渲块。 [迁移进度与复跑命令](docs/status/HANDOVER-remotion.md)
 
 ```sh
 node scripts/anim.mjs still example-config-only -t 5
@@ -84,7 +84,7 @@ node scripts/anim.mjs qa paperfold --expect-fps 24 --audio required --strict
 
 > ⚠ **坑**：如果这个音频缺失，`anim video beat` 会**静默地**产出一个**没有声音的 mp4 并且退出码是 0**（`findAudio()` 找不到文件就当作"这个任务没有音频"，`withAudio` 变 false，不报错）。成片出来发现没声音，先去看 `tasks/<任务>/audio/` 里到底有没有文件。
 
-**依赖**：第一次会给 `playwright-core`、`vite` 和 `three` 装包 —— 其中 `three` 只有写 **Three.js 镜头**（第 3 种 3D：真网格，见 `docs/THREE.md`）时才用得到，而且是动态 import：不用它的任务不会被它拖进模块图。画面本身仍然是**代码算出来的**（没有图片素材、没有视频素材、没有扩散模型），3D 几何也全部是程序化生成的。
+**依赖**：第一次 `npm install` 会安装根目录依赖（如 `playwright-core`、`vite`、`three`）以及 `packages/*` 工作区（含 Remotion）的依赖 —— 其中 `three` 只有写 **Three.js 镜头**（第 3 种 3D：真网格，见 `docs/guides/THREE.md`）时才用得到，而且是动态 import：不用它的任务不会被它拖进模块图。画面本身仍然是**代码算出来的**（没有图片素材、没有视频素材、没有扩散模型），3D 几何也全部是程序化生成的。
 
 ---
 
@@ -97,7 +97,7 @@ node scripts/anim.mjs qa paperfold --expect-fps 24 --audio required --strict
 | [`tasks/demo/`](tasks/demo/) | **最小 hello-world**：16 秒、无音频，一支小片子该有的东西全在里面 —— 逐字入场、矢量线段、GLSL 背景、图表、甩镜转场、后处理 |
 | [`tasks/beat/`](tasks/beat/) | **音乐驱动**：镜头长度全部按拍号写（`dur: { beat: 24 }`），画面踩在拍上；波形、同心圆、频谱网格三种音频可视化 |
 | [`tasks/example-config-only/`](tasks/example-config-only/) | **零代码出片**：整个任务目录**只有 `task.config.mjs` 一个文件**，没有 `scenes/`、没有一行 `import` —— 时间线里直接写镜头模板 |
-| [`tasks/_style-sampler/`](tasks/_style-sampler/) | **风格采样器**：同一段时间线，五套风格。`node scripts/anim.mjs still _style-sampler -t 1.8,6,9.6 --style paper` —— 换一行就换一张脸（[`docs/STYLE.md`](docs/STYLE.md)） |
+| [`tasks/_style-sampler/`](tasks/_style-sampler/) | **风格采样器**：同一段时间线，五套风格。`node scripts/anim.mjs still _style-sampler -t 1.8,6,9.6 --style paper` —— 换一行就换一张脸（[`docs/spec/STYLE.md`](docs/spec/STYLE.md)） |
 | [`tasks/_calib/`](tasks/_calib/) | **标定夹具**：色彩空间、`xform`、`post.center`、任务自带字体、4K 核对的量具；它不是片子，是一把尺子 |
 | [`tasks/_three-lab/`](tasks/_three-lab/) | **Three.js 真网格沙盒**：同一个盒子换三种画法（Three.js 实体 / 引擎自己画 / 80 个实例化单元），全片一层背景、一台摄影机 |
 | [`tasks/_three-calib/`](tasks/_three-calib/) | **Three.js 桥的标定量具**：证明 Three.js 渲出的画面原样、正着、以正确的颜色进了引擎的合成器（判据是量出来的：`node tools/probe-three.mjs`） |
@@ -170,8 +170,8 @@ node scripts/anim.mjs analyze 我的片子      # 分析拍子/小节/段落/包
 |---|---|
 | `anim.mjs tasks` | 列出所有任务 |
 | `anim.mjs shots [名字]` | 列出镜头模板（A 档镜头库 `src/shots/`）与参数 |
-| `anim.mjs styles` | 列出**风格包**（`src/style/`）：一行 `style: 'paper'` 换掉整片观感（`docs/STYLE.md`） |
-| `anim.mjs subs [任务]` | 从旁白表导出 `.srt` / `.ass`（给平台上传；每行 ≤16 字，`docs/CAPTIONS.md`） |
+| `anim.mjs styles` | 列出**风格包**（`src/style/`）：一行 `style: 'paper'` 换掉整片观感（`docs/spec/STYLE.md`） |
+| `anim.mjs subs [任务]` | 从旁白表导出 `.srt` / `.ass`（给平台上传；每行 ≤16 字，`docs/spec/CAPTIONS.md`） |
 | `anim.mjs new <名>` | 新建任务骨架 |
 | `anim.mjs check [任务]` | 静态检查 + 逐段试渲染 + 亮度统计（**改完先跑这个**） |
 | `anim.mjs still <任务> -t 1,2.5` | 出单帧 PNG（看图的主要手段） |
@@ -182,7 +182,7 @@ node scripts/anim.mjs analyze 我的片子      # 分析拍子/小节/段落/包
 | `anim.mjs perf <任务>` | 性能测量（每帧毫秒 / 子帧分布） |
 | `anim.mjs gpu <任务>` | 打印 WebGL 诊断信息（渲染器 / 厂商 / 是否支持浮点 RT） |
 | `anim.mjs analyze <任务>` | 音频分析（生成 `audio/*.analysis.json`） |
-| `anim.mjs say / mix <任务>` | 旁白合成与混音（只有口播片用得到，见 `docs/NARRATION.md`） |
+| `anim.mjs say / mix <任务>` | 旁白合成与混音（只有口播片用得到，见 `docs/spec/NARRATION.md`） |
 
 常用参数：`--only a,b`（只加载指定段，快且隔离错误）、`--samples N|auto`、`--shutter 0.2`、`--scale 2`（真 4K）、`--segments 8`（分块渲染，断了能续）、`--crf`、`--preset`、`--gpu high`。
 
@@ -199,7 +199,7 @@ node scripts/anim.mjs analyze 我的片子      # 分析拍子/小节/段落/包
 - **时间线**：`seq` / `cut` / `par` / `at`，支持按拍号定位、重叠转场、每段独立后处理参数
 - **确定性**：`rng(seed)`、`hash`、`frameIdx`；`check` 会静态拦截 `Math.random` / `Date.now` 这类写法
 
-详细 API 见 `docs/ENGINE.md`，常见效果的做法见 `docs/COOKBOOK.md`。
+详细 API 见 `docs/spec/ENGINE.md`，常见效果的做法见 `docs/guides/COOKBOOK.md`。
 
 ## 要写多少代码？
 
@@ -220,8 +220,8 @@ node scripts/anim.mjs analyze 我的片子      # 分析拍子/小节/段落/包
   };
   ```
 
-  节点上的时间线字段与模板参数判定见 `docs/CONFIG-ONLY.md`（字段清单以该文档为准）；**参数名写错会抛错并列出可用参数**（不静默忽略）。`dur` 不写 = 4 秒，`dur: { beat: n }` / `{ bar: n }` / `{ vo: 'line-id' }` 都行，`id` 不写 = 模板自己的默认段名。
-  教程见 `docs/CONFIG-ONLY.md`，可以照抄的完整示例是 `tasks/example-config-only/`。
+  节点上的时间线字段与模板参数判定见 `docs/guides/CONFIG-ONLY.md`（字段清单以该文档为准）；**参数名写错会抛错并列出可用参数**（不静默忽略）。`dur` 不写 = 4 秒，`dur: { beat: n }` / `{ bar: n }` / `{ vo: 'line-id' }` 都行，`id` 不写 = 模板自己的默认段名。
+  教程见 `docs/guides/CONFIG-ONLY.md`，可以照抄的完整示例是 `tasks/example-config-only/`。
 
   ```sh
   node scripts/anim.mjs shots                   # 查看当前模板清单、参数与默认值
@@ -258,14 +258,14 @@ node scripts/anim.mjs analyze 我的片子      # 分析拍子/小节/段落/包
 
 ```
 AGENTS.md          给 AI agent 的操作契约（最重要的一份文档）
-docs/ENGINE.md     引擎规格参考
-docs/COOKBOOK.md   常见效果做法手册
-docs/CONFIG-ONLY.md 零代码出片：只写 task.config.mjs 的教程（B 档）
-docs/NARRATION.md  旁白/口播那一层（A/B/C 三档都已落地）
-docs/THREE.md      第 3 种 3D：Three.js 真网格镜头
-docs/STYLE.md      风格包：一行 style 换掉整片观感
-docs/BACKLOG.md    还没做的事 / 待你拍板（**唯一的待办清单**）
-docs/history/      归档：已完成的改进记录与交接单（索引见 docs/history/README.md）
+docs/spec/ENGINE.md     引擎规格参考
+docs/guides/COOKBOOK.md   常见效果做法手册
+docs/guides/CONFIG-ONLY.md 零代码出片：只写 task.config.mjs 的教程（B 档）
+docs/spec/NARRATION.md  旁白/口播那一层（A/B/C 三档都已落地）
+docs/guides/THREE.md      第 3 种 3D：Three.js 真网格镜头
+docs/spec/STYLE.md      风格包：一行 style 换掉整片观感
+docs/status/BACKLOG.md    还没做的事 / 待你拍板（**唯一的待办清单**）
+docs/archives/history/      归档：已完成的改进记录与交接单（索引见 docs/archives/history/README.md）
 src/core/          引擎
 src/kit/           引擎自带的镜头工具（makeShot / 排版 / 版面元件 / 共享背景）
 src/shots/         A 档镜头库：title / chart / kinetic / whip / outro / wave / pulse / grid

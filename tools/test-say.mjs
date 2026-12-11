@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * `anim say` / `anim mix` 的离线回归（`docs/NARRATION.md` B 档）。
+ * `anim say` / `anim mix` 的离线回归（`docs/spec/NARRATION.md` B 档）。
  *
  *   node tools/test-say.mjs
  *
@@ -15,12 +15,12 @@
  *   ⑥ 词级时间戳：驱动给了就用真的；驱动不给就标成近似（**不许静默**）
  *   ⑦ 产物：timing.json / timing.mjs / narration.json 三张表一致
  *   ⑧ `anim mix`：旁白摆位正确、时长 = 片子时长、空档处音乐在响
- *   ⑨ **标点对齐的判据**（`docs/BACKLOG.md` 1-2）：驱动不报标点 = 正常，**不报警**；
+ *   ⑨ **标点对齐的判据**（`docs/status/BACKLOG.md` 1-2）：驱动不报标点 = 正常，**不报警**；
  *      排除标点后仍对不上（漏了实义字符）才报警 —— 两种情形都要**保住真时间戳**
- *   ⑩ **批量容错**（`docs/BACKLOG.md` 1-6）：中间某句反复失败 ⇒ 其余句子照样合成完、
+ *   ⑩ **批量容错**（`docs/status/BACKLOG.md` 1-6）：中间某句反复失败 ⇒ 其余句子照样合成完、
  *      收尾统一报告"哪几句失败"、退出码非 0、**不写表**；整批跑完后的统一补跑能把句子救回来；
  *      而且"0 字节 / 0 时长"绝不许当成"成功合成了一句空话"混进时长表
- *   ⑪ **词锚定时间线**（`docs/BACKLOG.md` 1-17，`scripts/lib/narration-anchors.mjs`）：
+ *   ⑪ **词锚定时间线**（`docs/status/BACKLOG.md` 1-17，`scripts/lib/narration-anchors.mjs`）：
  *      ① 正常锚定解出的 cue 与手算一致（stub 时长可算，词表是逐字符的确定值）；
  *      ② 词名写错 → 抛错且错误信息**列出该句所有可用词**；③ 被锚句是 approx → 降级 + degraded 有记录；
  *      ④ 每段 >3 锚 → 抛错；⑤ 左右亲和三种取向（'left' / 'right' / 对半）的边界值；⑥ on 锚第 i-2 句（跨句锚）。
@@ -124,7 +124,7 @@ export default {
   rmSync(wav, { force: true });
 }
 
-/* ── 批量容错的夹具（`docs/BACKLOG.md` 1-6） ── */
+/* ── 批量容错的夹具（`docs/status/BACKLOG.md` 1-6） ── */
 
 /**
  * 建一个"4 句一段"的独立夹具任务，用它验"失败也继续、最后统一补跑"。

@@ -18,7 +18,7 @@ import { attentionStrictExitCode } from "../lib/attention-rhythm.mjs";
  *   node scripts/anim.mjs rhythm <任务> --step 0.25  # 更细的采样
  *   node scripts/anim.mjs rhythm <任务> --strict    # 死静占比 <25% 或最长静段 <1s 时退出码 1
  *
- * 判据出处（【外部经验值】，docs/REFERENCE-onetake.md §3）：死静帧 ≥25% 且最长静段 ≥1s
+ * 判据出处（【外部经验值】，docs/reference/REFERENCE-onetake.md §3）：死静帧 ≥25% 且最长静段 ≥1s
  * ——「停顿才让动作落得下来」；**rest 必须真空静**（慢推/drift 在量具眼里永远不静，
  * clearing 假红的教训 —— 夹具 tasks/_carry-lab 的 rhythm 段就是这条判据的标定样本：
  * 静 0.5 → burst 1.0 → 静 0.8，应量出 stillRatio ≈ 0.57、最长静段 0.8s…）。
@@ -106,7 +106,7 @@ async function cmdRhythm() {
     for (let t = 0; t < dur; t += step) times.push(Math.min(t, dur - 0.01));
     if (times.length < 2) { log('片子太短（<2 个采样步），没有静/动可言。'); return; }
 
-    log(`静/动分段：${times.length} 帧 × ${step}s 步长（判据 docs/REFERENCE-onetake.md §3）`);
+    log(`静/动分段：${times.length} 帧 × ${step}s 步长（判据 docs/reference/REFERENCE-onetake.md §3）`);
     // 页面侧：逐帧渲 → 与前一帧差分（>6/255 的像素占比）。samples=1：静止判定不需要运动模糊。
     const steps = await getSession().page.evaluate(async ({ times }) => {
       const api = /** @type {any} */ (window).__anim;

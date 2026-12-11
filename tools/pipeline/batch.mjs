@@ -31,7 +31,7 @@ const H3_WEIGHTS = {
   lora: 'minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors',
 };
 
-/** 抽帧工具（引擎不播 mp4，视频必须先摊成 PNG 序列，见 docs/ENGINE.md §7.5） */
+/** 抽帧工具（引擎不播 mp4，视频必须先摊成 PNG 序列，见 docs/spec/ENGINE.md §7.5） */
 const FRAMES_TOOL = path.join(ROOT, 'tools', 'video-frames.mjs');
 
 const IMAGE_TIMEOUT = 900e3;

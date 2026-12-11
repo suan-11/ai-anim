@@ -19,15 +19,15 @@ node scripts/anim.mjs video demo       # 出成片（先用 --draft 审节奏，
 
 ## 做一支新片子（四步两停）
 
-**`check` 绿 ≠ 做完；按评分表过线才算。** 手艺标准见 `docs/CRAFT.md`，正反标杆见 `docs/BAR.md`：
+**`check` 绿 ≠ 做完；按评分表过线才算。** 手艺标准见 `docs/workflow/CRAFT.md`，正反标杆见 `docs/workflow/BAR.md`：
 
 1. **定分镜**：写 `tasks/<任务>/brief.mjs`，跑 `node scripts/anim.mjs brief <任务>` 全绿。
-2. **风格帧 🛑**：只手写 **3 个关键段**（`hook` / `mechanism` / `close`）到成片质量；跑 `anim review <任务> --only …`，单 CLI 派同档只读审查者（`Model: "inherit"`）按 `docs/CRAFT-RUBRIC.md` 与 `docs/OPENING.md` 评分过线，多 CLI 按 `docs/INDEPENDENT-REVIEW.md` 外部盲看过线，**停下等用户看这 3 帧**。
+2. **风格帧 🛑**：只手写 **3 个关键段**（`hook` / `mechanism` / `close`）到成片质量；跑 `anim review <任务> --only …`，单 CLI 派同档只读审查者（`Model: "inherit"`）按 `docs/workflow/CRAFT-RUBRIC.md` 与 `docs/workflow/OPENING.md` 评分过线，多 CLI 按 `docs/workflow/INDEPENDENT-REVIEW.md` 外部盲看过线，**停下等用户看这 3 帧**。
 3. **补全片 🛑**：用户点头后做其余段，跑 `anim review`（及 `--draft` 候选），手艺、开头与叙事四问均过线（最多 3 轮）→ `--draft` 交用户。
 4. **定稿**：用户确认后去掉 `--draft` 全渲染。
 
 模板参数与默认值：`node scripts/anim.mjs shots [名字]`（唯一权威）。
-手写场景：`export default { id, setup(ctx), render(ctx) }`，或 `makeShot(id, { setup, draw })`，见 `docs/ENGINE.md` §3。
+手写场景：`export default { id, setup(ctx), render(ctx) }`，或 `makeShot(id, { setup, draw })`，见 `docs/spec/ENGINE.md` §3。
 
 ### 渲染器边界与 Remotion 红线
 
@@ -72,7 +72,7 @@ node tools/lint-event-density.mjs <任务>        # 每一秒都有东西看
 node tools/lint-narration-dup.mjs <任务>        # 画面文字不要复述旁白
 node tools/lint-fabricated-numbers.mjs <任务>   # 画面上每个数字都要有出处
 
-# L2：二元硬门 + 独立手艺/开头/叙事评审（docs/CRAFT-RUBRIC.md + docs/OPENING.md）
+# L2：二元硬门 + 独立手艺/开头/叙事评审（docs/workflow/CRAFT-RUBRIC.md + docs/workflow/OPENING.md）
 node scripts/anim.mjs review <任务>             # 生成评审包 + lint-craft + 空白评分表
 ```
 

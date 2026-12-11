@@ -284,7 +284,7 @@ function audioMuxArgs(stitched, audioFile, from, out) {
 /**
  * 时间戳守门：帧距与首帧 PTS 是否严格。
  *
- * 为什么帧数对了还要看这个（`docs/history/IMPROVEMENTS-1-3.md` P2-1）：拼接如果走了
+ * 为什么帧数对了还要看这个（`docs/archives/history/IMPROVEMENTS-1-3.md` P2-1）：拼接如果走了
  * "先转 MPEG-TS 再拼"，帧数可以是 720、`r_frame_rate` 也写 60，
  * 但 `avg_frame_rate` 变成 43200/719 ≈ 60.08、duration 11.983 —— 帧在时间轴上
  * 不是均匀铺开的（接缝处有半帧级空隙）。这种片子**帧数没错、能播、但节奏是歪的**，

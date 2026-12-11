@@ -16,7 +16,7 @@ function findAudio(task, root = ROOT) {
 /* ------------------------------------------------------------------ 音频分轨 */
 
 /**
- * 把 `task.audio` 解析成**分轨**（`docs/history/IMPROVEMENTS-1-3.md` P1-4）。
+ * 把 `task.audio` 解析成**分轨**（`docs/archives/history/IMPROVEMENTS-1-3.md` P1-4）。
  *
  * 为什么需要：做带旁白的片子时，交给引擎的只有**一条混音轨**（旁白 + 配乐）。
  * 于是 `analyze` 从混音里测 bpm —— **会被人声带偏**：beast 那轮实测出 136bpm，
@@ -166,7 +166,7 @@ async function analyzeTaskAudio(task) {
   log(`  ${tracks.note}`);
   if (!tracks.music && tracks.analysisSource !== tracks.packaging) {
     warn(`  ⚠ 节拍是从人声轨/混音里测的，` +
-      `\`f.beat\` 可能不准（这正是 docs/history/IMPROVEMENTS-1-3.md P1-4 那个坑）。`);
+      `\`f.beat\` 可能不准（这正是 docs/archives/history/IMPROVEMENTS-1-3.md P1-4 那个坑）。`);
   }
 
   if (!(await checkFfmpeg())) {

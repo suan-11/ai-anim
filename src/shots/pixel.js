@@ -348,7 +348,7 @@ pixelShot.meta = {
 };
 
 /**
- * 声明式 spec（docs/ENGINE.md §14.9）。
+ * 声明式 spec（docs/spec/ENGINE.md §14.9）。
  *
  * requires: [] —— 只读 f.t / f.lt / 参数与 `ctx.P`；背景由本段自己的 Pass + `lines` 铺满。
  * outputs.visual = 'full-frame' —— 整帧覆盖（背景 Pass 打底 + 天空/地面/边框铺满）。

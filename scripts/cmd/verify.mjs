@@ -177,8 +177,8 @@ async function cmdVerify(opts = {}) {
         `  · 分段拼接错位（某一块接到了错误的位置）—— 删掉 out/${task}/*.parts 重渲\n` +
         `  · 成片不是 --samples 1 渲的（运动模糊的子帧数不同，画面本来就该不一样）：\n` +
         `    用同样的 --samples 重渲，或给 verify 传 --samples auto\n` +
-        `  · 色彩空间不一致（整体偏亮/偏暗 → mean 明显变大；见 docs/ENGINE.md §2.3）\n` +
-        `  · 跨会话不确定性（同一时刻从不同起点开渲差一点）—— 见 docs/PERF.md 与本文件 §11.9`,
+        `  · 色彩空间不一致（整体偏亮/偏暗 → mean 明显变大；见 docs/spec/ENGINE.md §2.3）\n` +
+        `  · 跨会话不确定性（同一时刻从不同起点开渲差一点）—— 见 docs/reference/PERF.md 与本文件 §11.9`,
       );
       process.exitCode = 1;
     } else log(`\n✓ ${times.length} 个时刻（按帧号对齐）全部与重新渲染的结果一致（成片可信）`);

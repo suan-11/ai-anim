@@ -8,7 +8,7 @@
  * 为什么这份测试值得存在：风格系统管的是**每一支片子的观感**，
  * 需要守住默认值解析、合并优先级、字体/色板完整性、防默认参数污染与字幕带约束。
  *
- * 另外还钉住字幕层的两条语义（`docs/CAPTIONS.md`）：
+ * 另外还钉住字幕层的两条语义（`docs/spec/CAPTIONS.md`）：
  *   · 默认**关**（`resolveCaptionStyle(null, null) === false`）—— 没写 `captions` 不擅自开字幕；
  *   · 字幕带落在 `style.grid.captionBand` 里，且 x 只占中间那一段（不是整幅宽度）。
  */

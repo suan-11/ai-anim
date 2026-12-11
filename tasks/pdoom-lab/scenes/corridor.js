@@ -1,6 +1,6 @@
 // 验证片 · 第 1 段「石柱走廊」—— **真 raymarch**（pdoom 三种 3D 里的第 ② 种）。
 //
-// 这一段的来历值得记一笔（`docs/STATUS.md` §13.4）：第一版就是 raymarch，但整屏白，
+// 这一段的来历值得记一笔（`docs/status/STATUS.md` §13.4）：第一版就是 raymarch，但整屏白，
 // 于是临时换成"投影线段批"绕过去了。第五轮把 raymarch 通电之后改了回来 ——
 // 根因不在 raymarch 内核，而在**相机 uniform 的字段名**：`camera3()` 给的是
 // `{pos,right,up,fwd,focal}`，shader 要的是 `{camPos,camR,camU,camF,focal}`，

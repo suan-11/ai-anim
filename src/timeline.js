@@ -40,7 +40,7 @@
  *   - `id` 不写就用模板自己的默认段名；
  *   - `dur` 不写 = 4 秒（与 `cut(scene)` 一致）；
  *   - 一条时间线里不要混"配置档节点"和**已经展开好的**段（带 start/end 的那种）。
- *   —— 展开发生在 `build()` 里，由 `src/tasks.js` 负责选路；见 `docs/CONFIG-ONLY.md`。
+ *   —— 展开发生在 `build()` 里，由 `src/tasks.js` 负责选路；见 `docs/guides/CONFIG-ONLY.md`。
  */
 
 import { shot } from './shots/index.js';
@@ -58,10 +58,10 @@ export function isConfigNode(node) {
 const TIMELINE_KEYS = new Set([
   'type', 'id', 'dur', 'at', 'overlap', 'params', 'post', 'maxSamples',
   'handlesTransition', 'note', 'world', 'worldPass',
-  // 主体声明（版面守门，docs/LAYOUT.md）：配置档节点上也写得了 ——
+  // 主体声明（版面守门，docs/spec/LAYOUT.md）：配置档节点上也写得了 ——
   // 不加进这张表它就会被当成模板参数，"参数名拼错"抛出去（正是这张表存在的理由）。
   'focus',
-  // 连贯声明（carry 审计，BACKLOG 1-34 / docs/REFERENCE-onetake.md §2.3①）：
+  // 连贯声明（carry 审计，BACKLOG 1-34 / docs/reference/REFERENCE-onetake.md §2.3①）：
   // 取值 morph = 跨元素合成的衔接（量具判 bare、但对观众成立）、
   // anchor = 刻意锚定、any = 交给量具（不豁免不预设）。
   'carry',
@@ -73,7 +73,7 @@ const TIMELINE_KEYS = new Set([
   // 配置档节点上也能写 —— 不加进这张表它会被当成模板参数。
   // ⚠ 注释里别写带单引号的词：tools/lint-doc-facts.mjs 用单引号提取器解析这张表。
   'transitionOpts',
-  // 反 PPT 约束（docs/ANTI-PPT.md）：本镜的世界**变了什么** ——
+  // 反 PPT 约束（docs/workflow/ANTI-PPT.md）：本镜的世界**变了什么** ——
   // { from: [起点对象], to: [终点对象], diff: [变化方向] }，diff 只写 opacity / scale 不算状态差。
   // ⚠ 这条注释里**不能出现单引号词**：tools/lint-doc-facts.mjs 会把它们当成键名。
   'state',
@@ -86,7 +86,7 @@ const TIMELINE_KEYS = new Set([
  *
  * 模板参数 = 节点上除时间线字段以外的**所有**键（也可以显式写在 `params` 里，它优先）。
  * 键名写错会**抛错**：`{ type: 'chart', value: […] }`（少个 s）→ 指名"没有参数 value"，
- * 而不是静默吃默认值画出一张看起来正常的图（`docs/history/IMPROVEMENTS-1-3.md` 那类 bug 的通用解法）。
+ * 而不是静默吃默认值画出一张看起来正常的图（`docs/archives/history/IMPROVEMENTS-1-3.md` 那类 bug 的通用解法）。
  */
 function configToCut(node, where) {
   const { type, id, dur, at, overlap, params, post, maxSamples, handlesTransition, note, world, worldPass, focus, carry, transition, transitionOpts, state, relayTo, ...rest } = node;
@@ -136,7 +136,7 @@ function configToCut(node, where) {
  *          `world: new Pass(...)`                → 这一段专用；
  *          `world: false`                        → 明确表示"本段自己负责整帧底"。
  *        不写 = 场景自己在 render 里画背景（引擎不做任何假设）。
- *        `focus`：**主体声明**（版面守门，见 docs/LAYOUT.md）—— 「这一段观众看哪里」。
+ *        `focus`：**主体声明**（版面守门，见 docs/spec/LAYOUT.md）—— 「这一段观众看哪里」。
  *        不写时引擎会退回场景对象自己声明的那份（`export default { focus: 'center' }`）。
  */
 export function cut(scene, opts = {}) {
@@ -163,7 +163,7 @@ export function cut(scene, opts = {}) {
     // 相机接力（BACKLOG 1-12）：{ move?: 'glide'|'whip', handover?: [w0,w1] }，
     // 只在 transition: 'relay' 时被 engine composite 读（不透传 = 静默丢失，与 focus 同一条教训）。
     transitionOpts: opts.transitionOpts,
-    // 反 PPT 声明（docs/ANTI-PPT.md）：与 focus / transitionOpts 同一条教训 ——
+    // 反 PPT 声明（docs/workflow/ANTI-PPT.md）：与 focus / transitionOpts 同一条教训 ——
     // 不在这里白名单化，量具就永远读不到（静默丢失）。
     state: opts.state,
     relayTo: opts.relayTo,
@@ -286,7 +286,7 @@ export function build(plan, music = {}, opts = {}) {
     const c = configNode ? configToCut(node, where) : node;
     const start = resolveTime(c.at, Math.max(0, cursor - (c.overlap ?? 0)));
     // dur 也支持 { beat: 8 } / { bar: 2 }：用拍网格算，镜头长度天然对齐音乐
-    // 以及 { vo: 'line-id' }：直接取某句旁白的时长（`docs/NARRATION.md` A 档）——
+    // 以及 { vo: 'line-id' }：直接取某句旁白的时长（`docs/spec/NARRATION.md` A 档）——
     // 省掉"在外面把每句话量一遍、再手抄回时间线"这一步。
     const dur = resolveDur(c.dur, music, 4);
     let id = c.id || 'scene';
@@ -300,7 +300,7 @@ export function build(plan, music = {}, opts = {}) {
       post: c.post,
       maxSamples: c.maxSamples,
       handlesTransition: c.handlesTransition,
-      // 主体声明（版面守门，见 docs/LAYOUT.md）：搬运到段上，引擎的 ctx.focus 读它。
+      // 主体声明（版面守门，见 docs/spec/LAYOUT.md）：搬运到段上，引擎的 ctx.focus 读它。
       // 场景对象自己也可以声明一份，段上这份优先 —— 同一支片子里某一段想换主体时不必去改场景文件。
       // ⚠ 2026-10-26 前这里只写 c.focus：场景对象上声明的 focus（如 kit/info.js 的 infoShot）
       //   对 `anim check` 的版面守门**不可见**（守门读 it.focus，不读 scene.focus），
@@ -318,7 +318,7 @@ export function build(plan, music = {}, opts = {}) {
       // 相机接力（BACKLOG 1-12）：{ move, handover } 落到段上，composite() 的 relay 分支读它
       // —— 照 transition 键的同一条路径走（cut() / 配置档节点两种写法都到得了）。
       transitionOpts: c.transitionOpts,
-      // 反 PPT 声明（docs/ANTI-PPT.md）：state / relayTo 也要搬上段，
+      // 反 PPT 声明（docs/workflow/ANTI-PPT.md）：state / relayTo 也要搬上段，
       // 否则 tools/lint-anti-ppt.mjs 永远读到 undefined（= 声明了也当没声明）。
       state: c.state ?? null,
       relayTo: c.relayTo ?? null,
@@ -361,7 +361,7 @@ function previewKeys(v) {
 /**
  * 校验一个"应该长成时间线节点"的东西 —— 不是就**立刻抛错**。
  *
- * 为什么必须抛（`docs/history/IMPROVEMENTS-1-3.md` P0-2）：做 beast 时我写了个助手
+ * 为什么必须抛（`docs/archives/history/IMPROVEMENTS-1-3.md` P0-2）：做 beast 时我写了个助手
  * `const seg = (id) => ({ scene: SHOT[id], opt: {...} })`，忘了让它返回 `cut(scene, opt)`。
  * 旧 `seq()` 照单全收，引擎把它当成 N 段匿名场景：每段默认 4 秒 → `check` 报
  * 「时长 48.00s、段名 scene/scene_2/…」，真实时间线是 127.5s / 12 个具名段，
@@ -387,7 +387,7 @@ export function assertNode(node, where = 'timeline') {
   throw new Error(
     `这不是时间线节点：${where} = ${got}\n` +
     `  时间线的每一项必须是 cut(scene, { dur }) / seq([...]) / par(秒, [...]) / at(a, b, scene) 的返回值，\n` +
-    `  或者一个**配置档节点**：{ type: 'chart', values: […], dur: 5 }（见 docs/CONFIG-ONLY.md）；\n` +
+    `  或者一个**配置档节点**：{ type: 'chart', values: […], dur: 5 }（见 docs/guides/CONFIG-ONLY.md）；\n` +
     `  手写整段的话要给出时长：{ scene, dur: 4 } 或 { scene, start: 0, end: 4 }。\n` +
     (looksLikeForgottenCut
       ? `  ⚠ 有 scene 但没有时长 —— 你是不是忘了调 cut()？\n` +
@@ -686,7 +686,7 @@ export function worldAuditVerdict(plan, samples) {
 /**
  * **carry（连贯）审计的边界计划**（纯函数，BACKLOG 1-34，2026-10-17）。
  *
- * 出自外部项目 onetake 的拆解（`docs/REFERENCE-onetake.md` §2）：**「像不像 PPT」的核心
+ * 出自外部项目 onetake 的拆解（`docs/reference/REFERENCE-onetake.md` §2）：**「像不像 PPT」的核心
  * 不是节奏，是「每个镜头边界上有没有东西活下来并变成下一个画面」**。它的 probe 在同一条
  * 片子的四个版本上量出 carry 0.00 / 0.40 / 0.75 / 0.83，与人审结论逐版一致，而**节奏腿
  * 在四版里全都通过** —— 连贯是节奏看不见的另一个维度。判据（全部【外部经验值】）：
@@ -830,7 +830,7 @@ export function summarizeCarry(rows, opts = {}) {
 /**
  * **节奏的静态读数**（纯函数，BACKLOG 1-35，2026-10-17）。
  *
- * 出自 onetake 的节奏教训（`docs/REFERENCE-onetake.md` §3）：motion-web 同一条片子
+ * 出自 onetake 的节奏教训（`docs/reference/REFERENCE-onetake.md` §3）：motion-web 同一条片子
  * v1 匀速 dolly / v2 等长硬切，两版都被否「依然是 PPT」；v3 镜头长度 0.22–2.2s 通过。
  * **判据**（【外部经验值】）：**镜头长度的变异系数（CoV）≥ 0.25**，否则整片读作节拍器 ——
  * 匀速镜头长度在观众眼里就是"一格一格翻灯片"，不管每个镜头内部多好看。
@@ -868,7 +868,7 @@ export function rhythmStats(items) {
  * **静/动分段判定**（纯函数，BACKLOG 1-38，2026-10-17）。
  *
  * 把「一串采样帧的帧差」变成「静段区间表」。判据（【外部经验值】，
- * `docs/REFERENCE-onetake.md` §3）：
+ * `docs/reference/REFERENCE-onetake.md` §3）：
  *   · **死静帧占比 ≥ 25%**，且**最长静段 ≥ 1s** —— 「停顿才让动作落得下来」；
  *     永远在动的片子读作屏保（Never let the frame be always in motion）。
  *   · ⚠ **rest 必须真空静**：1→1.05 的慢推、持续 drift 在量具眼里永远不静
@@ -920,7 +920,7 @@ export function rhythmSegments(steps, opts = {}) {
 
 /**
  * motion.json 的 `assert` 数组里认识的四种断言（每一项形如 `{ "before": ["段A", "段B"] }`，
- * **一项只有一个键**）。出处：hyperframes 的 lint 规则集（`docs/REFERENCE-hyperframes.md` §4.2），
+ * **一项只有一个键**）。出处：hyperframes 的 lint 规则集（`docs/reference/REFERENCE-hyperframes.md` §4.2），
  * 对应关系：`before`→`motion_out_of_order`、`appearsBy`→`motion_appears_late`、
  * `keepsMoving`→`motion_frozen`、`noEdgeContent`→`canvas_content_at_edge`。
  * @type {string[]}
@@ -967,7 +967,7 @@ export const MOTION_STEP = 0.5;
  *   · **noEdgeContent(段)**：四边 `thresholds.edgeSafe`（默认 3%）带内**文字块** bbox 压边。
  *     数据源 `gl.paint.blocks`（版面守门那套记账，见 src/app.js 的 layoutRows 与 src/layout.js）。
  *     ⚠ 第一版**只判文字块** —— 对方原版是像素级的"帧边缘出现锐利内容"；这条边界写进了
- *     docs/MOTION.md §6，别把它当成"任何元素压边都能抓"。
+ *     docs/guides/MOTION.md §6，别把它当成"任何元素压边都能抓"。
  *
  * 两条元设计（REFERENCE-hyperframes §4.2，必须一起抄，判读都在 `motionVerdict()`）：
  *   ① **持久性感知**：单点超限、下一采样点恢复的瞬态 → info，**永不 gate**（入场/出场本来就是
@@ -1149,7 +1149,7 @@ export function edgeSafeHits(groups, W, H, edgeSafe = MOTION_ASSERT_DEFAULTS.edg
  * **画面语义断言的判定**（纯函数）：把 `planMotionAsserts()` 的计划 + 页面侧
  * `__anim.motionAudit()` 回传的每行读数，判读成 `{ errors, infos, skipped, passed }`。
  *
- * 三种结局的分工（「空 ≠ 干净」，docs/BACKLOG.md 1-19 同一条哲学）：
+ * 三种结局的分工（「空 ≠ 干净」，docs/status/BACKLOG.md 1-19 同一条哲学）：
  *   · `errors` —— 真命中（before 顺序反 / appearsBy 没出现 / keepsMoving 连续静止超限 /
  *     noEdgeContent 全程压边 / **段名找不到**）。CLI 默认 warn、`--strict` 才 gate；
  *   · `infos` —— **持久性感知降级**（REFERENCE-hyperframes §4.2 ①）：单点超限、下一采样点

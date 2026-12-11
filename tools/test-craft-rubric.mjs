@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * 离线守门：校验 `docs/CRAFT-RUBRIC.md` 的结构、L2 二元硬门、8 维原子检查表（B1/B2/B3）、
+ * 离线守门：校验 `docs/workflow/CRAFT-RUBRIC.md` 的结构、L2 二元硬门、8 维原子检查表（B1/B2/B3）、
  * Checklist-to-Score 映射、Round 2/3 Pairwise Delta 协议以及与 `scripts/cmd/review.mjs`
  * 表格列头的严格一致。
  *
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
-const RUBRIC_PATH = path.join(ROOT, 'docs', 'CRAFT-RUBRIC.md');
+const RUBRIC_PATH = path.join(ROOT, 'docs', 'workflow', 'CRAFT-RUBRIC.md');
 const REVIEW_PATH = path.join(ROOT, 'scripts', 'cmd', 'review.mjs');
 
 const rubric = readFileSync(RUBRIC_PATH, 'utf8');
@@ -46,7 +46,7 @@ function sliceSection(heading, nextHeading) {
   return rubric.slice(start, end);
 }
 
-console.log('Checking docs/CRAFT-RUBRIC.md ...');
+console.log('Checking docs/workflow/CRAFT-RUBRIC.md ...');
 
 test('保留 ## 零 / ## 一 / ## 二 / ## 三 / ## 四 章节结构', () => {
   for (const h of ['## 零、', '## 一、', '## 二、', '## 三、', '## 四、']) {
@@ -109,7 +109,7 @@ test('## 一 与 ## 三 明确规范 Round 2/3 Pairwise Delta（Better / Same / 
   const sec1 = sliceSection('## 一、', '## 二、');
   const sec3 = sliceSection('## 三、', '## 四、');
   for (const [label, sec] of [['## 一', sec1], ['## 三', sec3]]) {
-    assert.ok(sec.includes('docs/BAR.md'), `${label} 缺少 Round 1 对照 docs/BAR.md`);
+    assert.ok(sec.includes('docs/workflow/BAR.md'), `${label} 缺少 Round 1 对照 docs/workflow/BAR.md`);
     assert.ok(sec.includes('round-(N-1)') && sec.includes('round-N'), `${label} 缺少 round-(N-1) vs round-N 对比`);
     assert.ok(sec.includes('Better') && sec.includes('Same') && sec.includes('Worse'), `${label} 缺少 Better / Same / Worse 判定`);
     assert.ok(/禁止.*涨分|禁止上调分数/.test(sec), `${label} 缺少非 Better 禁止涨分约束`);
@@ -120,7 +120,7 @@ test('## 三 逐段评分表列头与 scripts/cmd/review.mjs 完全一致', () =
   const expectedHeader = '| 段名 (role) | 1.隐喻 | 2.填充 | 3.层级 | 4.深度 | 5.运动 | 6.连续 | 7.风格 | 8.高光 | 均分 | 过线? | 4-5分点名依据 |';
   assert.ok(reviewSrc.includes(expectedHeader), 'scripts/cmd/review.mjs 中未找到预期评分表列头');
   const sec3 = sliceSection('## 三、', '## 四、');
-  assert.ok(sec3.includes(expectedHeader), 'docs/CRAFT-RUBRIC.md ## 三 的评分表列头与 review.mjs 不一致');
+  assert.ok(sec3.includes(expectedHeader), 'docs/workflow/CRAFT-RUBRIC.md ## 三 的评分表列头与 review.mjs 不一致');
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed`);

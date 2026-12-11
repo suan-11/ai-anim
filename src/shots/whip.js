@@ -127,7 +127,7 @@ whipShot.meta = {
 };
 
 /**
- * 声明式 spec（`docs/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
+ * 声明式 spec（`docs/spec/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
  *
  * `requires: ['under']` 的依据：`render()` 里 `const k = ctx.under ? ease.inOutCubic(f.tin) : 1;`
  * （`whip.js:69`）—— 它把**上一段的成帧**当源纹理甩走，所以时间线上必须与上一段交叠

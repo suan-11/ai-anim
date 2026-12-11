@@ -17,7 +17,7 @@
  * 现在字幕是引擎的一等公民：位置来自风格包的**字幕保留带**（`style.grid.captionBand`），
  * 场景一行都不用写，而且 `ctx.captions.band` 让场景能主动避让。
  *
- * ## 与画面文字的分工（`docs/CAPTIONS.md`）
+ * ## 与画面文字的分工（`docs/spec/CAPTIONS.md`）
  *
  * **旁白负责"说句子"，字幕负责"显示这句话"，画面只负责"标注"**。
  * 画面文字不许复述旁白 —— 这不是审美问题：Netflix 的 timed-text 规范把
@@ -74,7 +74,7 @@ export const DEFAULT_CAPTION_STYLE = {
    * 方向是**关键词突显对学习不利**（Cojean & Martin 2021，
    * *L'Année psychologique* 121(4):417-442，DOI 10.3917/anpsy1.214.0417；
    * 我们只核到书目信息与标题，**样本量与效应量没有逐条核对** —— 引用请以原文为准）。
-   * 想要就显式打开，并知道它可能分心（`docs/CAPTIONS.md` 有出处与证据强度）。
+   * 想要就显式打开，并知道它可能分心（`docs/spec/CAPTIONS.md` 有出处与证据强度）。
    */
   karaoke: false,
   /** 未唱到部分的压暗程度（`karaoke: true` 时才有意义） */

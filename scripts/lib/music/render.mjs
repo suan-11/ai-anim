@@ -12,7 +12,7 @@ import { loadSoundBank, renderCompiled, compileScore } from './engine.mjs';
 export const DEFAULT_PEAK_DB = -3;
 
 /**
- * @param {any} score 谱面对象（AnyAudio score 格式，见 docs/MUSIC.md）
+ * @param {any} score 谱面对象（AnyAudio score 格式，见 docs/guides/MUSIC.md）
  * @param {{ fontPath: string, sampleRate?: number, peakDb?: number, durationSec?: number }} opts
  */
 export async function renderScore(score, opts) {

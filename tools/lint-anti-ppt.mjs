@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * tools/lint-anti-ppt.mjs —— **反 PPT 味**判据（docs/ANTI-PPT.md）。
+ * tools/lint-anti-ppt.mjs —— **反 PPT 味**判据（docs/workflow/ANTI-PPT.md）。
  *
  *   node tools/lint-anti-ppt.mjs <任务>
  *   node tools/lint-anti-ppt.mjs <任务> --strict      # 状态差要 100% 声明、过程候选窗 0 漏
@@ -205,7 +205,7 @@ if (flag('json')) {
   if (problems.length) {
     console.log('');
     for (const p of problems) console.log('  ✗ ' + p);
-    console.log(`\n✗ ${problems.length} 条不合格（docs/ANTI-PPT.md 有判据与改法）`);
+    console.log(`\n✗ ${problems.length} 条不合格（docs/workflow/ANTI-PPT.md 有判据与改法）`);
   } else {
     console.log('\n✓ 没有 PPT 味问题');
   }

@@ -117,7 +117,7 @@ export function quoteShot(opts = {}) {
       // 2) 文字层
       text.clear();
 
-      // 眉标：放在页眉保留带里（y ≈ 10.5%H）—— 这一带不算"一屏几块字"（docs/LAYOUT.md）
+      // 眉标：放在页眉保留带里（y ≈ 10.5%H）—— 这一带不算"一屏几块字"（docs/spec/LAYOUT.md）
       const label = String(o.label == null ? '' : o.label);
       if (label) {
         const typed = Math.floor(ease.outCubic(prog(t, 0.15, 1.3)) * label.length);
@@ -199,7 +199,7 @@ quoteShot.meta = {
     + '⚠ 切进来的**头 0.5 秒画面几乎只有背景**（引文第一行 t=0.5 才起步、眉标 0.15s 才开始打字）——'
     + '硬切到这里会看到半秒空场（`anim cuts` 的接触表上看得一清二楚）；要和上一段接得紧就写 overlap 0.5，'
     + '或者让上一段多留半秒。'
-    + '⚠ 引文超过 4 行时"一屏几块字"会超过 6 块的软上限（docs/LAYOUT.md），'
+    + '⚠ 引文超过 4 行时"一屏几块字"会超过 6 块的软上限（docs/spec/LAYOUT.md），'
     + 'check 的版面守门会 warn —— 那是读数不是错误。'
     + '背景是本模板自带的整帧 Pass（key shot_quote_bg），所以它自己铺满整帧，'
     + '不需要时间线的 world，也不能和别的模板叠在同一段。',
@@ -218,7 +218,7 @@ quoteShot.meta = {
 };
 
 /**
- * 声明式 spec（docs/ENGINE.md §14.9；anim shots --json 与 check 的依赖前置校验读它）。
+ * 声明式 spec（docs/spec/ENGINE.md §14.9；anim shots --json 与 check 的依赖前置校验读它）。
  *
  * requires: [] 的依据：render() 只读 f.lt / P / 参数与自带的背景 Pass ——
  * 不读 ctx.music、不读 ctx.under，省掉谁都不会让画面变黑。

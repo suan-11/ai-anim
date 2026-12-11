@@ -145,7 +145,7 @@ assert.match(html, /不代表叙事吸引力或真实观众留存率/);
 assert.match(html, /rhythmScore.issues/);
 assert.match(html, /hook.issues/);
 
-// 双档目标曲线（docs/BENCHMARK-WEIGHTED.md）：bit 缺省深谷 / aigen 高位保持
+// 双档目标曲线（docs/reference/BENCHMARK-WEIGHTED.md）：bit 缺省深谷 / aigen 高位保持
 import { ATTENTION_PROFILES } from '../scripts/lib/attention-rhythm.mjs';
 assert.deepEqual(Object.keys(ATTENTION_PROFILES), ['bit', 'aigen']);
 // fixture 事件布局：pressure[0,3) hold[3,6) release[6,9) residue[9,12)；前3s走hook包络

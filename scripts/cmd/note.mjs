@@ -45,7 +45,7 @@ function noteWords() {
  *   node scripts/anim.mjs note demo --resolve n1                         # 标记已解决
  *
  * 为什么是**文件**而不是别的东西：外部参考项目的 Studio 把评论做成普通项目文件
- * （`docs/REFERENCE-hypit.md` §5.5 的 `FEEDBACK.json`）—— 读写走文件、**不轮询、不重编译**。
+ * （`docs/reference/REFERENCE-hypit.md` §5.5 的 `FEEDBACK.json`）—— 读写走文件、**不轮询、不重编译**。
  * 所以"这里字幕太小"是一条命令的事，不需要跑一次渲染；agent 与人都读写同一份数据。
  * 放 `out/<任务>/` 还有个副作用是对的：`out/**` 是 Vite 明确忽略的目录，
  * 渲染期间写它**不会**触发 HMR（AGENTS.md §7 那条"渲染期间一个文件都别写"的唯一例外）。

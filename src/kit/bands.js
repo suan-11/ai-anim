@@ -150,7 +150,7 @@ export function captionNote(ctx, o = {}) {
     warnedBands.add(`note:${text}`);
     const msg = `captionNote 收到的是**句子**（${units.toFixed(0)} 字 > ${maxChars}）：「${text}」`
       + ' —— 画面文字只放标注（名词/数字/单位），句子交给旁白与字幕；'
-      + '同屏两套完整句子正是观众反馈里"看着好迷糊"的直接原因（docs/CAPTIONS.md）。';
+      + '同屏两套完整句子正是观众反馈里"看着好迷糊"的直接原因（docs/spec/CAPTIONS.md）。';
     if (ctx?.warnings) {
       if (!ctx.warnings.includes(msg)) ctx.warnings.push(msg);
     } else {
@@ -177,7 +177,7 @@ export function captionNote(ctx, o = {}) {
 
 /**
  * 场景内自己画语音字幕（**大多数片子不需要它** —— 引擎的字幕层 `task.captions: true`
- * 已经每帧自动画了，见 `docs/CAPTIONS.md`）。
+ * 已经每帧自动画了，见 `docs/spec/CAPTIONS.md`）。
  *
  * 什么时候才用它：想让字幕只在**某一段内**出现（例如片头没有字幕）、或者想在字幕上
  * 做本片特有的花样。位置从字幕保留带来，所以它**永远压不到别的文字**。

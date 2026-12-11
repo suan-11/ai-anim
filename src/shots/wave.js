@@ -161,7 +161,7 @@ waveShot.meta = {
 };
 
 /**
- * 声明式 spec（`docs/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
+ * 声明式 spec（`docs/spec/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
  *
  * `requires: ['music', 'analyze']` 的**依据是逐行代码**，不是散文：
  *   · `music.rms[fi]` / `music.low[fi]` / `music.high[fi]`（`wave.js:53-56`）—— 包络数组；

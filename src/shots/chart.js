@@ -182,7 +182,7 @@ chartShot.meta = {
 };
 
 /**
- * 声明式 spec（`docs/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
+ * 声明式 spec（`docs/spec/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
  *
  * `requires: []` 的依据：`render()` 只读 `f.lt` / `P` / `o.values`（`chart.js:55-58`），
  * 数据全部来自参数（`values` 的默认值就是写死的那 12 个数）—— 不读 `ctx.music` / `ctx.under`。

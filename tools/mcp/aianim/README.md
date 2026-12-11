@@ -61,7 +61,7 @@
 ## 跨 harness 评审与调度
 
 - 多 Agent 分工调度见 [制作调度](DISPATCH.md)。
-- 跨 CLI 独立评审协议（双轨制下与单 CLI 子代理轨并存，总则见 [外部独立评审](../../../docs/INDEPENDENT-REVIEW.md)）见 [跨 harness 评审](REVIEW.md)。
+- 跨 CLI 独立评审协议（双轨制下与单 CLI 子代理轨并存，总则见 [外部独立评审](../../../docs/workflow/INDEPENDENT-REVIEW.md)）见 [跨 harness 评审](REVIEW.md)。
 
 ## 离线契约回归
 

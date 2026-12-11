@@ -4,7 +4,7 @@ import { getSession } from "./session.mjs";
 /* ------------------------------ 空 ≠ 干净（BACKLOG 1-19）与守门措辞（1-3）：纯函数 */
 
 /**
- * 「空 ≠ 干净」的收集器（`docs/BACKLOG.md` 1-19）。
+ * 「空 ≠ 干净」的收集器（`docs/status/BACKLOG.md` 1-19）。
  *
  * 三个外部参考项目独立指向同一个失败模式：**浏览器没跑起来时那几个 section 是空的**，
  * 而空输出「读起来像一份干净的报告，其实什么都没跑」（对方原话：*empty, not clean —
@@ -104,7 +104,7 @@ function formatSkipped(skipped) {
   }
   const lines = [`skipped: ${list.length} 项没跑 —— 这些地方**没有验过**，不要当成通过：`];
   for (const [what, g] of groups) lines.push(`  · ${what}${g.n > 1 ? ` ×${g.n}` : ''}：${g.why}`);
-  lines.push('  （想让"有跳过"变成非零退出：加 --strict —— 默认不改退出码，见 docs/BACKLOG.md 1-19）');
+  lines.push('  （想让"有跳过"变成非零退出：加 --strict —— 默认不改退出码，见 docs/status/BACKLOG.md 1-19）');
   return lines;
 }
 
@@ -129,7 +129,7 @@ function checkVerdictLine(o = {}) {
 /**
  * 产物守门失败 → 「这是哪一类失败 + 下一步该做什么」（纯函数，可离线单测）。
  *
- * `docs/BACKLOG.md` 1-3：以前守门失败一律补一句"重跑即可"。但**拼接 / 封装那一步是确定性的**
+ * `docs/status/BACKLOG.md` 1-3：以前守门失败一律补一句"重跑即可"。但**拼接 / 封装那一步是确定性的**
  * —— 同一份输入、同一条命令，跑一千次还是同样的帧数差，重跑只是白等（上一轮就照着重跑了
  * 一次，白等 30 秒，帧数一模一样）。反过来，分块渲染那一步**确实**能靠重跑恢复（已渲好的块
  * 会跳过），所以也不能一刀切删掉"重跑"。正确的做法是按「已知原因（确定性、重跑无意义） /
@@ -359,7 +359,7 @@ function failOnRenderErrors(errs, extra = '') {
   for (const line of errs.text.slice(0, 8)) warn('  · ' + line);
   if (errs.text.length > 8) warn(`  · …还有 ${errs.text.length - 8} 处的段`);
   warn(`\n  这些帧画出的是**错帧卡片**（暗红底 + 红框 + ✗ SCENE ERROR），不是画面内容。`);
-  // ⚠ 措辞按「已知 / 未知」分开（`docs/BACKLOG.md` 1-3）：场景抛异常是**确定性**的 ——
+  // ⚠ 措辞按「已知 / 未知」分开（`docs/status/BACKLOG.md` 1-3）：场景抛异常是**确定性**的 ——
   //   同一份代码、同一个时刻，跑多少次都是同一个异常。以前这里只说"复现"，
   //   读的人很容易顺手重跑一遍出片命令，白等一整片的时间（而且产物还是会被删掉）。
   warn(`  ${knownCauseHeadline('scene')}`);

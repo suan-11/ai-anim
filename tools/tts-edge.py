@@ -7,7 +7,7 @@
 
 为什么不用现成的 `edge-tts` 命令行：
 `edge-tts` 7.x 的 `--write-subtitles` 用的是 **SentenceBoundary**（整句一条字幕），
-拿不到词级时间戳；而引擎的 `type.karaoke`（`docs/NARRATION.md` C 档）要的正是词级。
+拿不到词级时间戳；而引擎的 `type.karaoke`（`docs/spec/NARRATION.md` C 档）要的正是词级。
 `edge_tts` 这个库本身支持 `boundary="WordBoundary"`，所以这里薄薄包一层：
 音频照写，另外把每个词的起止时间吐成 JSON。
 

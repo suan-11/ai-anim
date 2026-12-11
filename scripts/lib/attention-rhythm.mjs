@@ -5,7 +5,7 @@ const EPSILON = 1e-8;
 // 工程筛查线，不是观众留存率。低拟合分不能被候选峰值覆盖而显示“通过”。
 export const ATTENTION_RHYTHM_MIN_SCORE = 70;
 
-/** 双形态目标曲线（docs/BENCHMARK-WEIGHTED.md，33支B站标杆播放量加权）：
+/** 双形态目标曲线（docs/reference/BENCHMARK-WEIGHTED.md，33支B站标杆播放量加权）：
  * bit   = 深谷叙事型（比特新语系代码动画，与我们引擎同构；缺省）：
  *         均值≈0.48、落差≈0.45、波幅≈0.07、下蹲4-8s、59%时间<0.5。
  * aigen = 高位保持型（AI生成科普）：均值≈0.65、hi65≈59%、几乎无深谷、浅蹲1-2s。

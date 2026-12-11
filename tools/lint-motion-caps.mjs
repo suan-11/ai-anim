@@ -10,7 +10,7 @@
  * 或数组字面量（元素个数 = 项数）。两样都找不到就记 unchecked —— 不猜。
  *
  * 判据口径（与 waterfallOver 逐字一致）：items × stagger > MAX_STAGGER_SPAN(0.5)。
- * 0.5 是外部经验值（docs/MOTION.md §0），不是实测结论；所以默认只报读数，
+ * 0.5 是外部经验值（docs/guides/MOTION.md §0），不是实测结论；所以默认只报读数，
  * 要它当门就得显式 --strict（anim check --strict 里接的就是这条）。
  *
  *   node tools/lint-motion-caps.mjs                 # 扫 tasks/ 与 src/shots/（库卫生）
@@ -226,7 +226,7 @@ function main() {
     for (const o of r.over) {
       if (o.kind === 'halo') {
         console.log('  ✗ ' + o.file + ':' + o.line + '  halo.peak ' + o.peak + ' > ' + GLOW_PEAK_CAP + '（辉光峰值上限）');
-        console.log('      → 降到 ' + GLOW_PEAK_CAP + ' 以下：峰值超限的辉光会把主体糊掉（docs/REFERENCE-hyperframes.md 522 行）');
+        console.log('      → 降到 ' + GLOW_PEAK_CAP + ' 以下：峰值超限的辉光会把主体糊掉（docs/reference/REFERENCE-hyperframes.md 522 行）');
         continue;
       }
       console.log('  ✗ ' + o.file + ':' + o.line + '  stagger ' + o.stagger + ' × ' + o.items

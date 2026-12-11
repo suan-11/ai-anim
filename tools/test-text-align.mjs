@@ -14,7 +14,7 @@
  *   · `align: 'center'` → 每个字各自居中在自己的推进位置上 ⇒ 整行从 x **往右排**；
  *   · `align: 'right'`  → 每个字的右边缘对齐到 `x + X[i]` ⇒ 整行向右溢出约一个行宽。
  *
- * 这个坑在 `docs/ENGINE.md` / `AGENTS.md` / `COOKBOOK.md` 里被当成**引擎特性**写了很久
+ * 这个坑在 `docs/spec/ENGINE.md` / `AGENTS.md` / `COOKBOOK.md` 里被当成**引擎特性**写了很久
  * （"align 是逐字生效的，别用它做居中，要居中用 writeLine"）。真实后果是：
  * `src/shots/` 里 5 个模板（kinetic / outro / pulse / chart / title）的多字行**一直被裁**，
  * 而它一直没修，理由是「修它会改 demo 的画面、要重存 hashes 基线」——
@@ -209,7 +209,7 @@ t('单字字符串的三种 align：center 偏移半个字宽、right 偏移一�
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
 t('三份文档都写明了这次修正（否则后来人会以为一直如此）', () => {
-  for (const f of ['docs/ENGINE.md', 'docs/COOKBOOK.md', 'AGENTS.md']) {
+  for (const f of ['docs/spec/ENGINE.md', 'docs/guides/COOKBOOK.md', 'AGENTS.md']) {
     const s = read(f);
     assert.ok(/2026-10-24/.test(s), `${f} 没写修正日期`);
   }
@@ -224,7 +224,7 @@ t('AGENTS.md 不再把「align 是逐字生效」当结论（症状表里只能�
 });
 
 t('COOKBOOK 明确禁止「自己算 x - measure/2」这种旧绕法', () => {
-  const s = read('docs/COOKBOOK.md');
+  const s = read('docs/guides/COOKBOOK.md');
   assert.ok(/不要再自己算/.test(s), 'COOKBOOK 没提醒手工偏移会偏两次');
 });
 

@@ -3,7 +3,7 @@
  * NV12（YUV420）的 **CPU 参考实现** —— 与 GPU 那一条（`src/core/gl.js` 的 `readNV12`）逐字对应：
  * 全范围 sRGB → BT.709 limited、4:2:0、色度取 2×2 盒式平均。
  *
- * 为什么要有它：出片推流给 ffmpeg 的是 NV12（`docs/PERF.md` §5.4a），
+ * 为什么要有它：出片推流给 ffmpeg 的是 NV12（`docs/reference/PERF.md` §5.4a），
  * 而**渲染、check、hashes 都走不到这条编码路径**（它们用 `readPixels` 的 sRGB RGBA）。
  * 于是"NV12 算错了"这件事只能靠**另一条独立的实现**来抓 —— 就是这里。
  *

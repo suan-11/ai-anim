@@ -15,7 +15,7 @@ import {
 import { makeSdfPass, sdfUniforms } from './_sdf.js';
 import { clamp, hash2, prog, sat } from '../../../src/core/util.js';
 
-/** 屏幕上出现的事实（出处见 FACTS.md：README / docs/STATUS.md）。 */
+/** 屏幕上出现的事实（出处见 FACTS.md：README / docs/status/STATUS.md）。 */
 const FACTS = [
   { t0: 27.0, t1: 30.4, zh: '每一帧都是时间的纯函数', mono: 'render(t)  ← 唯一的输入' },
   { t0: 31.0, t1: 34.4, zh: '任意 seek · 多子帧求平均做真运动模糊', mono: '// 同一帧渲两遍，逐字节相同' },

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * tools/lint-craft.mjs —— 「偷懒检测」量具（docs/CRAFT.md §6）。
+ * tools/lint-craft.mjs —— 「偷懒检测」量具（docs/workflow/CRAFT.md §6）。
  *
  *   node tools/lint-craft.mjs <任务> [--stills dir] [--only a,b] [--json] [--strict]
  *

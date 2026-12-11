@@ -45,7 +45,7 @@ const FRAME_HEADER = 12;
  *     · 4K（`--scale 2`）：3.6 fps（279 ms/帧）→ 2.3 fps（431 ms/帧）⇒ 一次 **+152ms**
  *     · 比值 **4.0×**（与像素数 ×4 一致）。摊到默认档（每 30 帧一次）：4K **+5.1ms/帧 = +1.8%**
  *   ⇒ 默认开着在 4K 下依然划算；`--scan-nf 1` 在 4K 是 **+55%**，只适合几秒的片段。
- *   极高帧率/极廉价场景下占比会更高，那时用 `--scan-nf 0` 关掉或加大 N。全文见 `docs/PERF.md` §7.1。
+ *   极高帧率/极廉价场景下占比会更高，那时用 `--scan-nf 0` 关掉或加大 N。全文见 `docs/reference/PERF.md` §7.1。
  */
 const DEFAULT_SCAN_NF = 30;
 
@@ -55,7 +55,7 @@ const DEFAULT_SCAN_NF = 30;
  * 为什么值得做：`samples=auto` 在"背景一直在动 + 摄影机一直在动"的片子里会持续吃到高子帧，
  * 而 CLI 的 ETA 是**滚动平均** —— 前 30 帧给的是 7000s 这种没用的数字，收敛很慢
  * （实测 1080p60 / 8 子帧约 1.5 fps，60 秒片子 34 分钟）。先花几秒测一次，就能在开渲之前
- * 给出可信的预估（`docs/history/IMPROVEMENTS-1-3.md` P2-3）。
+ * 给出可信的预估（`docs/archives/history/IMPROVEMENTS-1-3.md` P2-3）。
  *
  * 两个刻意的设计：
  *   ① 均匀铺满整片而不是只测开头 —— 运动模糊的子帧数是随画面变化的，
@@ -87,7 +87,7 @@ async function measureSpeed({ info, from, to, fps, samples, shutter, n = 10 }) {
  *
  * C-1：改成**按档预估**。老版本只测「这次手上的参数」，而用户真正要回答的问题
  * 是两档各自的价钱 —— 草稿档（`--draft`：绝对 scale 0.5 + samples 1）与
- * 成片档（任务 scale + samples auto），两者差 8–24×（docs/PERF.md A1）：
+ * 成片档（任务 scale + samples auto），两者差 8–24×（docs/reference/PERF.md A1）：
  * 只看成片档会被分钟数吓住、只看草稿档会被速度骗到。现在一次 dry-run 两档都测
  * （缺的档另起一个短会话，`--scale` 沿用档位定义），两行分钟数都给。
  * 非标准参数（比如 `--samples 8`）不属于任何一档时，补一行「本次参数」。
@@ -175,7 +175,7 @@ async function printEstimate({ task, info, from, to, fps, samples, shutter, labe
  * 为什么改成秒：以前的名字叫 `minutes`（注释里写"切点落在段边界上，每一块都是完整的镜头"），
  * 但实现是**把时间轴等分成 N 份**再加段边界 —— 60 秒的片子 `--segments 6` 产出 13 块，
  * 其中 11 秒长的镜头被 10.00s 那一刀切成两半，注释的承诺当场作废
- * （`docs/history/IMPROVEMENTS-1-3.md` P2-4）。现在：
+ * （`docs/archives/history/IMPROVEMENTS-1-3.md` P2-4）。现在：
  *   ① 切点**只能落在段边界**上，且该处不能有别的段还在播（不在转场中间切）；
  *   ② 只有当两个切点之间超过 `2 × 目标时长` 时才在中点补一刀（否则长镜头会变成一整块）；
  *   ③ 过短的块（< 1.5s）并进前一块。
@@ -186,7 +186,7 @@ async function renderSegments({ task, info, out, cacheOut = out, from, to, fps, 
   const segStart = Date.now();
   // 目标块时长（秒）。默认 15：块间有固定开销（重连浏览器 + 下发推流参数），块越小越亏 ——
   // optifine 那次 `--segments 8` 在 254 秒的片子上切了 35 块，每块开头都要重连一次
-  // （`docs/history/IMPROVEMENTS-4-5.md` §6 C 给的经验值：块数 ≈ 时长 / 15）。
+  // （`docs/archives/history/IMPROVEMENTS-4-5.md` §6 C 给的经验值：块数 ≈ 时长 / 15）。
   //
   // ⚠ 裸 `--segments`（后面不跟数字）时 `opt()` 返回 undefined → `Number(undefined)` = NaN，
   //   而 NaN 会一路传进 planSegmentCuts 让每块的边界都变成 NaN（画面全黑且不报错）。
@@ -452,7 +452,7 @@ async function renderSegments({ task, info, out, cacheOut = out, from, to, fps, 
   const bad = [...stitchedBad, ...finalBad];
   if (bad.length) {
     try { rmSync(out, { force: true }); } catch { /* ignore */ }
-    // ⚠ 措辞按「已知 / 未知」分开（`docs/BACKLOG.md` 1-3 / `docs/history/IMPROVEMENTS-4-5.md` §1.5）：
+    // ⚠ 措辞按「已知 / 未知」分开（`docs/status/BACKLOG.md` 1-3 / `docs/archives/history/IMPROVEMENTS-4-5.md` §1.5）：
     //   这一步是**确定性**的，写"重跑即可"会把人指偏（那一次照着重跑一遍，白等 30 秒，
     //   帧数一模一样）。措辞现在统一由 `decideGateFailure()` 生成 —— 与分块路径、
     //   并行路径、直播路径共用一个判据，免得同一件事在四个地方四种说法。
@@ -470,7 +470,7 @@ async function renderSegments({ task, info, out, cacheOut = out, from, to, fps, 
   // 非有限值扫描的跨块汇总（BACKLOG 1-4）：只报告、不删产物
   reportNonFinite(nfAll, { scanNf, scanned: nfScannedAll, what: '（分块）' });
   // `--segments` 才是中间产物的**大头**（optifine 那次 11.2 GB），而这一段以前从不提示清理
-  // （`docs/history/IMPROVEMENTS-4-5.md` §6 E：报告里只有直播路径挂了它）。
+  // （`docs/archives/history/IMPROVEMENTS-4-5.md` §6 E：报告里只有直播路径挂了它）。
   reportIntermediates(task, out);
   // 抖动守门（只对本次重新渲过的块有数据；跳过的旧块不计入）
   if (shakeAll.length) reportShake(analyzeShake(shakeAll, { fps, checkTail: to >= info.duration - 1e-6 }), task);
@@ -478,7 +478,7 @@ async function renderSegments({ task, info, out, cacheOut = out, from, to, fps, 
 }
 
 /**
- * 抖动守门（`docs/history/IMPROVEMENTS-1-3.md` 建议 F）：出片当场判"这一片是手持还是振动"。
+ * 抖动守门（`docs/archives/history/IMPROVEMENTS-1-3.md` 建议 F）：出片当场判"这一片是手持还是振动"。
  *
  * 为什么把判据放在这里：那次事故（用户说"最后像地震"）是**成片出来之后**才靠
  * 相邻帧互相关反查出来的 —— 眼睛先发现、工具后确认。而 `post.shake` 是设计值、
@@ -710,7 +710,7 @@ async function cmdVideo(short = false) {
           `          ② 修 shader 之后重跑；不想中断就**去掉 --nf-stop**（默认只报告、不停）。`,
         );
       }
-      // ⚠ 措辞按「已知 / 未知」分开（`docs/BACKLOG.md` 1-3）：直播这一条路**没有可复用的块**
+      // ⚠ 措辞按「已知 / 未知」分开（`docs/status/BACKLOG.md` 1-3）：直播这一条路**没有可复用的块**
       //   —— 重跑就是整片重渲，而"渲染期间改了文件"/"页面崩了"这类根因是**确定性**的，
       //   不修就重跑＝白等一整片。所以这里只给"先做什么"。
       //
@@ -755,7 +755,7 @@ async function cmdVideo(short = false) {
         `渲染期间 src/ 或 tasks/ 下的源文件被改动了，${path.relative(ROOT, out)} 已删除（画面混合了两个版本）：\n` +
         r.changedSources.slice(0, 10).map((f) => `  · ${f}`).join('\n') + '\n' +
         `  渲染期间**一个文件都别写**（连 docs/*.md 也不行：编辑器的原子写会留下 .tmp 临时文件，\n` +
-        `  watch.ignored 挡不住，撞 EBUSY 会让 Vite 进程直接崩 —— docs/history/STATUS-rounds-7-10.md §14.5）。\n` +
+        `  watch.ignored 挡不住，撞 EBUSY 会让 Vite 进程直接崩 —— docs/archives/history/STATUS-rounds-7-10.md §14.5）。\n` +
         `  长片子建议 --segments 分块渲染，改完只重渲受影响的那一块。`,
       );
     }
@@ -765,7 +765,7 @@ async function cmdVideo(short = false) {
     const bad = await checkVideoFile(out, total, { what: path.relative(ROOT, out), fps, width: info.pw, height: info.ph });
     if (bad.length) {
       try { rmSync(out, { force: true }); } catch { /* ignore */ }
-      // ⚠ 「已知 / 未知」分开措辞（`docs/BACKLOG.md` 1-3）：这里以前只说"先按帧数差判断"，
+      // ⚠ 「已知 / 未知」分开措辞（`docs/status/BACKLOG.md` 1-3）：这里以前只说"先按帧数差判断"，
       //   既没说清这是确定性失败，也没说下一步做什么。
       die(gateFailureLines(
         { title: `产物验收不通过，已删除 ${path.relative(ROOT, out)}：`, problems: bad },
@@ -792,7 +792,7 @@ async function cmdVideo(short = false) {
       const seam = loopSeam(out);
       if (seam) {
         log(`  循环接缝（--loop）：${seam.text}`);
-        if (!seam.seamless) log('    循环片要让画面在时长处回到起点（render(0) ≈ render(时长)），见 docs/MOTION.md「Loop」');
+        if (!seam.seamless) log('    循环片要让画面在时长处回到起点（render(0) ≈ render(时长)），见 docs/guides/MOTION.md「Loop」');
       } else warn('  ⚠ 循环接缝没验成（解码失败）');
     }
     if (r.breakdown) {
@@ -843,7 +843,7 @@ async function cmdVideo(short = false) {
         warn(`  ⚠ 版本戳没写成（${e && e.message ? e.message : e}）—— 不影响出片`);
       }
     }
-    reportShake(r.shake, task);          // 抖动守门（docs/history/IMPROVEMENTS-1-3.md 建议 F）
+    reportShake(r.shake, task);          // 抖动守门（docs/archives/history/IMPROVEMENTS-1-3.md 建议 F）
     // 中间产物占了多大，以及怎么清（P2-5：以前一个提示都没有，out/ 悄悄涨到几 GB）
     reportIntermediates(task, out);
     reportErrors(getSession().info);
@@ -877,7 +877,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
     '-y', '-loglevel', 'error',
     // 页面推来的是 **NV12**（GPU 上已经做完 linear→sRGB→BT.709 limited 的 4:2:0，见
     // src/core/gl.js 的 `readNV12`）—— 每帧 3.11MB 而不是 RGBA 的 8.3MB，
-    // 传输（Chrome→Node 的 ws 上限 ~110MB/s）从 ~73ms/帧降到 ~28ms/帧（docs/PERF.md §5.3–§5.4）。
+    // 传输（Chrome→Node 的 ws 上限 ~110MB/s）从 ~73ms/帧降到 ~28ms/帧（docs/reference/PERF.md §5.3–§5.4）。
     '-f', 'rawvideo', '-pix_fmt', 'nv12', '-s', `${pw}x${ph}`, '-r', String(fps), '-i', 'pipe:0',
   ];
   if (withAudio) args.push('-ss', String(from), '-i', audioFile);
@@ -968,7 +968,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
     }
     warn(`（兜底编码器 ${vcodec}：按 ${br} 显式码率出片 —— 它不支持 -crf；想要 crf16 + tune grain 请装 GPL 构建）`);
   }
-  // ⚠ `-shortest` 必须与 `-af apad` 成对（`docs/history/IMPROVEMENTS-4-5.md` §1）：AAC 封装有
+  // ⚠ `-shortest` 必须与 `-af apad` 成对（`docs/archives/history/IMPROVEMENTS-4-5.md` §1）：AAC 封装有
   //   priming/padding，音频流的记账时长会比视频**短几十毫秒**，单独用 `-shortest` 会把
   //   视频尾巴切掉几帧（optifine 那次 −3 帧就是这么来的）。`apad` 把音轨补成无限长（补静音），
   //   于是 `-shortest` 必然停在视频最后一帧上：音轨短了补齐、长了切掉，视频一帧不丢。
@@ -1013,7 +1013,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
   /**
    * 每帧的 `post.shake`（页面把它塞在帧头里一起送回来）。
    *
-   * 为什么要收它：`docs/history/IMPROVEMENTS-1-3.md` 那次事故（"最后像地震"）是**成片出来之后**
+   * 为什么要收它：`docs/archives/history/IMPROVEMENTS-1-3.md` 那次事故（"最后像地震"）是**成片出来之后**
    * 才靠相邻帧互相关查出来的。shake 是设计值、又跟着帧一起回来，收尾顺手统计一下
    * 就能在出片当场报警 —— 不用再等成片，也不用解析成片。
    * 判据在 `scripts/lib/shake.mjs`（逐帧变化量 ≈ 幅度 ⇒ 逐帧白噪声 ⇒ 60fps 下是振动）。
@@ -1021,7 +1021,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
    */
   const shakeSeq = [];
   /**
-   * **模块图 mtime 守门**（`docs/history/IMPROVEMENTS-1-3.md` P2-2 的后半条）。
+   * **模块图 mtime 守门**（`docs/archives/history/IMPROVEMENTS-1-3.md` P2-2 的后半条）。
    *
    * 渲染期间改动 `src/` 或 `tasks/<任务>/scenes/` 下的文件 → 私有 Vite 会 HMR
    * 重载页面 → WebSocket 断流 → 推帧提前结束。历史症状是「CLI 报 ✓ 出片成功，
@@ -1031,7 +1031,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
    * 所以这里在渲染开始时把**本片模块图内**文件的 mtime 记下来（本任务目录 + `src/`，
    * 不是全仓的 `tasks/**` —— 别的任务的场景不进本页模块图），收尾时再比一次：
    * 变了就**明说是哪个文件变了**。`docs/`、音频、`*.md` 不在模块图里，因此不会触发这条 ——
-   * ⚠ 但这**不等于**"渲染期间可以写它们"：它们照样可能让 Vite 崩（见 AGENTS.md §7 / docs/history/STATUS-rounds-7-10.md §14.5）。
+   * ⚠ 但这**不等于**"渲染期间可以写它们"：它们照样可能让 Vite 崩（见 AGENTS.md §7 / docs/archives/history/STATUS-rounds-7-10.md §14.5）。
    */
   const watchStart = flag('no-hmr-guard') ? null : sourceMtimes(task);
   const total = Math.max(1, Math.round((to - from) * fps));
@@ -1268,7 +1268,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
    * 曾经的判据是"距上一帧超过 N 秒"→ 它把**正常工作的背压**判成了卡死：
    * ffmpeg 一慢 → 我们按设计停发 ack → 页面停在等 ack（`sent` 当然不涨）→
    * 看门狗收工 → `ff.stdin.end()` → ffmpeg 拿到半截流、永远不写 moov →
-   * 产物是个打不开的 mp4，而 CLI 还以为成功了（`docs/history/IMPROVEMENTS-1-3.md` P0-1）。
+   * 产物是个打不开的 mp4，而 CLI 还以为成功了（`docs/archives/history/IMPROVEMENTS-1-3.md` P0-1）。
    *
    * 现在的判据是"四个信号全都静止了"：
    *   ① 收到新帧   ② 页面侧 sent 在涨   ③ ffmpeg 在排水（stdin 缓冲在变短 / 刚 drain 过）
@@ -1390,7 +1390,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
   }
   if (ffErr) warn('ffmpeg 启动失败:', ffErr);
   const hist = [...samplesHist.entries()].sort((a, b) => a[0] - b[0]).map(([k, v]) => `${k}子帧:${v}帧`).join('  ');
-  // 抖动守门（docs/history/IMPROVEMENTS-1-3.md 建议 F）：只统计**设计值**，不碰成片。
+  // 抖动守门（docs/archives/history/IMPROVEMENTS-1-3.md 建议 F）：只统计**设计值**，不碰成片。
   const shake = shakeSeq.length
     ? analyzeShake(shakeSeq, { fps, from, checkTail: to >= (info.duration ?? to) - 1e-6 })
     : null;
@@ -1542,7 +1542,7 @@ function reportNonFinite(hits, opts = {}) {
 
 
 /**
- * `video --parallel N`：把片子切成 N 段**并行**渲染，再自己拼好（`docs/history/IMPROVEMENTS-1-3.md` P2-1）。
+ * `video --parallel N`：把片子切成 N 段**并行**渲染，再自己拼好（`docs/archives/history/IMPROVEMENTS-1-3.md` P2-1）。
  *
  * 为什么要进 CLI：那轮实测 2 进程 1.81×、3 进程 2.3×（7650 帧：59 分钟 → 26.1 分钟），
  * 瓶颈在浏览器那侧（`samples=1` 就 214ms/帧），**一个进程吃不满机器**。但手工做这件事
@@ -1643,7 +1643,7 @@ async function renderParallel({ task, info, out, cacheOut = out, from, to, fps, 
   sourceGuard?.assertCurrent();
   const failed = results.filter((r) => !r || r.code !== 0);
   if (failed.length) {
-    // ⚠ 措辞按「已知 / 未知」分开（`docs/BACKLOG.md` 1-3）：`--parallel` 这条路的失败**没有
+    // ⚠ 措辞按「已知 / 未知」分开（`docs/status/BACKLOG.md` 1-3）：`--parallel` 这条路的失败**没有
     //   什么可复用的** —— 它是"整段重渲"（与 --segments 不同，`--segments` 会跳过已渲好的块）。
     //   所以这句以前写的"修好之后重跑同一条命令即可"成本极高，而且它把两件完全不同的事
     //   混成了一句：**输入性的失败**（场景/参数写错，重跑一百次都一样）与**资源性的失败**

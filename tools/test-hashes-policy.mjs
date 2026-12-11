@@ -20,8 +20,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const AGENTS = path.join(ROOT, 'AGENTS.md');
-const ENGINE = path.join(ROOT, 'docs', 'ENGINE.md');
-const DIAGNOSIS = path.join(ROOT, 'docs', 'DIAGNOSIS.md');
+const ENGINE = path.join(ROOT, 'docs', 'spec', 'ENGINE.md');
+const DIAGNOSIS = path.join(ROOT, 'docs', 'reference', 'DIAGNOSIS.md');
 const REGRESS = path.join(ROOT, 'tools', 'regress-all.mjs');
 
 const anim = readCliSource();

@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 一次跑完 `docs/history/STATUS-rounds-1-6.md` §11.15 的回归清单（第三轮那批 ⏸ 项 + 旧回归）。
+ * 一次跑完 `docs/archives/history/STATUS-rounds-1-6.md` §11.15 的回归清单（第三轮那批 ⏸ 项 + 旧回归）。
  *
  *   node tools/regress-all.mjs                  # 全部
  *   node tools/regress-all.mjs --only smoke     # 只跑名字里含 "smoke" 的
@@ -111,7 +111,7 @@ const ITEMS = [
     { name: 'unit:sfx', cmd: ['tools/test-sfx.mjs'], note: '音效这一层：库查找（找不到要抛）/ 自动摆位（首段不摆、贴段首）/ 混音位置与越界记账 / 侧链把床压下去 / 索引完整（17 项）' },
     { name: 'unit:color-family', cmd: ['tools/lint-color-family.mjs'], note: '色系判据：32 套风格的主色系 ≥55% / 前二 ≥85% / 底与字亮度差 / 信号色拉得开（强调色跟着 signal 旋转）' },
     { name: 'meta:changes-fresh', cmd: ['tools/gen-changes.mjs', '--check'], note: '相对上游基线的改动清单不许过期（生成物，--check 比对磁盘）' },
-    { name: 'unit:agents-refs', cmd: ['tools/lint-agents-refs.mjs'], note: 'AGENTS.md 的章节号是外部锚点：全部 § 引用可解析（docs/history/ 的归档断链不计）' },
+    { name: 'unit:agents-refs', cmd: ['tools/lint-agents-refs.mjs'], note: 'AGENTS.md 的章节号是外部锚点：全部 § 引用可解析（docs/archives/history/ 的归档断链不计）' },
   { name: 'unit:agents-size', cmd: ['tools/lint-agents-size.mjs'], note: 'AGENTS.md 体积预算：超过 65536 B 会被注入器从尾部静默截断（当前余 ~10 KB）' },
   // CI 自己的守门（2026-10-30）：verify.yml 必须还在按清单跑（不是手抄），且清单没被悄悄排空。
   // 它守的不是某个功能，而是**「CI 有没有在跑东西」这件事本身** —— 上一版手抄了 4 条、
@@ -136,7 +136,7 @@ const ITEMS = [
   { name: 'unit:shots', cmd: ['tools/test-shots.mjs'], note: 'A 档镜头库：模板登记/参数名/任务段名（写错就响）+ 选型元数据齐全（1-62 §2.6）' },
   { name: 'unit:shot-pick', cmd: ['tools/test-shot-pick.mjs'], note: '选型器（1-62，学 JIZURA 部件表）：筛的语义（energy/tags/角色锁/缺省放行）+ 抽的确定性 + 落空诊断（36 项）' },
   // 要 Chrome：它把页面真的渲一遍再比对像素
-{ name: 'style:palette', needs: ['chrome'], cmd: ['tools/test-style-palette.mjs'], note: '风格包的底色是否真的画到画面上（比对 __animPalette.hex.bg 与画面像素 + 亮/暗分档）· ⚠ 已知红：5 套亮底风格的 bg 与画面不符，见 docs/BACKLOG.md 末条', slow: true, ciExclude: true, ciWhy: '要 Chrome + 真 GPU（起私有 Vite 渲一帧再读回像素）' },
+{ name: 'style:palette', needs: ['chrome'], cmd: ['tools/test-style-palette.mjs'], note: '风格包的底色是否真的画到画面上（比对 __animPalette.hex.bg 与画面像素 + 亮/暗分档）· ⚠ 已知红：5 套亮底风格的 bg 与画面不符，见 docs/status/BACKLOG.md 末条', slow: true, ciExclude: true, ciWhy: '要 Chrome + 真 GPU（起私有 Vite 渲一帧再读回像素）' },
   { name: 'unit:event-density', cmd: ['tools/test-event-density.mjs'], note: '事件密度判据回归（合成静止/运动片）：静止跨度与稀薄窗口必须分开报对，纯静止片必须被报成问题' },
   { name: 'unit:tempo', cmd: ['tools/test-tempo.mjs'], note: 'tempo 估计回归（合成鼓 80/96/120/140 + 半拍踩镲诱饵）：bpm 偏 ≤0.6%、网格间隔偏 ≤1% —— 修的是「analyze 把 80bpm 报成 83.3」那个 4% 偏差' },
   { name: 'unit:music', cmd: ['tools/test-music.mjs'], note: '配乐系统离线回归：切点离拍 / --timing 旁白摆位 / 谱面网格 grid.provenance=score 与 PCM 包络（5 项）' },
@@ -159,7 +159,7 @@ const ITEMS = [
   // 判据是**几何**的（假 Canvas2D 记录每次 fillText 的 x），不是"代码里有某个字符串"——
   // 这条 bug 活了很久正是因为 5 个模板都用着错的写法而没人量过像素。
   { name: 'unit:text-align', cmd: ['tools/test-text-align.mjs'], note: 'type.write 的 align 是整行（BACKLOG 0-3）：三种 align 的落点几何 / 与 writeLine(anchor) 逐字等价 / 7 字居中不出画 / 逐字动画共存 / 三份文档不再教旧绕法（13 项）' },
-  // 风格 / 字幕 / 版面（docs/history/IMPROVEMENTS-4-5.md）：全部纯 JS，毫秒级。
+  // 风格 / 字幕 / 版面（docs/archives/history/IMPROVEMENTS-4-5.md）：全部纯 JS，毫秒级。
   // ⚠ **不把 `lint-narration-dup` 放进清单**：已交付的 sodium / optifine 必然命中（12 / 3 句），
   //   放进来会让回归清单永久变红，反而没人看了。它是「交付前自检」（AGENTS.md §10.9）
   //   与 `check` 的警告项（见 scripts/anim.mjs 里那段的注释）。
@@ -272,7 +272,7 @@ const ITEMS = [
   { name: 'probe:trans2', needs: ['chrome'], cmd: ['tools/probe-trans2.mjs', '_calib'], note: '转场：推走而不是糊在一起（第四轮重写了判据）', timeout: 20 * 60e3 },
   { name: 'probe:determinism', needs: ['chrome'], cmd: ['tools/probe-determinism.mjs', 'beat', '1', '2'], note: 'P1-2 更正：帧起点口径逐字节相同', timeout: 30 * 60e3 },
   { name: 'test:parallel', cmd: ['tools/test-parallel.mjs', 'demo', '6'], note: 'P2-1 并行渲染 6 项', timeout: 40 * 60e3 },
-  // 抖动守门：`docs/history/IMPROVEMENTS-1-3.md` 那次事故（用户"最后像地震"）的回归项。
+  // 抖动守门：`docs/archives/history/IMPROVEMENTS-1-3.md` 那次事故（用户"最后像地震"）的回归项。
   // 整片要跑 2880 帧、raymarch 段 170ms/帧（几分钟），所以只体检收尾 8 秒 —— 事故就出在那里
   // （摄影机停住了、幅度却只升不降）。判据与 `video` 收尾的守门共用 scripts/lib/shake.mjs。
   { name: 'shake:promo', cmd: ['scripts/anim.mjs', 'shake', 'promo', '--from', '40', '--to', '48'], note: '抖动：收尾段必须是平滑手持而不是逐帧白噪声（480 帧，约 35s）', timeout: 20 * 60e3 },

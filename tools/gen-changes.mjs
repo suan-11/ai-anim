@@ -2,9 +2,9 @@
 /**
  * tools/gen-changes.mjs —— 相对上游基线的改动清单，从 git 自动生成。
  *
- *   node tools/gen-changes.mjs              # 重新生成 docs/CHANGES-vs-upstream.md
+ *   node tools/gen-changes.mjs              # 重新生成 docs/generated/CHANGES-vs-upstream.md
  *   node tools/gen-changes.mjs --check      # 只校验：和磁盘上那份不一致 ⇒ 退出码 1
- *   node tools/gen-changes.mjs --base 237e985 --out docs/CHANGES-vs-upstream.md
+ *   node tools/gen-changes.mjs --base 237e985 --out docs/generated/CHANGES-vs-upstream.md
  *
  * 为什么要有它：那份文档原来手写，写着写着停在「37 提交 / 381 文件」，而仓库已经 59 个提交。
  * 过期文档比没有更糟 —— 它会让人以为改动就那么点。生成 + --check 之后它不可能再漂。
@@ -21,7 +21,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
 const BASE = opt('base', '237e985');
-const OUT = path.resolve(ROOT, opt('out', 'docs/CHANGES-vs-upstream.md'));
+const OUT = path.resolve(ROOT, opt('out', 'docs/generated/CHANGES-vs-upstream.md'));
 const check = argv.includes('--check');
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();

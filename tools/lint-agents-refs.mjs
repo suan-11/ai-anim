@@ -70,7 +70,7 @@ export function check(root = ROOT) {
       good = !!(listItems[c] && listItems[c].has(n));
     }
     if (good) { ok.push(r); continue; }
-    (r.file.startsWith('docs/history/') ? brokenArchived : broken).push(r);
+    (r.file.startsWith('docs/archives/history/') ? brokenArchived : broken).push(r);
   }
   return { refs, broken, brokenArchived, ok };
 }

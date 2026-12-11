@@ -7,7 +7,7 @@ import { ROOT } from "../lib/cli/paths.mjs";
 /** `anim assets [--json]` —— 校验共享素材库（层 2）。只读文件，不起浏览器。 */
 async function cmdAssets() {
   const man = path.join(ROOT, 'assets', 'manifest.json');
-  if (!existsSync(man)) { console.error('没有 assets/manifest.json —— 见 docs/ASSETS.md 层 2'); process.exitCode = 2; return; }
+  if (!existsSync(man)) { console.error('没有 assets/manifest.json —— 见 docs/guides/ASSETS.md 层 2'); process.exitCode = 2; return; }
   const j = JSON.parse(readFileSync(man, 'utf8'));
   const REQUIRED = ['id', 'path', 'kind', 'license', 'source'];
   const rows = [];
@@ -32,7 +32,7 @@ async function cmdAssets() {
     for (const e of r.errs) log('      ' + e);
   }
   log('');
-  log(bad ? '✗ ' + bad + ' 条不合法（四个字段 + 文件都要在，见 docs/ASSETS.md）' : '✓ 全部合法');
+  log(bad ? '✗ ' + bad + ' 条不合法（四个字段 + 文件都要在，见 docs/guides/ASSETS.md）' : '✓ 全部合法');
   log('用法：import { loadAsset, drawAsset } from \'../kit/assets.js\'（只能在 setup 里 load）');
   if (bad) process.exitCode = 1;
 }

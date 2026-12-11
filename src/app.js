@@ -286,17 +286,17 @@ async function boot() {
     attentionProfile: task.attentionProfile ?? null,
     music,
     lyrics,
-    // 口播/旁白表（可选，docs/NARRATION.md A 档）：场景里读 ctx.narration / f.narration
+    // 口播/旁白表（可选，docs/spec/NARRATION.md A 档）：场景里读 ctx.narration / f.narration
     narration: task.narrationData ?? null,
     title: task.title ?? taskName,
     duration: task.duration,
     only: q.get('only'),        // '--only a,b'：只加载这几段（快，且隔离写坏的场景）
     // 全片共享背景（可选）：时间线里声明 { world: 'auto' } 的段由引擎先铺它。
-    // 这样"忘了画背景"不再是静默黑底 —— 见 docs/history/IMPROVEMENTS-1-3.md P0-2。
+    // 这样"忘了画背景"不再是静默黑底 —— 见 docs/archives/history/IMPROVEMENTS-1-3.md P0-2。
     worldPass: task.world ?? null,
-    // 风格包（docs/STYLE.md）：色板已在上面合成，这里传进来的是 grid / post / captions / fonts / motif
+    // 风格包（docs/spec/STYLE.md）：色板已在上面合成，这里传进来的是 grid / post / captions / fonts / motif
     styleResolved: task.styleResolved ?? null,
-    // 引擎级字幕层（docs/CAPTIONS.md）：`captions: true` 才开；默认关 = 老任务零变化
+    // 引擎级字幕层（docs/spec/CAPTIONS.md）：`captions: true` 才开；默认关 = 老任务零变化
     captions: task.captions ?? null,
   });
 
@@ -486,7 +486,7 @@ export function planLayoutSamples(start, dur) {
 }
 
 /**
- * 这一支片子的版面阈值：默认 LAYOUT_LIMITS，任务可以用 layout 字段覆盖（见 docs/LAYOUT.md）。
+ * 这一支片子的版面阈值：默认 LAYOUT_LIMITS，任务可以用 layout 字段覆盖（见 docs/spec/LAYOUT.md）。
  * 只覆盖认识的键 —— 写错键名不会静默变成"没有上限"。
  */
 export function layoutLimits(overrides) {
@@ -576,12 +576,12 @@ const api = {
       /** 完整的 GPU 信息（含 unmasked 串）—— `check` 与 `gpu` 读同一份，见 gl.js 的注释 */
       gpu: engine?.gl.rendererInfo ?? null,
       rendererLabel: engine?.gl.rendererLabel ?? '',
-      /** 风格包（docs/STYLE.md）：`check` 会打印当前用的是哪一套 */
+      /** 风格包（docs/spec/STYLE.md）：`check` 会打印当前用的是哪一套 */
       style: engine?.style
         ? { name: engine.style.name, label: engine.style.label, motif: engine.style.motif, fonts: Object.keys(engine.style.fonts ?? {}).length }
         : null,
       /**
-       * 字幕层状态（docs/CAPTIONS.md）：`check` 用它提示"有旁白却没开字幕"，
+       * 字幕层状态（docs/spec/CAPTIONS.md）：`check` 用它提示"有旁白却没开字幕"，
        * 以及字幕带落在哪 —— 观众反馈里"两条字幕"那件事就发生在这一层没被开起来的时候。
        */
       captions: engine?.captions
@@ -590,18 +590,18 @@ const api = {
       narrationLines: engine?.narration?.lines?.length ?? 0,
       /**
        * 旁白句子明细：`check` 用它查"字幕会不会跨越场景切换"
-       * （Netflix timed-text 规范：字幕不得跨 scene change，见 `docs/CAPTIONS.md`）。
+       * （Netflix timed-text 规范：字幕不得跨 scene change，见 `docs/spec/CAPTIONS.md`）。
        */
       narration: (engine?.narration?.lines ?? []).map((l) => ({
         id: l.id, text: l.text, start: l.start, end: l.end,
       })),
       /**
-       * 版面守门的阈值（docs/LAYOUT.md）：任务可以用 layout: { maxBlocks: 8 } 覆盖。
+       * 版面守门的阈值（docs/spec/LAYOUT.md）：任务可以用 layout: { maxBlocks: 8 } 覆盖。
        * check 会把它打出来 —— 阈值是"看得见"的，改没改一眼就知道。
        */
       layoutLimits: layoutLimits(engine?.style?.layout),
       /**
-       * 受控豁免声明（docs/LAYOUT.md §2.5）：`layout.allowOverlap` 的**生效值**
+       * 受控豁免声明（docs/spec/LAYOUT.md §2.5）：`layout.allowOverlap` 的**生效值**
        * （风格包 / 任务顶层 / style 覆盖三层合并之后）。`check` 的豁免纪律（BACKLOG 1-80）
        * 要拿它来问"这支片子有没有**无痕豁免**"—— 以前写了这一行就是静默豁免，
        * 报告里一个字都不会出现。
@@ -626,7 +626,7 @@ const api = {
       seeked: true,
     });
     // 自适应采样的**结论**跟着回来：子帧数只是结果，"为什么停在这里"才是有用的信息
-    // （docs/history/HANDOFF-spectrum-friction.md §1 抱怨的正是"引擎从不解释自己"）。
+    // （docs/archives/history/HANDOFF-spectrum-friction.md §1 抱怨的正是"引擎从不解释自己"）。
     return {
       samples: r.samples, errors: r.errors,
       reason: engine.lastSampleReason, maxSamples: engine.lastMaxSamples,
@@ -901,7 +901,7 @@ const api = {
     };
 
     /**
-     * 出片路径的「非有限值」扫描（`docs/BACKLOG.md` 1-4）。
+     * 出片路径的「非有限值」扫描（`docs/status/BACKLOG.md` 1-4）。
      *
      * 为什么扫描点必须在**页面里**：CLI 收到的是 NV12（GPU 上已经转成 8bit 的 YUV），
      * 帧数据里**已经没有浮点信息** —— `Math.round(NaN * 255)` → 0、`Inf` → 255，
@@ -951,7 +951,7 @@ const api = {
       // （Y 平面 w×h + 交错 UV 平面 w/2×h/2 = 每帧 3.11MB，比 RGBA 少 62%）。
       // 载荷格式由 `scripts/anim.mjs` 的 ffmpeg 参数（`-pix_fmt nv12`）对接，两边必须一起改。
       // shake 搭车回去是**故意的**：CLI 收尾时能顺手统计「这一整片是不是逐帧白噪声」
-      // 并当场提醒 —— 不用等成片出来、更不用拿成片做互相关（docs/history/IMPROVEMENTS-1-3.md 建议 F）。
+      // 并当场提醒 —— 不用等成片出来、更不用拿成片做互相关（docs/archives/history/IMPROVEMENTS-1-3.md 建议 F）。
       // ⚠ 改帧头长度要同时改 scripts/anim.mjs 里读它的地方（搜 `FRAME_HEADER`）。
       const sh = engine.lastPost?.shake;
       const out = new Uint8Array(12 + px.length);
@@ -990,7 +990,7 @@ const api = {
    * 渲染一帧并算一个**确定性指纹**（像素的 64 位哈希）。
    *
    * 用途：改引擎或重构场景之后，证明「画面逐像素没变」。这比人眼看图可靠得多，
-   * 也是 A 档镜头库那条验收（「模板化之后 still 与改造前逐像素一致」，`docs/history/STATUS-rounds-7-10.md` §14）的机械判据。
+   * 也是 A 档镜头库那条验收（「模板化之后 still 与改造前逐像素一致」，`docs/archives/history/STATUS-rounds-7-10.md` §14）的机械判据。
    *
    * ⚠ 只对 `samples: 1` 有意义：多子帧本身是确定的，但子帧数会随自适应误差浮动，
    *   指纹也就跟着浮动。要比指纹就固定 `--samples 1`。
@@ -1369,7 +1369,7 @@ const api = {
   },
 
   /**
-   * **版面守门**（docs/LAYOUT.md）：**当前这一帧**画了几块字、哪块在主体区里。
+   * **版面守门**（docs/spec/LAYOUT.md）：**当前这一帧**画了几块字、哪块在主体区里。
    *
    * 为什么必须在这里做、而不是静态扫描源码：**"同一帧里画了几块"是运行期事实**。
    * 钠那一期的问题（观众：「有些动画元素相互遮挡害得我搞不清楚到底要看哪个主体」）
