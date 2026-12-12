@@ -17,6 +17,7 @@ import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, writeFileSync, readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { analysisPaths, normalizeAudio } from '../src/core/task-media.js';
 import { resolveAudioTracks } from '../scripts/lib/cli/audio.mjs';
 import { readRhythmSource } from '../scripts/lib/rhythm.mjs';
 
@@ -39,15 +40,12 @@ const mod = await import(pathToFileURL(cfgPath).href);
 const cfg = mod.default ?? mod.config;
 if (!cfg?.timeline) { console.error('✗ 任务没有导出 timeline'); process.exit(2); }
 
-const tracks = resolveAudioTracks(task, ROOT, { audio: cfg.audio, fallback: false });
-const declaredAnalysisTrack = typeof cfg.audio === 'string'
-  ? cfg.audio
-  : cfg.audio?.music ?? cfg.audio?.mix ?? cfg.audio?.vo;
-// 配乐文件可能未入库，但同名分析表仍可用于还原时间线。
-const analysisTrack = declaredAnalysisTrack ? path.resolve(dir, declaredAnalysisTrack) : tracks.analysisSource;
-const analysisPath = cfg.analysis ? path.resolve(dir, cfg.analysis)
-  : analysisTrack && path.join(path.dirname(analysisTrack), `${path.parse(analysisTrack).name}.analysis.json`);
-const analysis = analysisPath && existsSync(analysisPath) ? JSON.parse(readFileSync(analysisPath, 'utf8')) : null;
+const tracks = resolveAudioTracks(task, ROOT, { audio: cfg.audio ?? null, fallback: false });
+const declared = normalizeAudio(cfg.audio);
+const analysisPath = analysisPaths(cfg).map((p) => path.resolve(dir, p)).find((p) => existsSync(p));
+const analysis = analysisPath ? JSON.parse(readFileSync(analysisPath, 'utf8')) : null;
+if (cfg.analysis && !analysisPath) throw new Error(`找不到任务指定的分析表 ${cfg.analysis}，也没有同名分析表`);
+if (analysisPath && !Array.isArray(analysis?.beats)) throw new Error(`分析表 ${analysisPath} 缺少 beats 数组`);
 const narration = typeof cfg.narration === 'string'
   ? JSON.parse(readFileSync(path.resolve(dir, cfg.narration), 'utf8'))
   : cfg.narration ?? null;
@@ -56,6 +54,9 @@ const narration = typeof cfg.narration === 'string'
 let audioUrl = '';
 let audioNote = '无音轨';
 const audioPath = tracks.packaging;
+if (!noAudio && declared.packaging && audioPath !== path.resolve(dir, declared.packaging)) {
+  console.warn(`⚠ 找不到播放音轨 ${declared.packaging}，${audioPath ? '改用 ' + path.basename(audioPath) : '将导出静音网页'}`);
+}
 if (audioPath && !noAudio) {
   const mb = statSync(audioPath).size / 1048576;
   if (mb <= maxAudioMB) {
@@ -81,7 +82,7 @@ import * as taskModule from ${JSON.stringify('./' + path.relative(ROOT, cfgPath)
 
 const cfg = taskModule.default ?? taskModule.config;
 const analysis = ${JSON.stringify(analysis)};
-const music = analysis ? new MusicData(analysis, { url: ${JSON.stringify(path.basename(analysisTrack ?? ''))} }) : null;
+const music = analysis ? new MusicData(analysis, { url: ${JSON.stringify(path.basename(declared.analysis ?? ''))} }) : null;
 mountFilm({
   cfg,
   styleResolved: resolveStyle(cfg),

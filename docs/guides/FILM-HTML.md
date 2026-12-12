@@ -19,6 +19,8 @@ node tools/probe-film-html.mjs out/<任务>/film.html    # 量具：能不能播
 
 播放器操作：`空格` 播放/暂停 · `←→` 逐帧 ·  拖进度条 · **`P` 截当前帧**（评审时指出哪一秒有问题不用录屏）。
 
+拖动和逐帧会同步音轨。方向键会先暂停，再按任务帧率移动一帧。播到片尾后再按播放会从头开始。
+
 ## 为什么它是可信的
 
 播放器使用引擎的实时渲染接口：
@@ -32,11 +34,13 @@ engine.render(t, { preview: true, toScreen: true, samples: 1 });
 
 - **音轨**沿用视频导出的选择规则，优先用 `audio.mix`。
 - **旁白表**可内联或从任务目录的 JSON 读取，供字幕、场景和 `dur: { vo: id }` 使用。`--no-audio` 只省略播放音轨，仍保留字幕和节拍数据。
-- **节拍**优先用任务指定的 `analysis`，其次用分析源音轨同名的 `.analysis.json`。分轨时分析源优先取 `audio.music`。
+- **节拍**优先用任务指定的 `analysis`，其次用分析源音轨旁的同名 `.analysis.json`，最后查 `audio/` 目录下的同名表。分轨时分析源优先取 `audio.music`。
 
 实现见 [`tools/film-html.mjs`](../../tools/film-html.mjs) 与 [`src/player.js`](../../src/player.js)；需要核验完整音画与字幕时使用 `anim video`。
 
 ## 量具（`tools/probe-film-html.mjs`）
+
+运行 `node tools/probe-film-playback.mjs` 可在 Chrome 中检查内嵌音轨、外置音轨、静音三种模式，覆盖拍点、字幕、拖动、逐帧、重播和窄屏布局。下面的静帧检查适用于任意导出网页。
 
 | 判据 | 为什么必须有 |
 |---|---|
