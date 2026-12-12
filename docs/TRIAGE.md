@@ -2,7 +2,7 @@
 
 创建日期：2026-12-12 ｜ 最后更新：2026-12-12
 
-2026-12-12 由 10 路只读快筛汇总。文档在 `docs/pending/` 下，路径省略该前缀。
+2026-12-12 由 10 路只读快筛汇总。本页保留初筛评级与分类，表内路径按初筛时的 `docs/pending/` 省略前缀，不代表当前文件位置或完成状态；当前批次、章节去向、验收范围与剩余内容统一见[迁移台账](project/documentation-migration.md)。
 
 不提炼或无用的 C、D 级文件已移到 `docs/skipped/`（保留原相对结构，只移动、未删除）：status/STATUS.md、archives/BENCHMARK-BATCH2.md、reference/REFERENCE-agent-video-projects.md、archives/history/README.md、archives/history/WORKORDER-gpt-2026-11-08.md、images/pdoom-raymarch-corridor.webp、images/three-instanced-cubes.webp。
 
@@ -72,7 +72,9 @@
 - archives/history/WORKORDER-gpt-2026-11-08：旧派工指令，内容被 PLAN 覆盖。
 - images/pdoom-raymarch-corridor.webp、images/three-instanced-cubes.webp：全仓无引用。
 
-## 可写成 ADR 的主题
+## 已建立的 ADR 主题
+
+以下首批主题已成文并登记在 [ADR 索引](adr/README.md)，来源原文可能仍只完成部分提炼；范围与剩余处理见[迁移台账](project/documentation-migration.md)。
 
 1. 采用 Remotion，保留 legacy 回退。
 2. 统一登记表与绝对切点量化。
@@ -123,14 +125,16 @@
 3. 流程、规则与模板 → production/ 与 production/templates/：CRAFT、CRAFT-RUBRIC、BAR、OPENING、ANTI-PPT、INDEPENDENT-REVIEW、DELIVERY、RHYTHM-EVALUATION、RULES、WAIVERS、SCENE-BRIEF-TEMPLATE、FACTS-TEMPLATE、TASK-STATE。工程纪律摘出一部分进根目录 CONTRIBUTING.md。
 4. 查表与诊断 → reference/：DIAGNOSIS、PERF（只留操作与参数口径）、STYLE-mg15、AGENT-MAIL。
 5. 研究与基准 → research/：REFERENCE-hyperframes、onetake（代码按行号引用，正文不能动）、eac-design-world、hypit、style-pack、world-execute；BENCHMARK-WEIGHTED；PERF 的实验部分；MOTION-SPIN-SHATTER §7 失败复盘。
-6. 决策记录（待新写）→ adr/：来源是 IMPROVEMENTS-1-3、IMPROVEMENTS-4-5、STATUS-rounds-1-6/7-10/11-12、HANDOFF-2026-10-25-night、HANDOFF-2026-11-01-relay、HANDOFF-THREEJS、HANDOVER-remotion、BACKLOG-done。
+6. 决策记录 → adr/：首批主题已成文，见 [ADR 索引](adr/README.md)；来源包括 IMPROVEMENTS-1-3、IMPROVEMENTS-4-5、STATUS-rounds-1-6/7-10/11-12、HANDOFF-2026-10-25-night、HANDOFF-2026-11-01-relay、HANDOFF-THREEJS、HANDOVER-remotion、BACKLOG-done。来源原文的其余内容仍按[迁移台账](project/documentation-migration.md)处理。
 7. 项目管理与进度 → project/：HANDOVER、HANDOVER-remotion、BACKLOG（拆成开放、冻结、待拍板、已销账）、REMOTION-ACCEPTANCE、AI-TEXT-AUDIT。
 8. 历史快照 → archives/：各类旧交接单与销账记录；被取代的 REFERENCE-remotion、BENCHMARK-BATCH2、REFERENCE-agent-video-projects、STATUS、各 README；WORKORDER-gpt-2026-11-08 可删。
 9. 生成物与图片 → generated/、images/：generated/shots（可重建）、CHANGES-vs-upstream（manual 段不能丢）；README 两张图和 BAR 的 5 张标杆图保留，两张无引用 webp 可删。
 
 提炼提醒：类型 1、2、3 的文档通常要拆成多份；类型 5、6 最容易被误当现行标准，旧阈值、历史分数、测试条数、固定模板数都要带适用范围。
 
-## 文档内部仍待统一的口径冲突
+## 初筛发现的旧文口径冲突
+
+以下保留初筛时的旧文问题。ENGINE 涉及的默认转场、fade 与模板清单已在现行正文中订正，不能继续作为未完成项派工；其余原文的处理状态以[迁移台账](project/documentation-migration.md)为准。
 
 - 默认转场：ENGINE §2.1 与 COOKBOOK §8 写默认交叉溶解，AGENTS.md 已是默认 push，显式 mix 才溶解。
 - fade：ENGINE §8 把 `1 - prog` 淡入写成错误，与「fade 是黑掉的量」冲突。

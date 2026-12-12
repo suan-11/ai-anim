@@ -129,7 +129,7 @@ node scripts/anim.mjs still <任务> --renderer legacy -t 1,2.5
 
 ## 来源
 
-- [待提炼的 LAYOUT](../archives/extracted/spec/LAYOUT.md)：§1 标注合并，§2 版面守门，§3 主体声明，§5 能力边界，§6.5 竖屏做法与字幕冲突。
+- [归档 LAYOUT](../archives/extracted/spec/LAYOUT.md)：§1 标注合并，§2 版面守门，§3 主体声明，§5 能力边界，§6.5 竖屏做法与字幕冲突。
 - 做法核对：[竖屏夹具配置](../../tasks/_portrait-lab/task.config.mjs)、[标题场景](../../tasks/_portrait-lab/scenes/hero.js)、[柱图场景](../../tasks/_portrait-lab/scenes/bars.js)：栅格、语义字号与时间线声明。
 - API 核对：[风格适配](../../src/style/index.js)、[主体与聚类判据](../../src/layout.js)、[标注行](../../src/kit/layout.js)、[镜头工厂](../../src/kit/shot.js)、[引擎合成](../../src/core/engine.js)。
 - 命令与读数核对：[check](../../scripts/cmd/check.mjs)、[still](../../scripts/cmd/still.mjs)、[CLI 守门格式化](../../scripts/lib/cli/gates.mjs)、[渲染器选路](../../scripts/lib/cli/renderer.mjs)。

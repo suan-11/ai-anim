@@ -142,5 +142,5 @@ HUD 会参与后处理。引擎字幕是独立的信息层，不参与泛光、�
 
 ## 来源
 
-- [旧 ENGINE](../archives/extracted/spec/ENGINE.md)：§2 渲染管线、§4.5 混合、§7 图层合成、§8 后处理执行与色彩语义；§7.5 视频 plate 的操作另行提炼。
+- [旧 ENGINE](../archives/extracted/spec/ENGINE.md)：§2 渲染管线、§4.5 混合、§7 图层合成、§8 后处理执行与色彩语义；§7.5 的操作见[视频图层指南](../guides/video-plate.md)。
 - 核实实现：[engine.js](../../src/core/engine.js)、[gl.js](../../src/core/gl.js)、[post.js](../../src/core/post.js)、[post-presets.js](../../src/core/post-presets.js)、[trans.js](../../src/core/trans.js)。

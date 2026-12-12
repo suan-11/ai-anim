@@ -164,7 +164,7 @@ node scripts/anim.mjs check <任务> --renderer legacy --quick
 
 ## 来源
 
-- [待提炼的 LAYOUT](../archives/extracted/spec/LAYOUT.md)：§1 纪律、主体区读数与标注合并，§2 判据，§2.5 几何判据，§3 主体声明与保留区，§4 阈值，§5 能力边界，§6.5 竖屏。
+- [归档 LAYOUT](../archives/extracted/spec/LAYOUT.md)：§1 纪律、主体区读数与标注合并，§2 判据，§2.5 几何判据，§3 主体声明与保留区，§4 阈值，§5 能力边界，§6.5 竖屏。
 - 实现核对：[布局判据](../../src/layout.js)、[页面审计接线](../../src/app.js)、[时间线声明](../../src/timeline.js)、[文字记账](../../src/core/text.js)。
 - 实现核对：[风格与画幅适配](../../src/style/index.js)、[字号与线宽 token](../../src/style/tokens.js)、[版面带](../../src/kit/bands.js)、[字幕层](../../src/core/captions.js)、[引擎字幕矩形](../../src/core/engine.js)。
 - 命令核对：[check](../../scripts/cmd/check.mjs)、[采样计划](../../scripts/lib/check-samples.mjs)、[CLI 守门格式化](../../scripts/lib/cli/gates.mjs)、[渲染器选路](../../scripts/lib/cli/renderer.mjs)。
