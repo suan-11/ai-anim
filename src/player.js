@@ -10,6 +10,7 @@
  */
 
 import { Engine } from './core/engine.js';
+import { makeNarration } from './core/narration.js';
 import { build } from './timeline.js';
 import { makePalette } from './core/palette.js';
 
@@ -20,7 +21,8 @@ function fmt(x) {
 }
 
 export async function mountFilm(o) {
-  const { cfg, styleResolved, music = null, audioUrl = '', title = '', duration, rhythm = null } = o;
+  const { cfg, styleResolved, music = null, audioUrl = '', title = '', duration = cfg.duration,
+    rhythm = null, narration = null, world = cfg.world } = o;
   const W = cfg.width ?? 1920, H = cfg.height ?? 1080, fps = cfg.fps ?? 60;
   const root = document.getElementById('film');
   root.innerHTML = [
@@ -36,8 +38,8 @@ export async function mountFilm(o) {
   style.textContent = [
     'html,body{margin:0;background:#0b0b0c;color:#e9e7e2;font:13px/1.4 ui-monospace,monospace}',
     '#film{display:flex;flex-direction:column;height:100vh}',
-    '.stage{flex:1;display:grid;place-items:center;min-height:0}',
-    'canvas{max-width:100%;max-height:100%;display:block}',
+    '.stage{flex:1;position:relative;min-height:0}',
+    'canvas{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;object-fit:contain;display:block}',
     '.bar{display:flex;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid #232326}',
     '#play{width:34px;height:28px;border:1px solid #333;background:#17181a;color:#e9e7e2;border-radius:6px;cursor:pointer}',
     '#seek{flex:1;accent-color:#ff5a2c}',
@@ -53,16 +55,24 @@ export async function mountFilm(o) {
   const palette = makePalette({ ...(styleResolved?.palette ?? {}), ...(cfg.palette ?? {}) });
   const engine = new Engine(canvas, { width: W, height: H, scale: 1, fps, palette });
   // ⚠ engine.load 要的是**排好时间的段表**（tasks.js 里 build() 的产物），不是 seq() 的原样
-  const segs = build(cfg.timeline, { bpm: music?.bpm ?? 120, duration });
+  const narrationData = makeNarration(narration, { duration });
+  const segs = build(cfg.timeline, {
+    bpm: music?.bpm ?? 120,
+    beats: music?.beats,
+    downbeats: music?.downbeats,
+    duration,
+    narration: narrationData,
+  });
   await engine.load({
     timeline: segs,
     rhythm,
     music,
     title: cfg.title ?? title,
     duration,
-    worldPass: cfg.world ?? null,
+    worldPass: world ?? null,
     styleResolved: styleResolved ?? null,
     captions: cfg.captions ?? null,
+    narration: narrationData,
   });
 
   const audio = audioUrl ? new Audio(audioUrl) : null;

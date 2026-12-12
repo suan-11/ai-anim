@@ -22,7 +22,7 @@
 
 | 能力 | 现状 | 位置 |
 |---|---|---|
-| 音轨 | **可分轨**：`task.audio = { music, vo, mix }`（分析源 = `music ?? mix ?? vo`，封装源 = `mix ?? music ?? vo`；没有独立 music 轨时会明确警告"节拍是从人声/混音里测的"） | `src/tasks.js` / `src/core/engine.js` |
+| 音轨 | `task.audio = { music, vo, mix }`。分析源为 `music ?? mix ?? vo`，封装和浏览器预览优先用 `mix ?? music ?? vo`。预览若无法播放混音，会回退到分析源并记录警告。没有独立配乐时，分析命令会提示节拍取自旁白或混音。 | `src/tasks.js` / `src/app.js` |
 | 节拍/包络 | `analyze` 从**分析源**测 bpm/拍/段落/包络，给 `f.beat` `f.a` | `scripts/anim.mjs analyze`、`src/core/audio.js` |
 | 词级时间轴 | `anim say` 把驱动给的词级时间戳写进 `audio/narration.json` 的 `lines[].words`（**整片绝对时间**，秒），`type.karaoke` 直接吃它 | `scripts/lib/say.mjs`、`src/core/text.js` |
 | 多轨混音 | `anim mix`：旁白摆到绝对时刻 + 闪避，混成**一条**轨（`audio/<任务>-mix.mp3`）；引擎侧仍然只认一条轨 | `scripts/lib/mix.mjs` |

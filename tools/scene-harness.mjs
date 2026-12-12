@@ -805,7 +805,7 @@ async function loadTaskSpec(name) {
   const mod = await import(pathToFileURL(cfg).href);
   const spec = mod.default ?? mod;
   if (!spec || typeof spec !== 'object') throw new Error(`tasks/${name}/task.config.mjs 没有 export default 一个对象`);
-  // 具名导出 `export const world = (ctx) => Pass`（与 src/tasks.js 的 loadTask 同一行逻辑）
+  // 具名导出 `export const world = (ctx) => Pass`（与 src/tasks.js 的 loadTaskConfig 同口径）
   if (spec.world == null && mod.world != null) spec.world = mod.world;
 
   /* ── 音乐：有预计算的分析 json 就用它（时间线里的 { beat }、f.beat、f.a 全靠它） ── */

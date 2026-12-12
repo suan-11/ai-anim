@@ -121,5 +121,17 @@ section('确定性：同样输入两次结果一致');
   ok(JSON.stringify(a) === JSON.stringify(b), '逐行相同');
 }
 
+section('数值与单位绑定');
+{
+  const { rows } = breakCaption('这次用的显存有 51 GB，再看内存。', { maxChars: 9 });
+  ok(rows.length === 2 && rows.every((row) => !row.startsWith('GB'))
+    && rows.join(' ').includes('51 GB'), `显存标签不拆（${rows.join(' / ')}）`);
+  for (const value of ['90.5 tok/s', '12.9 / 16.4 GB', '五十一 G', '−12.9 ℃', '¥-0.5 kHz']) {
+    ok(tokenize(`读数${value}为准`).includes(value), `${value} 是一个单元`);
+  }
+  ok(tokenize('51 GPU').includes('GPU') && !tokenize('51 GPU').includes('51 G'), '普通英文单词仍可起行');
+  ok(tokenize('24ms-long').includes('24ms-long'), '带数字的拉丁词保持完整');
+}
+
 console.log(`\n${fail ? `✗ ${fail} 项失败` : `✓ ${pass} 项全部通过`}（共 ${pass + fail} 项）`);
 process.exit(fail ? 1 : 0);
