@@ -17,30 +17,30 @@ async function start() {
   const [port] = await once(child, 'message', { signal: AbortSignal.timeout(15000) });
   return port;
 }
-function write(task, value) {
-  const dir = path.join(root, 'tasks', task);
+function write(folder, value) {
+  const dir = path.join(root, folder);
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'helper.js'), `export const value = '${value}';`);
 }
 try {
-  write('demo', 'before');
-  write('_shared', 'before');
+  const folders = ['tasks/demo', 'tasks/_shared', 'scripts'];
+  for (const folder of folders) write(folder, 'before');
   const port = await start();
   assert.notEqual(await start(), port);
-  for (const task of ['demo', '_shared']) {
+  for (const folder of folders) {
     const get = async () => {
-      const res = await fetch(`http://127.0.0.1:${port}/tasks/${task}/helper.js`);
+      const res = await fetch(`http://127.0.0.1:${port}/${folder}/helper.js`);
       assert.equal(res.status, 200);
       return res.text();
     };
     assert.match(await get(), /'before'/);
     // 首次导入后，留给文件监听器的异步注册时间。后续仍请求同一 URL，不能绕过 Vite 缓存。
     await delay(300);
-    write(task, 'after');
+    write(folder, 'after');
     for (let i = 0; i < 30 && !(await get()).includes("'after'"); i++) await delay(100);
-    assert.match(await get(), /'after'/, task);
+    assert.match(await get(), /'after'/, folder);
   }
-  console.log('✓ 私有 Vite 端口与当前、跨任务模块的更新检测通过');
+  console.log('✓ 私有 Vite 端口与当前任务、跨任务和按需载入模块的更新检测通过');
 } finally {
   for (const child of children) {
     if (child.exitCode !== null || child.signalCode !== null) continue;

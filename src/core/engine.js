@@ -1541,10 +1541,10 @@ export class Engine {
    * 交付格式是 RGBA（8.3MB/帧）还是 YUV420（3.11MB/帧），后者省掉 62% 的传输量。
    * 成片本来就是 yuv420p，所以这不是新增一次色度损失（详见 `gl.js` 的 `readNV12`）。
    *
-   * ⚠ 同样返回**复用缓冲**（下一次调用会覆盖）。
+   * @param {Uint8Array | null} [destination] 可指定本帧的写入区间。省略时下次调用会覆盖内部缓冲。
    * @returns {Uint8Array} NV12，行序自下而上
    */
-  readNV12() { return this.gl.readNV12(this.outRT); }
+  readNV12(destination = null) { return this.gl.readNV12(this.outRT, destination); }
 
   /**
    * 仅确认默认阈值下 RGB 全部正常。每格覆盖 8×8 个 texel，边界也逐个查。

@@ -35,35 +35,36 @@ async function encode() {
 try {
   await once(server, 'listening');
   const ws = `ws://127.0.0.1:${server.address().port}`;
-  // 先预热并采集原始帧。只保留 60 帧（约 178 MiB），各轮均重放这组输入。
-  const captured = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('采集原始帧超时')), 120000).unref();
-    server.once('connection', client => {
-      client.on('error', reject);
-      client.on('close', () => { clearTimeout(timer); reject(new Error('采集未完成')); });
-      client.on('message', (data, binary) => {
-        if (!binary) {
-          if (String(data) !== JSON.stringify({ done: count })) return reject(new Error(String(data)));
-          client.close();
-          resolve();
-        } else {
-          frames.push(data.subarray(12));
+  // 从首帧到末帧计时，排除启动和收尾。Node 收到即应答，保留真实推流的进程间竞争。
+  async function stream(capture) {
+    const received = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('采集原始帧超时')), 120000).unref();
+      server.once('connection', client => {
+        let n = 0, first = 0, last = 0;
+        client.on('error', reject);
+        client.on('close', () => { clearTimeout(timer); reject(new Error('采集未完成')); });
+        client.on('message', (data, binary) => {
+          if (!binary) {
+            if (n !== count || String(data) !== JSON.stringify({ done: count })) return reject(new Error(String(data)));
+            client.close();
+            resolve((last - first) / (count - 1));
+            return;
+          }
+          last = performance.now();
+          if (n === 0) first = last;
+          n++;
+          if (data.length !== bytes + 12 || n > count) return reject(new Error('推流原始帧异常'));
+          if (capture) frames.push(data.subarray(12));
           client.send('ack');
-        }
+        });
       });
     });
-  });
-  await Promise.all([page.evaluate(p => window.__anim.stream(p), { ...params, ws, worker: true }), captured]);
+    const [ms] = await Promise.all([received, page.evaluate(p => window.__anim.stream(p), { ...params, ws, worker: true })]);
+    return ms;
+  }
+  // 先预热并采集原始帧。只保留 60 帧（约 178 MiB），各轮均重放这组输入。
+  await stream(true);
   assert.equal(frames.length, count);
-  assert(frames.every(frame => frame.length === bytes));
-  server.on('connection', client => {
-    let received = 0;
-    client.on('message', (data, binary) => {
-      if (!binary || data.length !== bytes + 12) return client.terminate();
-      client.send('ack');
-      if (++received === count) client.close();
-    });
-  });
   const rows = [];
   for (let i = 0; i < rounds; i++) {
     const time = await page.evaluate(({ count, params }) => {
@@ -91,17 +92,28 @@ try {
       } finally { e.scanNonFinite = scan; }
     }, { count, params });
     // 浏览器 → Node，二进制帧带真实大小的帧头，收到即应答，排除 ffmpeg。
+    server.once('connection', client => {
+      let received = 0;
+      client.on('message', (data, binary) => {
+        if (!binary || data.length !== bytes + 12) return client.terminate();
+        client.send('ack');
+        if (++received === count) client.close();
+      });
+    });
     const transportMs = await page.evaluate(async ({ count, ws, params }) => {
       const { openFrameStream } = await import('/src/core/frame-stream.js');
       const pixels = window.__animEngine.readNV12();
-      const header = new Uint8Array(12);
+      const frameBytes = pixels.length + 12;
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('独立传输超时')), 60000);
         let start, sent = 0, received = 0;
         const pump = () => {
           while (sent < count && sent - received < params.inflight) {
-            header[0] = sent++;
-            socket.sendFrame(header, pixels);
+            // 固定帧重放也走生产的整包转移路径。复制代替 GPU 填充，以免把读回算两遍。
+            const packet = new Uint8Array(frameBytes);
+            packet[0] = sent++;
+            packet.set(pixels, 12);
+            socket.sendFrame(packet);
           }
         };
         const socket = openFrameStream(ws, true, {
@@ -116,14 +128,18 @@ try {
         });
       });
     }, { count, params, ws });
-    rows.push({ ...time, transportMs, encodeMs: await encode() });
+    rows.push({ ...time, transportMs, encodeMs: await encode(), streamedMs: await stream(false) });
   }
   const median = key => {
     const v = rows.map(row => row[key]).sort((a, b) => a - b);
     return (v[Math.floor((v.length - 1) / 2)] + v[Math.floor(v.length / 2)]) / 2;
   };
   const stages = ['pageMs', 'transportMs', 'encodeMs'].map(median);
-  console.log(JSON.stringify({ samples, count, rows, medianMs: stages, idealFps: 1000 / Math.max(...stages) }, null, 2));
+  const streamedMs = median('streamedMs');
+  console.log(JSON.stringify({
+    samples, count, rows, medianMs: stages, idealFps: 1000 / Math.max(...stages),
+    streamedMs, streamedFps: 1000 / streamedMs,
+  }, null, 2));
 } finally {
   for (const client of server.clients) client.terminate();
   server.close();

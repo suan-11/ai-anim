@@ -717,13 +717,18 @@ export class GL {
    * 就是把 GPU 的 NV12 与"CPU 从 RGBA 现算的 NV12"逐字节比，判据是 ±1 以内。
    *
    * @param {RT} rt 线性光的渲染目标（一般是 `engine.outRT`）
+   * @param {Uint8Array | null} [destination] 提供目标视图时直接写入它，默认复用内部缓冲。
    * @returns {Uint8Array} NV12：先 Y 平面（w×h），再交错 UV 平面（w/2 × h/2，U,V,U,V…）；
    *   行序**自下而上**，与 `readPixels` 一致（ffmpeg 那侧统一 `vflip`）
    */
-  readNV12(rt) {
+  readNV12(rt, destination = null) {
     const g = this.ctx;
     const w = rt.w, h = rt.h;
     const uw = w >> 1, uh = h >> 1;
+    const bytes = (w * h * 3) >> 1;
+    if (destination != null && (!(destination instanceof Uint8Array) || destination.byteLength !== bytes)) {
+      throw new RangeError(`NV12 读回需要 ${bytes} 字节的 Uint8Array`);
+    }
     let st = this._nv12;
     if (!st || st.w !== w || st.h !== h) {
       st = this._nv12 = {
@@ -735,7 +740,7 @@ export class GL {
         y: new RT(this, w, h, { float: false, format: 'r8' }),
         uv: new RT(this, uw, uh, { float: false, format: 'rg8' }),
         pass: new Pass(this, NV12_FRAG, { src: rt, mode: 0 }, { key: 'nv12_encode', blend: false }),
-        buf: new Uint8Array((w * h * 3) >> 1),
+        buf: null,
       };
       // 这一笔不是"画面的一部分"：别让它进背景守门的记账（`_notePaint`）
       st.pass.noFull = true;
@@ -746,7 +751,7 @@ export class GL {
     p.set({ mode: 1 });
     p.render(this, st.uv, 0, 0);
 
-    const out = st.buf;
+    const out = destination ?? (st.buf ??= new Uint8Array(bytes));
     // ⚠ `PACK_ALIGNMENT` 默认是 4：R8/RG8 的行宽不是 4 的倍数时 readPixels 会给**每一行**
     //   补到 4 字节边界（probe-r8 量到 13 像素宽的 R8 行距是 16），直接按紧凑布局喂给
     //   ffmpeg 会整片错位。钉成 1 之后两个平面直接落进 `out` 的连续区间 ——

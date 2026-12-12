@@ -50,6 +50,11 @@ try {
     const WebSocketImpl = window.WebSocket, WorkerImpl = window.Worker;
     const hashes = [];
     const read = engine.readNV12;
+    for (const bad of [new Uint8Array(12), new Uint8Array(w * h * 1.5 + 12)]) {
+      let invalid = false;
+      try { read.call(engine, bad); } catch (err) { invalid = err instanceof RangeError; }
+      assert(invalid, 'NV12 读回必须拒绝长度不符的视图');
+    }
     const messages = [], frames = [];
     let socket;
     try {
@@ -59,8 +64,12 @@ try {
         constructor() { socket = this; }
         send(message) { messages.push(message); }
       };
-      engine.readNV12 = function () {
-        const pixels = read.call(this);
+      engine.readNV12 = function (destination) {
+        assert(destination.byteOffset === 12 && destination.byteLength === w * h * 1.5, '读回区间必须紧接在帧头之后');
+        const pixels = read.call(this, destination);
+        assert(pixels === destination, '读回应返回指定视图');
+        const direct = read.call(this);
+        assert(direct.buffer !== destination.buffer && direct.every((v, i) => v === destination[i]), '帧内写入与独立 NV12 读回不符');
         const [dx, dy] = this.lastPost.shake ?? [0, 0];
         frames.push({ header: [this.lastSamples, dx, dy], pixels: pixels.slice() });
         return pixels;
@@ -75,7 +84,7 @@ try {
         assert(frames.length === Math.min(6, ack + 2), `第 ${ack} 个 ack 后在途帧数不符`);
       }
       assert(messages.length === 7 && JSON.parse(messages[6]).done === 6, '应只在末帧后发送一次完成消息');
-      // 延后读取，确保复用的帧头和 NV12 缓冲不会改写已排队的数据。
+      // 延后读取，确保每个包都有独立的帧头与像素，后续帧不会改写已排队的数据。
       for (const [i, { header, pixels }] of frames.entries()) {
         const data = await new Response(messages[i]).arrayBuffer();
         hashes.push([...new Uint8Array(await crypto.subtle.digest('SHA-256', data))]);

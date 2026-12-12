@@ -349,7 +349,14 @@ function frameProgress(total) {
   };
 }
 
-async function renderParts(output, { task, id, ranges, fps, scale, crf, samples, force, progress, verify, render, publish, sourceGuard }) {
+// 每页至少预算 512 MiB，并给系统预留 1 GiB。缩小截图时仍要按原尺寸为 WebGL 留空间。
+export function remotionVideoPages(pixels, cores = os.availableParallelism(), free = os.freemem()) {
+  const gib = 1024 ** 3;
+  const perPage = Math.max(gib / 2, pixels * 512);
+  return Math.max(1, Math.min(4, Math.floor(cores / 2), Math.floor((free - gib) / perPage)));
+}
+
+async function renderParts(output, { task, id, ranges, fps, scale, crf, samples, force, progress, verify, render, publish, sourceGuard, concurrency }) {
   // Use the BEFORE-load baseline approved by the gate, never take a new baseline here.
   sourceGuard.assertCurrent();
   const sources = sourceGuard.expected;
@@ -359,27 +366,50 @@ async function renderParts(output, { task, id, ranges, fps, scale, crf, samples,
     1, process.platform, process.arch, sources, browserInfo, id, ranges, fps, scale, crf, samples,
   ])).digest('hex').slice(0, 20);
   const cache = path.join(remotionPartsDirectory(output), key);
-  const files = [];
-  let completed = 0;
-  log(`分 ${ranges.length} 块渲染（Remotion，已验证分块可续跑）`);
-  for (const [start, end] of ranges) {
-    // 缓存块在验片后检查。新块在 render 开始前检查，renderFile 发布前再完整重算一次。
-    const frames = end - start + 1;
-    const part = path.join(cache, `f${start}-${end}.mp4`);
-    if (!force && existsSync(part) && (await verify(part, frames, true)).length === 0) {
-      sourceGuard.assertCurrent();
-      log(`  复用分块 ${start}–${end}`);
-    } else {
-      await renderFile(part, async (pending) => {
-        await render(pending, start, end, (done) => progress(completed + done));
-        const issues = await verify(pending, frames, true);
-        if (issues.length) throw new Error(issues.join('\n'));
-      }, sourceGuard.assertForPublish);
-    }
-    files.push({ part, frames });
-    completed += frames;
-    progress(completed);
+  // 编码可以乱序完成，拼接顺序只取决于时间线。新块仍要逐个验片和核对发布来源。
+  const files = ranges.map(([start, end]) => ({
+    part: path.join(cache, `f${start}-${end}.mp4`), frames: end - start + 1,
+  }));
+  // 续跑时将页面集中分配给缺失的块。全部命中时并行验片，损坏的块在同一队列补渲。
+  if (!force) {
+    const missing = files.filter(({ part }) => !existsSync(part)).length;
+    if (missing) concurrency = Math.min(concurrency, missing);
   }
+  log(`分 ${ranges.length} 块渲染（Remotion，最多 ${concurrency} 块并行，已验证分块可续跑）`);
+  let next = 0, completed = 0;
+  let failure;
+  async function runLane() {
+    while (!failure && next < files.length) {
+      const index = next++;
+      const { part, frames } = files[index];
+      const [start, end] = ranges[index];
+      let reported = 0;
+      const advance = done => {
+        if (done <= reported || done > frames) return;
+        completed += done - reported;
+        reported = done;
+        progress(completed);
+      };
+      try {
+        if (!force && existsSync(part) && (await verify(part, frames, true)).length === 0) {
+          sourceGuard.assertCurrent();
+          log(`  复用分块 ${start}–${end}`);
+        } else {
+          await renderFile(part, async (pending) => {
+            await render(pending, start, end, advance, concurrency);
+            const issues = await verify(pending, frames, true);
+            if (issues.length) throw new Error(issues.join('\n'));
+          }, sourceGuard.assertForPublish);
+        }
+        advance(frames);
+      } catch (error) {
+        // 停止领取新块，等其他在途块退出后再关闭唯一的浏览器。先前通过校验的块可续用。
+        failure ??= error instanceof Error ? error : new Error(String(error));
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, runLane));
+  if (failure) throw failure;
 
   await renderFile(output, (pending) => publish(
     pending,
@@ -405,12 +435,14 @@ export async function runRemotion(command, args) {
   const parsed = parseArgs(command, args);
   const release = lockRenderTask(parsed.task);
   // 首个需要重渲的块才打包、打开 Chrome。整片命中缓存时不启动渲染器。
-  let session;
+  let session, opening;
   const getSession = async (inputProps, scale) => {
-    session ??= await openRemotionSession({
+    // 并行分块可能同时首次请求浏览器，先共享打开中的 Promise。
+    opening ??= openRemotionSession({
       compositionId: parsed.id, inputProps, forceDeviceScaleFactor: scale,
       binariesDirectory: command === 'still' ? null : resolveRemotionBinariesDir(),
     });
+    session = await opening;
     return session;
   };
   try {
@@ -488,10 +520,13 @@ async function renderRemotion(command, { task, id, meta, options }, getSession) 
   const size = [Math.floor(width * scale), Math.floor(height * scale)];
   if (size.some((n) => n % 2 !== 0)) throw new Error(`H.264 输出宽高必须为偶数（收到 ${size.join('×')}）`);
 
-  const render = async (output, start, end, onFrame) => {
+  const pixels = Math.max(width * height, size[0] * size[1]);
+  const pageBudget = remotionVideoPages(pixels);
+  const render = async (output, start, end, onFrame, lanes = 1) => {
     sourceGuard.assertCurrent();
     const session = await getSession(inputProps, scale);
-    await session.renderVideo({ output, start, end, scale, crf, onFrame });
+    const pages = end - start + 1 < 12 ? 1 : Math.floor(pageBudget / lanes);
+    await session.renderVideo({ output, start, end, scale, crf, onFrame, pages });
   };
 
   // --dry-run：渲 10 帧测速，估全片时间，不出片
@@ -560,7 +595,8 @@ async function renderRemotion(command, { task, id, meta, options }, getSession) 
     const ranges = meta.eval === 'config-only'
       ? nativeChunkRanges(first, last, segmentSize, segments)
       : overlapAwareChunkRanges(first, last, segmentSize, segments);
-    await renderParts(output, { task, id, ranges, fps, scale, crf, samples, force: options.has('force'), progress, verify, render, publish, sourceGuard });
+    const concurrency = Math.min(ranges.length, pageBudget, 3);
+    await renderParts(output, { task, id, ranges, fps, scale, crf, samples, force: options.has('force'), progress, verify, render, publish, sourceGuard, concurrency });
   } else {
     await renderFile(output, (pending) => publish(
       pending,

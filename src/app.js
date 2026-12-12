@@ -909,7 +909,8 @@ const api = {
     let i = 0;
     const limit = Number.isSafeInteger(o.inflight) && o.inflight > 0 ? o.inflight : 4;
     let inflight = 0;
-    const header = new DataView(new ArrayBuffer(12));
+    const headerBytes = 12;
+    const frameBytes = headerBytes + ((engine.gl.pw * engine.gl.ph * 3) >> 1);
     perfBreakdown = o.breakdown ? [] : null;
     const streamId = ++streamState.started;
     streamState.url = o.ws;
@@ -985,7 +986,10 @@ const api = {
         scanNf: doScan,
       });
       const t1 = bd ? performance.now() : 0;
-      const px = engine.readNV12();
+      // 读回直接落在帧头之后，避免每帧再复制一份 NV12。只在取得在途名额后分配。
+      const packet = new Uint8Array(frameBytes);
+      const header = new DataView(packet.buffer, 0, headerBytes);
+      engine.readNV12(packet.subarray(headerBytes));
       if (bd) bd.push({ render: t1 - t0, readback: performance.now() - t1, samples: r.samples });
       // 帧头 12 字节 = 子帧数 + 这一帧的 post.shake（物理像素，y 向下），其后是 **NV12** 像素
       // （Y 平面 w×h + 交错 UV 平面 w/2×h/2 = 每帧 3.11MB，比 RGBA 少 62%）。
@@ -997,7 +1001,7 @@ const api = {
       header.setFloat32(0, r.samples, true);
       header.setFloat32(4, Array.isArray(sh) ? (Number(sh[0]) || 0) : 0, true);
       header.setFloat32(8, Array.isArray(sh) ? (Number(sh[1]) || 0) : 0, true);
-      ws.sendFrame(header, px);
+      ws.sendFrame(packet);
       i++;
       streamState.sent = i;
       reportRenderErrors();

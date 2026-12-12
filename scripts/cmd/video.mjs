@@ -10,7 +10,7 @@ import { flag, opt, rest } from "../lib/cli/args.mjs";
 import { analyzeTaskAudio, resolveAudioTracks } from "../lib/cli/audio.mjs";
 import { collectRenderErrors, decideGateFailure, failOnRenderErrors, gateFailureLines, knownCauseHeadline, reportErrors } from "../lib/cli/gates.mjs";
 import { log, warn } from "../lib/cli/log.mjs";
-import { audioMuxArgs, checkFfmpeg, checkTimestamps, checkVideoFile, ffmpegCmd, pickVideoEncoder, runFfmpeg, signedExitCode } from "../lib/cli/media.mjs";
+import { audioMuxArgs, checkFfmpeg, checkTimestamps, checkVideoFile, ffmpegCmd, pickVideoEncoder, warmVideoEncoder, runFfmpeg, signedExitCode } from "../lib/cli/media.mjs";
 import { ROOT, dirStats, mb, pickTask, taskOut } from "../lib/cli/paths.mjs";
 import { children, closeSession, getSession, lockRenderTask, openSession } from "../lib/cli/session.mjs";
 import { changedSources, engineAtoms, segmentManifest, sourceMtimes } from "../lib/cli/sources.mjs";
@@ -593,8 +593,11 @@ async function renderVideo(task, short) {
   const scale = draft ? (Number(opt('scale', '0')) || 0.5) : (Number(opt('scale', '0')) || undefined);
 
   const segStart = Date.now();
+  // 与浏览器初始化并行检查编码器。NVENC 等页面报告物理尺寸后再实编一帧。
+  const encoderReady = !flag('dry-run') && warmVideoEncoder(opt('vcodec', process.env.ANIM_VCODEC || 'libx264'));
   await openSession({ task, scale, only: opt('only', undefined), lockHeld: true, prepareAudio });
   try {
+    await encoderReady;
     const info = getSession().info;
     if (prepareAudio && JSON.stringify(info.audioConfig) !== JSON.stringify(audioConfig)) {
       abortVideo('变体音轨配置在加载期间发生变化，未开始渲染。');
@@ -817,6 +820,7 @@ async function renderVideo(task, short) {
       log(`  ── 分段计时（--breakdown，B0）──`);
       log(`  页面 render   avg ${f1(b.page.renderAvg)}ms  p50 ${f1(b.page.renderP50)}  p95 ${f1(b.page.renderP95)}  (${b.page.n} 帧)`);
       log(`  页面 readNV12 avg ${f1(b.page.readbackAvg)}ms  p95 ${f1(b.page.readbackP95)}`);
+      log(`  首帧 ${b.node.firstFrameMs}ms  首末帧间隔 ${b.node.receiveSpanMs}ms  收尾 ${b.node.tailMs}ms`);
       log(`  Node 收帧间隔 avg ${f1(b.node.recvGapAvg)}ms  p95 ${f1(b.node.recvGapP95)}`);
       log(`  ffmpeg 背压   总 ${f1(b.node.ffBlockedTotalMs)}ms  占整段 ${f1(b.node.ffBlockedPct)}%`);
       const renderShare = b.wallMs ? 100 * (b.page.renderAvg * b.frames) / b.wallMs : 0;
@@ -880,7 +884,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
   //   最常见的发行包）**没有 libx264**，硬写默认值的结果是 ffmpeg 打一行
   //   `Unrecognized option 'x264-params'` 就退出，而 CLI 在那儿等帧（2026-10-25 实测挂 20 分钟）。
   //   `ANIM_VCODEC` 给"这台机器固定用某个编码器"留了个口子，优先级低于 `--vcodec`。
-  const vcodec = pickVideoEncoder(opt('vcodec', process.env.ANIM_VCODEC || 'libx264'));
+  const vcodec = pickVideoEncoder(opt('vcodec', process.env.ANIM_VCODEC || 'libx264'), `${pw}x${ph}`);
   const isNvenc = vcodec.endsWith('_nvenc');
   args.push('-c:v', vcodec, '-pix_fmt', 'yuv420p');
   if (vcodec.startsWith('libx264')) {
@@ -1047,7 +1051,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
   let maxBlockedMs = 0;
   // B0 分段计时（--breakdown，只测量）：Node 侧记「收帧间隔」与「ffmpeg 背压总时长」。
   let bdFfBlockedTotal = 0;
-  let bdLastRecv = 0;
+  let bdFirstRecv = 0, bdLastRecv = 0;
   const bdGaps = [];
   const bump = (why) => { lastProgressAt = Date.now(); progressWhy = why; };
 
@@ -1179,7 +1183,12 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
        * 这些帧**不计数也不写**：产物本来就要删掉，计进去只会让人以为"帧数是齐的"。
        */
       if (finished || stdinClosed) return;
-      if (breakdown) { const now = Date.now(); if (bdLastRecv) bdGaps.push(now - bdLastRecv); bdLastRecv = now; }
+      if (breakdown) {
+        const now = Date.now();
+        if (bdLastRecv) bdGaps.push(now - bdLastRecv);
+        else bdFirstRecv = now;
+        bdLastRecv = now;
+      }
       frames++;
       consecErrFrames = 0;
       bump(`收到第 ${frames} 帧`);
@@ -1402,7 +1411,12 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
       bd = {
         frames, wallMs: wall,
         page: { renderAvg: avg(renders), renderP50: q(renders, 0.5), renderP95: q(renders, 0.95), readbackAvg: avg(readbacks), readbackP95: q(readbacks, 0.95), n: renders.length },
-        node: { recvGapAvg: avg(bdGaps), recvGapP95: q(bdGaps, 0.95), ffBlockedTotalMs: bdFfBlockedTotal, ffBlockedPct: wall ? 100 * bdFfBlockedTotal / wall : 0 },
+        node: {
+          firstFrameMs: bdFirstRecv ? bdFirstRecv - t0 : 0, receiveSpanMs: bdLastRecv - bdFirstRecv,
+          tailMs: t0 + wall - (bdLastRecv || t0),
+          recvGapAvg: avg(bdGaps), recvGapP95: q(bdGaps, 0.95),
+          ffBlockedTotalMs: bdFfBlockedTotal, ffBlockedPct: wall ? 100 * bdFfBlockedTotal / wall : 0,
+        },
       };
     } catch { bd = null; }
   }

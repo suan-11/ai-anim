@@ -1,7 +1,6 @@
 // @ts-check
 import { fork } from "node:child_process";
 import path from "node:path";
-import { chromium } from "playwright-core";
 import { flag, opt } from "./args.mjs";
 import { log } from "./log.mjs";
 import { ROOT } from "./paths.mjs";
@@ -35,7 +34,7 @@ let session = null;
 let sessionWatch = null;
 
 // 浏览器和开发服务独立启动。私有 Vite 直接等待 listen，不猜端口、不轮询未监听的地址。
-async function sessionUrl(resources, task) {
+async function existingUrl() {
   const explicit = opt('url', '');
   if (explicit) return explicit;
   const candidate = 'http://127.0.0.1:5173';
@@ -47,6 +46,10 @@ async function sessionUrl(resources, task) {
       return candidate;
     }
   } catch { /* 未开预览服务 */ }
+  return null;
+}
+
+async function privateUrl(resources, task) {
   const vite = resources.vite = fork(new URL('./private-vite.mjs', import.meta.url), [task], {
     cwd: ROOT, execArgv: [], stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     env: { ...process.env, ANIM_NO_HMR: '1' },
@@ -119,6 +122,8 @@ async function openSession(o) {
 }
 
 async function launchPage(resources) {
+  // Remotion 和纯 CLI 指令无需初始化 Playwright。旧引擎在服务启动时并行加载它。
+  const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({
     /**
      * 浏览器通道。默认 `chrome`（官方 Chrome，`channel: 'chrome'` 是 **playwright-core 的
@@ -170,7 +175,9 @@ async function launchPage(resources) {
 
 async function launchSession(o, release, resources) {
   // 失败也要等另一方落定，否则可能漏掉刚启动的浏览器或监听端口。
-  const [service, client] = await Promise.allSettled([sessionUrl(resources, o.task), launchPage(resources)]);
+  // Playwright 首次导入会同步占用事件循环，先让子进程开始监听。
+  const existing = await existingUrl();
+  const [service, client] = await Promise.allSettled([existing ?? privateUrl(resources, o.task), launchPage(resources)]);
   if (service.status === 'rejected') throw service.reason;
   if (client.status === 'rejected') throw client.reason;
   const url = service.value;

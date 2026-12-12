@@ -40,6 +40,30 @@ export async function renderStills(session, requests, publish) {
 }
 
 /**
+ * 同一浏览器的标签会轮流抢前台，拖慢 Remotion 的逐帧就绪等待。仅对本会话中新建的
+ * 空白渲染页请求独立的无头窗口，帧号分配、截图和关闭仍全部交给 Remotion。
+ * Remotion 4.0.404 暂无窗口选项。缺少连接接口或浏览器不支持时沿用原调用。
+ */
+export function separateRenderWindows(browser) {
+  const connection = browser.connection;
+  if (typeof connection?.send !== 'function') return;
+  const send = connection.send.bind(connection);
+  let enabled = true;
+  // 只读连接无法替换方法，Reflect.set 返回 false 时继续使用原接口。
+  Reflect.set(connection, 'send', async (method, ...args) => {
+    const params = args[0];
+    if (enabled && method === 'Target.createTarget' && params?.url === 'about:blank' && params.newWindow == null) {
+      try { return await send(method, { ...params, newWindow: true }, ...args.slice(1)); }
+      catch (err) {
+        if (!/newWindow|not supported|invalid parameters|unsupported/i.test(String(err))) throw err;
+        enabled = false;
+      }
+    }
+    return send(method, ...args);
+  });
+}
+
+/**
  * 同一任务、同一组输入只打包和选择合成一次。每次 renderMedia 仍独立编码一个完整片段。
  * @param {{ compositionId: string, inputProps?: Record<string, unknown>, binariesDirectory?: string|null, forceDeviceScaleFactor?: number,
  *           onBrowserLog?: (log: any) => void }} opts
@@ -87,6 +111,7 @@ export async function openRemotionSession({ compositionId, inputProps = {}, bina
       ...(onBrowserLog ? { onBrowserLog } : {}),
     };
     const composition = await selectComposition({ ...shared, id: compositionId });
+    if (browserExecutable) separateRenderWindows(browser);
     return {
       composition, serveUrl, close,
       /** @param {{ frame: number, scale?: number, output?: string|null, inputProps?: Record<string, unknown> }} p */
@@ -118,12 +143,10 @@ export async function openRemotionSession({ compositionId, inputProps = {}, bina
         });
         if (seen.size !== count) throw new Error(`Remotion 连续帧不完整，收到 ${seen.size}/${count} 帧`);
       },
-      /** @param {{ output: string, start: number, end: number, scale: number, crf: number, onFrame?: (n: number) => void }} p */
-      renderVideo({ output, start, end, scale, crf, onFrame }) {
+      /** @param {{ output: string, start: number, end: number, scale: number, crf: number, onFrame?: (n: number) => void, pages?: number }} p */
+      renderVideo({ output, start, end, scale, crf, onFrame, pages }) {
         // 与 packages/remotion/remotion.config.ts 同档。音轨由 CLI 在所有片段拼完后统一封装。
-        // 短片和短分块的页面初始化占比较高。长片保留原有并发度。
-        const concurrency = end - start + 1 <= 2 * composition.fps
-          ? Math.min(2, renderSettings.concurrency) : renderSettings.concurrency;
+        const concurrency = Math.min(pages ?? Infinity, renderSettings.concurrency, end - start + 1);
         return renderMedia({
           ...shared, composition, outputLocation: output, frameRange: [start, end], scale, crf,
           imageFormat: renderSettings.imageFormat, concurrency,

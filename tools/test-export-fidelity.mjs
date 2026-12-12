@@ -11,7 +11,7 @@ import { EventEmitter } from 'node:events';
 import * as adapters from '../scripts/lib/render-output.mjs';
 import { resolveAudioTracks as readAudioTracks } from '../scripts/lib/cli/audio.mjs';
 import { blockSignature } from '../scripts/lib/blocksig.mjs';
-import { renderStills } from '../scripts/lib/cli/remotion-api.mjs';
+import { renderStills, separateRenderWindows } from '../scripts/lib/cli/remotion-api.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-export-fidelity-'));
 const noop = () => {};
@@ -34,7 +34,7 @@ for (const [only,full] of [['hook,close',true],['hook',false],['close',false],[n
 const context = vm.createContext({
   ...fs, ...adapters, path, ROOT: root, process, console, Buffer, setTimeout, clearTimeout, setInterval, clearInterval,
   pickTask: () => 'fixture', opt: (k,d) => options.has(k) ? options.get(k) : d, flag: k => options.has(k), rest: [],
-  checkFfmpeg: async () => true, openSession: async (o) => onOpen(o), closeSession: async () => {}, getSession: () => ({info}), lockRenderTask: () => noop,
+  checkFfmpeg: async () => true, warmVideoEncoder: noop, openSession: async (o) => onOpen(o), closeSession: async () => {}, getSession: () => ({info}), lockRenderTask: () => noop,
   resolveAudioTracks: () => ({}), openingContentSignature: () => source,
   assertOpeningForRender: async (_, opts) => { approvedOptions = opts; return {contentSource: source}; },
   log: noop, warn: noop, die: message => { throw new Error(message); }, taskOut: (_,file) => path.join('out',file),
@@ -60,6 +60,115 @@ vm.runInContext(code, context, {filename:'scripts/cmd/video.mjs'});
 context.injectedRender = async ({out}) => { renderCalls++; onRender(); fs.writeFileSync(out,'new delivery'); return {code:0,frames:96,samplesHist:'1',elapsed:10,shake:null}; };
 vm.runInContext('renderToFile = injectedRender; reportIntermediates = () => {}; reportShake = () => {}; reportErrors = () => {};',context);
 let checks=0;
+async function checkEncoderProbe() {
+  // 模拟有 NVENC 但不接受小画幅的机器。两种尺寸在同一个进程内不能互用探测结果。
+  const source = fs.readFileSync(new URL('../scripts/lib/cli/media.mjs', import.meta.url), 'utf8')
+    .split('\n').filter(line => !line.startsWith('import ') && !line.startsWith('export {')).join('\n')
+    .replace('export async function warmVideoEncoder', 'async function warmVideoEncoder');
+  const attempts = [];
+  const run = (bin, args) => {
+    if (args.includes('-encoders')) return { status: 0, stdout: ' V..... libx264 H.264\n V....D h264_nvenc NVENC\n V..... libopenh264 H.264' };
+    const name = args[args.indexOf('-c:v') + 1];
+    const size = args[args.indexOf('-i') + 1].match(/s=(\d+x\d+)/)[1];
+    attempts.push([name, size]);
+    return { status: name === 'h264_nvenc' && size === '64x64' ? 1 : 0 };
+  };
+  const media = vm.createContext({
+    process: { env: {}, platform: 'linux' }, warn: noop, die: msg => { throw new Error(msg); },
+    spawnSync: run, execFile(bin, args, opts, done) {
+      const result = run(bin, args);
+      done(result.status ? new Error('invalid size') : null, result.stdout ?? '', '');
+      return {};
+    },
+  });
+  vm.runInContext(source, media, { filename: 'scripts/lib/cli/media.mjs' });
+  await media.warmVideoEncoder('libx264');
+  assert.equal(media.pickVideoEncoder('libx264', '1920x1080'), 'libx264');
+  await media.warmVideoEncoder('h264_nvenc');
+  assert.equal(media.pickVideoEncoder('h264_nvenc', '1920x1080'), 'h264_nvenc');
+  assert.equal(media.pickVideoEncoder('h264_nvenc', '64x64'), 'libopenh264');
+  assert.equal(media.pickVideoEncoder('h264_nvenc', '1920x1080'), 'h264_nvenc');
+  assert.deepEqual(attempts, [['libx264', '64x64'], ['h264_nvenc', '1920x1080'], ['h264_nvenc', '64x64'], ['libopenh264', '64x64']]);
+}
+
+async function checkWindowFallback() {
+  // 独立窗口仅影响本会话的新空白页。老浏览器拒绝该参数时只探测一次。
+  const calls = [];
+  const connection = { async send(...args) {
+    calls.push(args);
+    if (args[1]?.newWindow) throw new Error('Invalid parameters: newWindow');
+    return 'ok';
+  } };
+  separateRenderWindows({ connection });
+  const open = 'Target.createTarget', blank = { url: 'about:blank' };
+  await connection.send('Browser.getVersion');
+  await connection.send(open, { ...blank, newWindow: false });
+  await connection.send(open, { url: 'about:other' });
+  assert.equal(await connection.send(open, blank, 123), 'ok');
+  await connection.send(open, blank);
+  assert.deepEqual(calls, [
+    ['Browser.getVersion'], [open, { ...blank, newWindow: false }], [open, { url: 'about:other' }],
+    [open, { ...blank, newWindow: true }, 123], [open, blank, 123], [open, blank],
+  ]);
+  separateRenderWindows({});
+  separateRenderWindows({ connection: Object.freeze({ send: noop }) });
+  const broken = { async send(_, params) { if (params.newWindow) throw new Error('browser closed'); } };
+  separateRenderWindows({ connection: broken });
+  await assert.rejects(broken.send(open, blank), /browser closed/);
+  check(!('newWindow' in blank), 'Remotion 仅改新建空白页，不支持独立窗口时回退，其他错误照常传播');
+}
+
+async function checkParallelParts(rmContext) {
+  const gib = 1024 ** 3, hd = 1920 * 1080;
+  assert.equal(rmContext.remotionVideoPages(hd, 16, 16 * gib), 4);
+  assert.equal(rmContext.remotionVideoPages(hd, 4, 16 * gib), 2);
+  assert.equal(rmContext.remotionVideoPages(hd, 16, gib / 2), 1);
+  assert.equal(rmContext.remotionVideoPages(hd * 4, 16, 6 * gib), 1);
+  const parallelOutput = path.join(root, 'out', 'parallel.mp4');
+  const progress = [], started = [], finished = [];
+  const savedFfmpeg = rmContext.runFfmpeg;
+  let active = 0, peak = 0, concat = '', fail = false;
+  rmContext.runFfmpeg = async args => {
+    concat = fs.readFileSync(args[args.indexOf('-i') + 1], 'utf8');
+    await savedFfmpeg(args);
+  };
+  const parts = {
+    task: 'fixture', id: 'test', ranges: [[0,2],[3,5],[6,8],[9,11]], fps: 24, scale: 1, crf: 20, samples: 1,
+    sourceGuard: adapters.createRenderSourceGuard(() => 'fixed'), concurrency: 2, force: true,
+    progress: n => progress.push(n), verify: async () => [],
+    render: async (file, start, end, report) => {
+      started.push(start);
+      peak = Math.max(peak, ++active);
+      try {
+        report(1);
+        if (fail && !start) throw new Error('part failed');
+        if (!start || fail) await new Promise(resolve => setTimeout(resolve, 20));
+        report(3);
+        report(2); // 迟到的进度不能倒退
+        fs.writeFileSync(file, String(start));
+        finished.push(start);
+      } finally { active--; }
+    },
+    publish: async (file, produce, verify) => { await produce(file); await verify(file); },
+  };
+  await rmContext.renderParts(parallelOutput, parts);
+  assert.equal(finished[0], 3);
+  assert.equal(progress.at(-1), 12);
+  assert(progress.every((n, i) => !i || n > progress[i - 1]));
+  assert.deepEqual(concat.match(/f\d+-\d+\.mp4/g), ['f0-2.mp4','f3-5.mp4','f6-8.mp4','f9-11.mp4']);
+  check(peak === 2, 'Remotion 按内存和 CPU 限制页面，分块并行、进度单调、按帧序合并');
+  fail = true;
+  started.length = finished.length = 0;
+  fs.writeFileSync(parallelOutput, 'previous');
+  await assert.rejects(rmContext.renderParts(parallelOutput, parts), /part failed/);
+  assert.deepEqual(started, [0,3]);
+  assert.deepEqual(finished, [3]);
+  assert.equal(fs.readFileSync(parallelOutput, 'utf8'), 'previous');
+  assert(!fs.readdirSync(path.dirname(parallelOutput), { recursive: true }).some(p => p.includes('_staging-remotion-')));
+  rmContext.runFfmpeg = savedFfmpeg;
+  check(active === 0, 'Remotion 失败时停止领新块，等待在途块完成并保留旧成片');
+}
+
 const check = (condition,message) => {assert.ok(condition,message);checks++;console.log('  ✓ '+message);};
 try {
   fs.mkdirSync(path.dirname(output),{recursive:true});
@@ -275,7 +384,10 @@ try {
   }
   const encoderBody=rawCode.slice(rawCode.indexOf('  const pw = info.pw, ph = info.ph;',rawCode.indexOf('async function renderToFile')), rawCode.indexOf('  const ffCmd = ffmpegCmd();'));
   const encoder= new Function('info','out','fps','withAudio','from','audioFile','opt','pickVideoEncoder','die','warn','legacyVideoFilter',encoderBody+'; return args;');
-  const encoderArgs=encoder(info,output,24,false,0,null,(_,d)=>d,()=> 'libx264',m=>{throw Error(m);},noop,adapters.legacyVideoFilter);
+  const encoderArgs=encoder(info,output,24,false,0,null,(_,d)=>d,(_, size)=> {
+    check(size === '640x360', '编码器实编探测拿到物理尺寸');
+    return 'libx264';
+  },m=>{throw Error(m);},noop,adapters.legacyVideoFilter);
   check(encoderArgs[encoderArgs.indexOf('-s')+1]==='640x360' && !/scale=/.test(encoderArgs[encoderArgs.indexOf('-vf')+1]),'legacy编码保留physical尺寸，不把scale 2降回logical');
   const streamBody=rawCode.slice(rawCode.indexOf('  const started = await getSession().page.evaluate'),rawCode.indexOf('  if (started.err)'));
   let streamOptions;
@@ -322,6 +434,9 @@ try {
   });
   vm.runInContext(remotionCode,rmContext,{filename:'scripts/lib/cli/remotion.mjs'});
   rmContext.resolveRemotionBinariesDir = () => null;
+  await checkEncoderProbe();
+  await checkWindowFallback();
+  await checkParallelParts(rmContext);
   const rmArgs=['fixture','--out',rmOutput,'--samples','1','--fps','24','--noaudio'];
   source='source-A';fs.writeFileSync(rmOutput,'old remotion');onEval=()=>{source='source-B';};
   await assert.rejects(()=>rmContext.runRemotion('video',rmArgs),/来源|源签名|基线/);

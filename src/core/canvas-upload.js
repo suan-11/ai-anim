@@ -11,6 +11,8 @@ uniform highp sampler2D pixels, straight;
 out vec4 fragColor;
 void main() {
   vec4 c = texelFetch(pixels, ivec2(gl_FragCoord.xy), 0);
+  // 空白区域无需三次反预乘查表。预乘数据的 alpha 为零时 RGB 也为零，启动时仍逐字节校准。
+  if (c.a == 0.0) { fragColor = vec4(0.0); return; }
   ivec4 p = ivec4(c * 255.0 + 0.5);
   // 查表和目标都是 sRGB。采样解码，写回重新编码，后续仍在线性光里做双线性过滤。
   fragColor = vec4(texelFetch(straight, p.ra, 0).r,

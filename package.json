@@ -36,5 +36,8 @@
   },
   "workspaces": [
     "packages/*"
-  ]
+  ],
+  "optionalDependencies": {
+    "bufferutil": "4.0.9"
+  }
 }
