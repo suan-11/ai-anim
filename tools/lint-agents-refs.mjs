@@ -80,6 +80,12 @@ export function check(root = ROOT) {
 }
 
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('lint-agents-refs.mjs')) {
+  // 2026-12-12 起停用（用户决定：AGENTS.md 不必逐章节检查）。恢复：把 AGENTS_REFS_ENABLED 改为 true。
+  const AGENTS_REFS_ENABLED = false;
+  if (!AGENTS_REFS_ENABLED) {
+    console.log('⏸ lint-agents-refs：已停用（文档整理中，不检查 AGENTS.md 章节引用）');
+    process.exit(0);
+  }
   const { refs, broken, ok } = check(ROOT);
   console.log(`AGENTS.md 引用：${refs.length} 处（${new Set(refs.map(r => r.file)).size} 个文件），可解析 ${ok.length}，断链 ${broken.length}`);
   if (broken.length) {

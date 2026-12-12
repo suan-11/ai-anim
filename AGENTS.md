@@ -164,8 +164,7 @@ export default {
       color: css(P.bone),
       stagger: 0.06, from: 'up', t: f.lt,                 // 逐字上浮入场
     });
-    text.upload();
-    comp.draw(gl, text, ctx.out, { premult: false });
+    text.upload();                                        // 引擎会在 render 之后自动合成已 upload 的 ctx.text，别再手动 comp.draw（见文末「代码已核实的修正」）
 
     return { bloom: 0.4, grain: 0.03 };                    // 这一帧的后处理参数（可选）
   },
@@ -187,7 +186,7 @@ export const world = (ctx) => worldPass(ctx, { grid: 60, accent: ctx.P.cyan });
 
 export default {
   title: '我的片子',
-  width: 1920, height: 1080, fps: 60, scale: 1,   // scale 1..4（legacy 下 2 = 真 4K；Remotion 的 task-eval 桥是位图放大）
+  width: 1920, height: 1080, fps: 60, scale: 1,   // scale 0.25..4（草稿档用 0.5；legacy 下 2 = 真 4K；Remotion 的 task-eval 桥是位图放大）
   palette: {},                                    // 可覆盖调色板，如 { signal: '#00e0ff' }
   // audio: './audio/track.mp3',                  // 有音乐就能踩拍子
   // fonts: './fonts/brand.css',                  // 任务自带字体（不必去改全局 public/fonts/）
@@ -251,8 +250,7 @@ export default makeShot('chart', {
     lines.flush(ctx.out);
     text.clear();
     type.writeLine('标题', 960, 400, { anchor: 'center', size: 96, color: css(P.bone), ...enter(0.3) });
-    text.upload();
-    comp.draw(gl, text, ctx.out, { premult: false });
+    text.upload();                                        // 引擎会在 render 之后自动合成已 upload 的 ctx.text，别再手动 comp.draw（见文末「代码已核实的修正」）
     return { bloom: 0.3, grain: 0.02 };                // 这一帧的 post（可选）
   },
 });
@@ -292,7 +290,7 @@ export default makeShot('chart', {
 
 > **这张表已经是代码**：`tools/lib/scan-determinism.mjs` 是唯一静态表 —— `scene-harness` 与 `check` 共用（前者静态 error 拦退出码，后者只报读数）。提交前先跑 `node tools/scene-harness.mjs <任务>`。
 
-`f` 上已经给你准备好了：`t`（整片时间）、`dt`（本帧步长；子帧路径=子帧间距）、`lt`（段内时间）、`p`（段内进度）、`idx`（帧号）、`seed`、`beat` / `bar` / `beatPhase`、`a`（音频特征快照）、`tin` / `tout`、`start` / `end`。
+`f` 上已经给你准备好了：`t`（整片时间）、`dt`（本帧快门时长 = 1/fps × shutter，所有子帧相同、不除以子帧数；单帧路径 = 1/fps）、`lt`（段内时间）、`p`（段内进度）、`idx`（帧号）、`seed`、`beat` / `bar` / `beatPhase`、`a`（音频特征快照）、`tin` / `tout`、`start` / `end`。
 
 > **`tin` / `tout` 的准确含义**（容易误解）：
 > `tin` = 与上一段重叠时，**本段入场进度**（0→1）。
@@ -350,7 +348,7 @@ export default {
 | 工具 | 用途 | 关键点 |
 |---|---|---|
 | `lines`（LineBatch） | 矢量图形：线、折线、圆、矩形、填充矩形、刻度 | 颜色是**线性**值 `[r,g,b]` 或 **`[r,g,b,a]`**（`a` 是真半透明叠加），可以 >1 让它发光；`fillRect` 是填充；一次 `flush` 就是一次 draw call；容量 6 万条 |
-| `text` + `type` | 文字排版 | `type.write` 逐字动画；`size` 可写**语义字号** `'hero'/'h1'/'h2'/'body'/'label'/'mono'`（按风格取值、写错抛；规则见 `docs/spec/STYLE.md` §4.1）；`type.writeLine` **按锚点写整行**（与 `write(…,{align})` 等价，两者都是整行）；`type.karaoke` 逐词同步；`type.wrap` 折行；画完必须 `text.upload()` 再 `comp.draw` |
+| `text` + `type` | 文字排版 | `type.write` 逐字动画；`size` 可写**语义字号** `'hero'/'h1'/'h2'/'body'/'label'/'mono'`（按风格取值、写错抛；规则见 `docs/spec/STYLE.md` §4.1）；`type.writeLine` **按锚点写整行**（与 `write(…,{align})` 等价，两者都是整行）；`type.karaoke` 逐词同步；`type.wrap` 折行；画完必须 `text.upload()`（引擎自动合成，不要再 `comp.draw`） |
 | `new Pass(gl, glsl)` | 全屏 shader：背景、扭曲、后处理式效果 | shader 里直接写 `void main(){ fragColor = ...; }`；`GLSL_COMMON` 已提供 `vUv`/`t`/`res`/`FRAG_PX`/调色板常量 `C_INK` `C_SIGNAL`…/噪声/SDF |
 | `comp.draw(gl, 图层, out, opts)` | 叠图层 | `mode: 'normal'\|'add'\|'screen'\|'multiply'\|'max'`；Canvas2D 图层传 `premult: false` |
 
@@ -570,7 +568,7 @@ node scripts/anim.mjs check <任务>
 | 整帧黑 | 没 `gl.clear(ctx.out, …)`、画到了别的目标；或用了 `--only` 但 `-t` 给的是整片时间 |
 | **整屏白（四角有暗角）** | 场景写出了 **NaN / ±Inf**（两者显示完全一样）：`check` 报「非有限值」、`node tools/probe-raymarch.mjs` 分开数。头号来源是相机 uniform 全 0（`cam3Uniforms` 字段名写错）、除以 0、`pow(0, 负数)`。**单帧白、成片黑**是同一件事（多子帧累加时非有限值被丢掉） |
 | **某一段的底是黑的（文字/面板都在）** | **漏了共享背景** —— `check` 的背景守门会点名；写 `cut(shot, { world: 'auto' })` |
-| 文字全不见 / 是方框 | 忘了 `text.clear()` / `text.upload()` / `comp.draw`，或用成了引擎的 `text`（要用 `ctx.text`）；方框 = 任务字体没加载完或 `task.fonts` 路径不存在 |
+| 文字全不见 / 是方框 | 忘了 `text.clear()` / `text.upload()`，或用成了引擎的 `text`（要用 `ctx.text`）；方框 = 任务字体没加载完或 `task.fonts` 路径不存在 |
 | 整行居中/右对齐偏了 | **已修**（`align` 现在是整行对齐）—— 2026-10-24 之前逐字生效；若还偏，查是否又手算了 `x - w/2` |
 | 上下颠倒 | Canvas2D 图层不用自己翻 Y，引擎在合成器里翻了 |
 | 预览对但导出暗 / 导出不对 | 暗 = 读回时别用 `readLinearPixels()` 存图；不对 = 用了 `Math.random` / 逐帧累积状态 / `Math.floor(t*60)` 抖帧 |
@@ -677,3 +675,21 @@ node scripts/anim.mjs check <任务>
 ### 出问题时按这个顺序查
 
 > 症状 → 原因只有一张表：§8。完整命令块（体检 / 出图 / 引擎量具 / 出片之后）见 [`docs/workflow/DELIVERY.md`](docs/workflow/DELIVERY.md) §2。
+---
+
+### 代码已核实的修正（2026-12-12，读 src/ 得出，未渲染）
+
+- 文字图层：`src/core/engine.js` 的 composite 在场景 render 之后，只要 `layer._uploaded` 为真就自动 `comp.draw` 提交。场景再手动 `comp.draw(gl, text, …)` 会合成第二次，半透明文字会叠深。本文示例已去掉手动合成；已交付场景里的手动写法仍在，视觉影响尚未量化。
+- `f.dt`：多子帧路径传入 `(1/fps) × shutter`，各子帧相同，不是子帧间距；单帧路径是 `1/fps`。
+- 默认转场是 `push`（`resolveTransitionMode` 的缺省值），`mix` 才是交叉溶解。
+- `scale` 范围是 `0.25..4`（`src/app.js` 夹取）。
+- `music.timeOfBeat(i)` 对非整数 `i` 向下取整。
+- `music.hit(kind, t, halfLife)` 遍历事件时，遇到早于 `t - 8×halfLife` 的事件就 `break`；事件按时间升序时，之后更近的事件会被漏掉。要可靠的冲击脉冲，自己用 `hits()` 过滤。
+- `src/kit/video.js`：`videoFrameAt` 返回纹理而不是帧号；`fit: 'cover'` 只等比放大并居中，不做裁剪，画在局部 rect 时会越界。
+
+### 未核实（待复核，不要当结论）
+
+- `ctx.setXform` 只保存 x/y/scale/rot/anchor/p/q，不接收 `proj`（`xformForward` 本身支持）；p/q 看起来只进了矩阵常数项、未产生透视，需出图验证。
+- 手动合成与自动合成并存是否为有意的兼容设计，以及重复叠加造成的实际色差，需要渲染对比。
+- 两个渲染器下 `--segments` 的裸值默认都是 15 秒（子代理读代码所得，我没有核对）。
+- 以上各条都没有在浏览器渲染中验证；`node_modules` 缺失，依赖 playwright 的脚本未运行。
