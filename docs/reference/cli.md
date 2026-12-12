@@ -1,5 +1,7 @@
 # CLI 参考
 
+创建日期：2026-12-12 ｜ 最后更新：2026-12-12
+
 查询 anim 命令入口、渲染器选路、输出参数与 legacy 浏览器协议。
 
 适用范围：仓库当前的 `node scripts/anim.mjs`。Remotion 与 legacy 共用命令入口，但不共用全部参数和默认值；本文按路径标注。制作与正式交付授权遵守 [AGENTS.md](../../AGENTS.md) §1。
@@ -216,6 +218,6 @@ stream 二进制消息由 12 字节帧头（三个 float32：samples、shake.dx�
 
 ## 来源
 
-- [旧 ENGINE](../pending/spec/ENGINE.md)：§12 命令、输出、浏览器协议、URL、任务与评论；任务字段正文归场景规格。
+- [旧 ENGINE](../archives/extracted/spec/ENGINE.md)：§12 命令、输出、浏览器协议、URL、任务与评论；任务字段正文归场景规格。
 - 核实入口：[anim.mjs](../../scripts/anim.mjs)、[命令模块](../../scripts/cmd/)、[renderer.mjs](../../scripts/lib/cli/renderer.mjs)、[remotion.mjs](../../scripts/lib/cli/remotion.mjs)、[session.mjs](../../scripts/lib/cli/session.mjs)、[notes.mjs](../../scripts/lib/cli/notes.mjs)、[app.js](../../src/app.js)、[package.json](../../package.json)。
 - 操作约定：[AGENTS.md](../../AGENTS.md) §1、§7。

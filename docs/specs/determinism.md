@@ -1,5 +1,7 @@
 # 确定性渲染
 
+创建日期：2026-12-12 ｜ 最后更新：2026-12-12
+
 规定场景在给定时间和稳定输入下必须能独立重算，保证任意 seek、重复求值和多子帧采样不依赖调用历史。
 
 适用范围：legacy [`Engine`](../../src/core/engine.js) 的场景、固定采样和自适应采样路径；规则同时约束场景调用的绘制工具。相同输入包括任务参数、资源和随机种子，不构成跨 GPU 的逐字节一致性承诺。
@@ -47,7 +49,7 @@ if (age >= 0 && age <= particle.life) {
 
 ## 来源
 
-- [旧 ENGINE §1、§11.3](../pending/spec/ENGINE.md)。
+- [旧 ENGINE §1、§11.3](../archives/extracted/spec/ENGINE.md)。
 - 核实实现：[`engine.js`](../../src/core/engine.js)、[`scene.js`](../../src/core/scene.js)、[`util.js`](../../src/core/util.js)、[`cam.js`](../../src/core/cam.js)。
 - 核实静态规则：[`scan-determinism.mjs`](../../tools/lib/scan-determinism.mjs)。
 - 操作契约对照：[`AGENTS.md`](../../AGENTS.md) §4。

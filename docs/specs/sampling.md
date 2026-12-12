@@ -1,5 +1,7 @@
 # 运动模糊与自适应采样
 
+创建日期：2026-12-12 ｜ 最后更新：2026-12-12
+
 规定 legacy 引擎怎样选择子帧、比较误差并生成一张输出帧，供采样质量调节与引擎维护使用。
 
 适用范围：[`Engine.render()`](../../src/core/engine.js) 与 [`sampling.js`](../../src/core/sampling.js)；本页数值均为该实现的代码默认值或算法常量，不代表 Remotion 原生组件的采样行为。
@@ -79,7 +81,7 @@ legacy CLI 的 `still` 默认单子帧，`shot` 默认 8，`video` 默认 `auto`
 
 ## 来源
 
-- [旧 ENGINE §11](../pending/spec/ENGINE.md)：§11.1–11.6；§11.3 的场景约束统一归入[确定性渲染](determinism.md)。
+- [旧 ENGINE §11](../archives/extracted/spec/ENGINE.md)：§11.1–11.6；§11.3 的场景约束统一归入[确定性渲染](determinism.md)。
 - 核实实现：[`engine.js`](../../src/core/engine.js)、[`sampling.js`](../../src/core/sampling.js)、[`gl.js`](../../src/core/gl.js)。
 - 核实命令默认值：[`still.mjs`](../../scripts/cmd/still.mjs)、[`video.mjs`](../../scripts/cmd/video.mjs)。
 - 核实算法边界：[`test-sampling.mjs`](../../tools/test-sampling.mjs)。

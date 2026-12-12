@@ -1,5 +1,7 @@
 # 视频帧序列图层
 
+创建日期：2026-12-12 ｜ 最后更新：2026-12-12
+
 把视频预先转换为帧序列，再按场景时间选择纹理，作为普通图层合成。
 
 适用范围：legacy 场景 API 的视频 plate；不适用于 Remotion 的视频组件。以下抽帧命令需要 PATH 中可用的 ffmpeg 与 ffprobe；抽帧参数是工具设置，与成片帧率独立。
@@ -79,5 +81,5 @@ export default {
 
 ## 来源
 
-- [旧 ENGINE §7.5](../pending/spec/ENGINE.md)：视频 plate 的用途、帧序列接入与成本提示。
+- [旧 ENGINE §7.5](../archives/extracted/spec/ENGINE.md)：视频 plate 的用途、帧序列接入与成本提示。
 - 实现核对：[视频 plate](../../src/kit/video.js)、[素材清单加载](../../src/kit/assets.js)、[抽帧工具](../../tools/video-frames.mjs)。

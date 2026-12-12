@@ -1,5 +1,7 @@
 # 后处理参数参考
 
+创建日期：2026-12-12 ｜ 最后更新：2026-12-12
+
 查询场景返回对象、时间线段 post 与风格 post 可使用的参数和代码默认值。
 
 适用范围：legacy 的 `Post`，以及 Remotion EngineBridge 调用的同一后处理链。原生 Remotion 组件不自动应用此表。默认值来自 [DEFAULT_POST](../../src/core/post.js)，实际效果还取决于风格、场景与段级覆盖；覆盖顺序和固定执行顺序见 [渲染管线](../specs/rendering-pipeline.md#后处理顺序与参数来源)。
@@ -90,5 +92,5 @@ grain 与 dither 共用 grainScale 选择的栅格；噪声 seed 由输出帧号
 
 ## 来源
 
-- [旧 ENGINE](../pending/spec/ENGINE.md)：§8 参数表；去除历史事故、机器标定读数与过期默认值。
+- [旧 ENGINE](../archives/extracted/spec/ENGINE.md)：§8 参数表；去除历史事故、机器标定读数与过期默认值。
 - 核实实现：[post.js](../../src/core/post.js)、[post-presets.js](../../src/core/post-presets.js)、[engine.js](../../src/core/engine.js)、[util.js](../../src/core/util.js)。

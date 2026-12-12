@@ -1,5 +1,7 @@
 # 运镜、转场与相机接力
 
+创建日期：2026-12-12 ｜ 最后更新：2026-12-12
+
 用时间函数组织机位与交接，让相邻镜头的背景、运动方向和内容换手连贯。
 
 适用范围：legacy 场景 API。时间线字段、默认转场、`tin/tout` 和 `setXform` 的语义统一见[场景与时间线契约](../specs/scene-and-timeline.md)；本页只讲接入做法。下例时间、幅度和机位都是演示取值。
@@ -161,5 +163,5 @@ cut(next, {
 
 ## 来源
 
-- [旧 ENGINE §3.7.5–§3.7.7](../pending/spec/ENGINE.md)：2D 世界摄影机、转场与相机接力。
+- [旧 ENGINE §3.7.5–§3.7.7](../archives/extracted/spec/ENGINE.md)：2D 世界摄影机、转场与相机接力。
 - 实现核对：[相机](../../src/core/cam.js)、[转场](../../src/core/trans.js)、[世界背景与预设](../../src/kit/world.js)、[镜头骨架](../../src/kit/shot.js)、[接力函数](../../src/core/relay.js)、[接力入口](../../src/kit/index.js)、[引擎分支](../../src/core/engine.js)。

@@ -1,5 +1,7 @@
 # 使用镜头模板
 
+创建日期：2026-12-12 ｜ 最后更新：2026-12-12
+
 查询当前镜头库，选择适合内容的整镜头，再用参数接入时间线。
 
 适用范围：legacy 场景与配置档节点；本文的模板 API 来自 `src/shots/`，不等同于 Remotion 组件。模板适合辅助段、过渡段与快速试片；讲解片主角段的手写要求见[操作契约](../../AGENTS.md)。示例数据仅作画面演示。
@@ -107,5 +109,5 @@ node scripts/anim.mjs shots --pick --slot content --no-music --n 3 --seed 7
 
 ## 来源
 
-- [旧 ENGINE §14.1–§14.10](../pending/spec/ENGINE.md)：整镜头 API、使用边界、配置档、依赖与选型。
+- [旧 ENGINE §14.1–§14.10](../archives/extracted/spec/ENGINE.md)：整镜头 API、使用边界、配置档、依赖与选型。
 - 实现核对：[镜头登记与参数检查](../../src/shots/index.js)、[选型](../../src/shots/pick.js)、[占位卡](../../src/shots/placeholder.js)、[CLI](../../scripts/cmd/shots.mjs)、[时间线](../../src/timeline.js)。

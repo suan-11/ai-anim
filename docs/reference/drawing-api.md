@@ -1,5 +1,7 @@
 # 绘图 API 参考
 
+创建日期：2026-12-12 ｜ 最后更新：2026-12-12
+
 查询全屏 shader、Canvas2D 文字层与矢量批的接口、默认值和使用边界。
 
 适用范围：legacy WebGL2 引擎，以及 Remotion EngineBridge 内执行同一场景代码的部分。本文数值均为当前实现的默认值；坐标、线性颜色与 alpha 合成统一见 [渲染管线](../specs/rendering-pipeline.md)。
@@ -202,5 +204,5 @@ writeOnPath 的 opts：offset 默认 0，tilt 默认 0 弧度，color 默认白�
 
 ## 来源
 
-- [旧 ENGINE](../pending/spec/ENGINE.md)：§4 Pass、§5 Layer2D/TextKit、§6 LineBatch；§4.5 的混合契约集中于渲染管线。
+- [旧 ENGINE](../archives/extracted/spec/ENGINE.md)：§4 Pass、§5 Layer2D/TextKit、§6 LineBatch；§4.5 的混合契约集中于渲染管线。
 - 核实实现：[gl.js](../../src/core/gl.js)、[text.js](../../src/core/text.js)、[fill.js](../../src/core/fill.js)、[tokens.js](../../src/style/tokens.js)、[engine.js](../../src/core/engine.js)。

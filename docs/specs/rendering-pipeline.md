@@ -1,5 +1,7 @@
 # 渲染管线与合成语义
 
+创建日期：2026-12-12 ｜ 最后更新：2026-12-12
+
 说明一帧如何从场景绘制成为可显示、可导出的图像，以及图层交接时必须保持的约束。
 
 适用范围：`src/core/` 的 legacy WebGL2 引擎；Remotion 中经 EngineBridge 执行该引擎的内容也遵守内部绘制语义，但原生 Remotion 组件与最终输出倍率另见 [CLI 参考](../reference/cli.md)。
@@ -138,5 +140,5 @@ HUD 会参与后处理。引擎字幕是独立的信息层，不参与泛光、�
 
 ## 来源
 
-- [旧 ENGINE](../pending/spec/ENGINE.md)：§2 渲染管线、§4.5 混合、§7 图层合成、§8 后处理执行与色彩语义；§7.5 视频 plate 的操作另行提炼。
+- [旧 ENGINE](../archives/extracted/spec/ENGINE.md)：§2 渲染管线、§4.5 混合、§7 图层合成、§8 后处理执行与色彩语义；§7.5 视频 plate 的操作另行提炼。
 - 核实实现：[engine.js](../../src/core/engine.js)、[gl.js](../../src/core/gl.js)、[post.js](../../src/core/post.js)、[post-presets.js](../../src/core/post-presets.js)、[trans.js](../../src/core/trans.js)。

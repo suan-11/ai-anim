@@ -1,5 +1,7 @@
 # 场景与时间线
 
+创建日期：2026-12-12 ｜ 最后更新：2026-12-12
+
 规定 legacy 任务怎样组织配置与加载字体、场景如何提交画面，以及时间线如何安排段落与交叠。
 
 适用范围：[`Engine`](../../src/core/engine.js)、[`timeline.js`](../../src/timeline.js)、[`loadTask()`](../../src/tasks.js) 和通过这些接口加载的任务。本页默认值均指这些实现；Remotion 原生组件另有生命周期。
@@ -188,5 +190,5 @@ tout = N ? sat((t - N.start) / Math.max(1e-3, A.end - N.start)) : 0;
 
 ## 来源
 
-- [旧 ENGINE §3.1–3.6、§9、§12.4、§12.6](../pending/spec/ENGINE.md)。
+- [旧 ENGINE §3.1–3.6、§9、§12.4、§12.6](../archives/extracted/spec/ENGINE.md)。
 - 核实实现：[`engine.js`](../../src/core/engine.js)、[`scene.js`](../../src/core/scene.js)、[`timeline.js`](../../src/timeline.js)、[`tasks.js`](../../src/tasks.js)、[`app.js`](../../src/app.js)、[`text.js`](../../src/core/text.js)、[`post-presets.js`](../../src/core/post-presets.js)。

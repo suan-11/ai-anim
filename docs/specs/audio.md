@@ -1,5 +1,7 @@
 # 音频特征与节拍查询
 
+创建日期：2026-12-12 ｜ 最后更新：2026-12-12
+
 规定场景如何使用预计算音频特征、节拍网格和打击事件，使画面查询只依赖当前时间。
 
 适用范围：legacy 引擎的 [`MusicData`](../../src/core/audio.js)、[`analyzePCM()`](../../src/core/audio-analysis.js)、任务加载与 CLI 音轨选择；本页数值为这些实现的代码默认值或算法参数。
@@ -72,6 +74,6 @@ CLI 将包络保留三位小数，分析器将拍时刻与打击事件时间、�
 
 ## 来源
 
-- [旧 ENGINE §10](../pending/spec/ENGINE.md)：§10.1–10.3。
+- [旧 ENGINE §10](../archives/extracted/spec/ENGINE.md)：§10.1–10.3。
 - 核实实现：[`audio.js`](../../src/core/audio.js)、[`audio-analysis.js`](../../src/core/audio-analysis.js)、[`tasks.js`](../../src/tasks.js)、[`app.js`](../../src/app.js)、[`engine.js`](../../src/core/engine.js)。
 - 核实 CLI：[`audio.mjs`](../../scripts/lib/cli/audio.mjs)、[`analyze.mjs`](../../scripts/cmd/analyze.mjs)。
