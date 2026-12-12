@@ -144,7 +144,7 @@ render(ctx) {
 ### 2.3 色彩空间
 
 - 场景 → 后处理全程工作在**线性光**（`RT` 默认 `RGBA16F`）。`P.signal` 这类调色板值是**线性**的，可以直接喂 `LineBatch` / `Pass` uniform。
-- `Layer2D` 上传用 `SRGB8_ALPHA8`，硬件把 Canvas2D 的 sRGB 值解码成线性，所以合成之后也还是线性。
+- `Layer2D` 交给合成器的纹理是直通 alpha 的 `SRGB8_ALPHA8`，采样时硬件把 sRGB 解码为线性光。上传与回退见 §5.1。
 - Canvas2D 里取色**必须**用 `css(线性色, alpha)`（`util.js` 的 `css` 会把线性值转回 sRGB 字符串）；直接把线性值塞进 `fillStyle` 会偏暗。
 - **末端编码（两条路都要做，漏一条就会"预览对、导出暗"）**：
   - 屏幕：`gl.blitPass` 的 shader 做 `toSRGB()`，然后 blit 到画布；
@@ -820,6 +820,8 @@ comp.draw(gl, text, ctx.out, { premult: false });   // ④ 叠到场景上
 
 `Layer2D` 其他方法：`fill(cssColor)` 铺满整块画布、`resize(scale)`（引擎在 `scale` 变化时内部调用）、`clear()`、`upload()`、`dispose()`。`ctx.text.ctx` 就是那个 Canvas2D 上下文，想画自定义图形可以直接用它。
 
+`Layer2D.upload()` 默认先把预乘的画布像素传入共享 `RGBA8` 纹理，再由 GPU 查表反预乘，写回每层独立的 `SRGB8_ALPHA8`。查表使用物理像素坐标，不翻转 Y，不引入子帧抖动，也不计入场景绘制。每个 WebGL 上下文首次上传时用原路径校准 256×256 个通道值和透明度组合。字节比对失败或不支持目标格式时自动回退。用 `node tools/probe-canvas-upload.mjs --bench` 检查本机，详见 [PERF §9](../reference/PERF.md#9-canvas2d-上传)。
+
 **一层一个 `TextKit`**（`text.type`）：`TextKit` 把字体/对齐状态存在它包装的 ctx 上，共用会把字画到别的画布上（历史事故：文字全部凭空消失）。跨段共用同一个 `TextKit` 也是错的。
 
 ### 5.2 `TextKit` API
@@ -1025,7 +1027,7 @@ comp.draw(gl, tex0, target, opts);
 | `tint` | `[1,1,1]` | 线性 RGB 乘子（给源上色/调亮） |
 | `rect` | `[0, 0, gl.w, gl.h]` | 目标区域（**逻辑像素，y 向下**） |
 | `uvRect` | `[0, 0, 1, 1]` | 源的采样矩形 `(u0, v0, du, dv)`，做精灵图/裁剪 |
-| `premult` | `false` | 源纹理是否已乘过 alpha。**Canvas2D 图层照理要传 true**，但引擎上传时关了 `UNPACK_PREMULTIPLY_ALPHA_WEBGL`，所以 `Layer2D` 实际按直通 alpha 处理 —— 官方示例与脚手架统一写 `{ premult: false }`。用 `RT` 当源时也保持默认 |
+| `premult` | `false` | 源纹理是否已乘过 alpha。`Layer2D.upload()` 的两条路径都返回直通 alpha，统一写 `{ premult: false }`。用 `RT` 当源时也保持默认 |
 
 各 mode 的公式（`dst` = 目标已有像素，`s` = 源，`a` = `clamp(s.a * opacity)`）：
 
@@ -1780,7 +1782,7 @@ node tools/test-easing-warn.mjs          # 缓动名写错必须警告（不是�
 5. `at` 与 `dur` 都解析 `{beat}`/`{bar}`（`resolveTime` / `resolveDur`），`dur` 还接受 `{ vo: 'line-id' }`；但 **`overlap` 只接受秒数**（`build()` 里直接 `cursor - node.overlap`）。写 `overlap: { bar: 1 }` 会得到 `NaN`。
 6. 运动模糊用的后处理参数取自**离帧中心最近的子帧**，不是所有子帧的平均。
 7. 多段重叠时，post 参数由**最后一个返回 post 的段**决定。
-8. `Compositor.draw` 的 `premult` 默认是 `false`，而 Canvas2D 画布通常是预乘的——但因为 `Layer2D.upload()` 关掉了 `UNPACK_PREMULTIPLY_ALPHA_WEBGL`，`false` 反而是这里正确的选择。别自作主张传 `true`。
+8. `Compositor.draw` 的 `premult` 默认是 `false`。`Layer2D.upload()` 已经处理了 Canvas2D 的预乘，传 `true` 会让半透明边缘失真。
 9. `LineBatch` 超容量时**静默丢弃**多余线段（不报错、不崩）。`ctx.lines` 容量 60000 条。
 10. `Pass` 的程序缓存键是 `opts.key`；给不同 shader 起同一个 key 会拿到**旧程序**。
 11. `pFinal` 里 `blur`/`radialBlur` 与 `ca` **互斥**：只要 `blur > 0` 或 `radialBlur > 0`，`ca` 就不生效。
