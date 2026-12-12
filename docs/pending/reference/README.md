@@ -13,7 +13,7 @@
 | [MOTION-SPIN-SHATTER](MOTION-SPIN-SHATTER.md) | 旋转/镜碎转场的设计与实现提案 | 历史快照（具体模式以当前代码为准） |
 | [PERF](PERF.md) | 渲染成本、瓶颈与加速实测 | 现行（数据限定记录的硬件与渲染路径） |
 | [STYLE-mg15](STYLE-mg15.md) | MG 风格及旧预览工作台的接入说明 | 历史快照（默认预览入口已转 Remotion） |
-| [REFERENCE-agent-video-projects](REFERENCE-agent-video-projects.md) | video-use / hyperframes / hypit 横向取舍 | 已吸收（音画图、词锚、语义断言；裁切等仍开放） |
+| [REFERENCE-agent-video-projects](../../skipped/reference/REFERENCE-agent-video-projects.md) | video-use / hyperframes / hypit 横向取舍 | 已吸收（音画图、词锚、语义断言；裁切等仍开放） |
 | [REFERENCE-eac-design-world](REFERENCE-eac-design-world.md) | 动效配方与成片技术质检的对照 | 已吸收（1-39～1-42 已完成） |
 | [REFERENCE-garden-skills](REFERENCE-garden-skills.md) | 参考片输入、规格验收、循环与声音方向 | 已吸收（1-75～1-79 销账；共享合成器量过缓做） |
 | [REFERENCE-hallmark](REFERENCE-hallmark.md) | 豁免、判据分层与结构反收敛 | 已吸收（1-80～1-82 完成；原补记保留） |

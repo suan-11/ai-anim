@@ -635,7 +635,7 @@ node scripts/anim.mjs check <任务>
 | [`docs/pending/workflow/TASK-STATE.md`](docs/pending/workflow/TASK-STATE.md) | 单支片子可恢复状态账本（`tasks/<任务>/STATE.md` 规范，不污染签名） |
 | [`tools/eval/README.md`](tools/eval/README.md) | Prompt/Skill 爬坡微基准（10 题 6:4 Train/Test 防过拟合评测） |
 | [`docs/pending/reference/REFERENCE-garden-skills.md`](docs/pending/reference/REFERENCE-garden-skills.md) | 外部 skill `motion-showreel` 的拆解：**入口照它、结构不照它**（结论 + 五条待办 1-75～1-79） |
-| [`docs/pending/archives/history/`](docs/pending/archives/history/) | **归档，别当待办读**（索引：[`history/README.md`](docs/skipped/archives/history/README.md)） |
+| [`docs/pending/archives/history/`](docs/pending/archives/history/) | **归档，别当待办读**（旧索引已移入 [`docs/skipped/archives/history/README.md`](docs/skipped/archives/history/README.md)，现行入口直接看该目录） |
 
 ---
 
