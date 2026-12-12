@@ -735,72 +735,146 @@ const api = {
    * 拼 fontfile 路径 + 转义，中文字形与引擎里的**不是同一套**。这里用的是同一份字体栈，
    * 封面与成片里的字看起来是一家人。
    *
-   * 压字结构（自下而上）：底部渐变蒙版（保证任何画面上都读得清）→ 主标题 → 一条信号色短线 → 副标。
+   * 压字结构（自下而上）：底部渐变蒙版（保证任何画面上都读得清）→ 主标题（支持 `\n` 多行）→ 一条信号色短线 → 副标。
+   * 支持 `opts.frames` 一次渲染输出多比例（例如默认同时出 16:9 原比例与 4:3 B站首页版，避开底部 ~16% 播放量/时长角标）。
    *
    * @param {number} t
-   * @param {{ title?: string, sub?: string, scrim?: number, scale?: number }} [opts]
+   * @param {{ title?: string, sub?: string, scrim?: number, scale?: number, frames?: Array<{ key?: string, outW: number, outH: number, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number, fit?: string, is4x3?: boolean }> }} [opts]
    */
   async cover(t, opts = {}) {
     const r = await api.frame(t, { samples: 'auto' });
     const gl = engine.gl;
     const buf = engine.readPixels();
-    const cv = document.createElement('canvas');
-    cv.width = gl.pw; cv.height = gl.ph;
-    const c = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d'));
-    const img = c.createImageData(gl.pw, gl.ph);
+    const srcCv = document.createElement('canvas');
+    srcCv.width = gl.pw; srcCv.height = gl.ph;
+    const sc = /** @type {CanvasRenderingContext2D} */ (srcCv.getContext('2d'));
+    const img = sc.createImageData(gl.pw, gl.ph);
     const row = gl.pw * 4;
     for (let y = 0; y < gl.ph; y++) {
       const src = (gl.ph - 1 - y) * row;
       img.data.set(buf.subarray(src, src + row), y * row);
     }
-    c.putImageData(img, 0, 0);
+    sc.putImageData(img, 0, 0);
 
-    // 逻辑坐标 → 物理坐标（--scale 2 出 4K 封面时，字的视觉大小不变）
-    const k = gl.scale || 1;
-    const W = gl.w, H = gl.h;
     const fam = (n) => engine.text?.families?.[n] ?? n;
-    const title = String(opts.title ?? '').trim();
+    // PowerShell 等 shell 传入 "--title A\nB" 时会是字面两字符 "\\n"，统一折成真换行
+    const rawTitle = String(opts.title ?? '').replace(/\\n/g, '\n').trim();
+    const titleLines = rawTitle ? rawTitle.split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : [];
     const sub = String(opts.sub ?? '').trim();
 
-    // 1) 底部渐变蒙版：0 → scrim（默认 0.82），只压下半屏
-    if (title || sub) {
-      const scrim = Math.max(0, Math.min(1, opts.scrim ?? 0.82));
-      const g = c.createLinearGradient(0, cv.height * 0.42, 0, cv.height);
-      g.addColorStop(0, 'rgba(6,6,7,0)');
-      g.addColorStop(0.55, 'rgba(6,6,7,' + (scrim * 0.55).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(6,6,7,' + scrim.toFixed(3) + ')');
-      c.fillStyle = g;
-      c.fillRect(0, 0, cv.width, cv.height);
-    }
+    const frameList = Array.isArray(opts.frames) && opts.frames.length
+      ? opts.frames
+      : [{
+        key: 'native',
+        outW: gl.pw,
+        outH: gl.ph,
+        sx: 0,
+        sy: 0,
+        sw: gl.pw,
+        sh: gl.ph,
+        dx: 0,
+        dy: 0,
+        dw: gl.pw,
+        dh: gl.ph,
+        fit: 'native',
+        is4x3: Math.abs(gl.pw / gl.ph - 4 / 3) < 0.02,
+      }];
 
-    const px = 120 * k;
-    let baseline = (H - 150) * k;
-    c.textBaseline = 'alphabetic';
+    const outputs = frameList.map((fr) => {
+      const cv = document.createElement('canvas');
+      cv.width = fr.outW;
+      cv.height = fr.outH;
+      const c = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d'));
+      const unit = fr.outH / 1080;
 
-    if (sub) {
-      // 2) 副标在上（等宽、信号色）—— 先算它，标题再往上排
-      const subSize = 26 * k;
-      c.font = '400 ' + subSize + 'px ' + fam('mono');
-      c.fillStyle = engine.P?.css ? engine.P.css('signal', 0.92) : 'rgba(255,77,18,0.92)';
-      c.fillText(sub, px, baseline);
-      // ⚠ 原来只上移 46px，而标题 96px —— 副标会压在标题字身上（实测踩过）
-      baseline -= 92 * k;
-    }
-    if (title) {
-      // 3) 主标题：大字、自动缩到 78% 宽以内（长标题不被裁）
-      let size = 96 * k;
-      c.font = '800 ' + size + 'px ' + fam('sans');
-      const maxW = cv.width * 0.78;
-      const w = c.measureText(title).width;
-      if (w > maxW) size *= maxW / w;
-      c.font = '800 ' + size + 'px ' + fam('sans');
-      c.fillStyle = engine.P?.hex?.bone ?? '#eee9df';
-      c.fillText(title, px, baseline);
-      // 4) 标题下一条信号色短线
-      c.fillStyle = engine.P?.hex?.signal ?? '#ff4d12';
-      c.fillRect(px, baseline + 18 * k, Math.min(260 * k, cv.width * 0.2), 4 * k);
-    }
-    return { png: cv.toDataURL('image/png'), samples: r.samples };
+      if (fr.fit === 'contain') {
+        // 全幅保留：先铺暗化模糊背景填满 4:3 画布，再将完整原画面居中偏上放置
+        c.fillStyle = engine.P?.hex?.ink ?? '#080b10';
+        c.fillRect(0, 0, cv.width, cv.height);
+        const bgScale = Math.max(cv.width / srcCv.width, cv.height / srcCv.height) * 1.08;
+        const bw = srcCv.width * bgScale;
+        const bh = srcCv.height * bgScale;
+        c.save();
+        c.filter = `blur(${Math.max(8, Math.round(26 * unit))}px) brightness(0.32)`;
+        c.drawImage(srcCv, (cv.width - bw) / 2, (cv.height - bh) / 2, bw, bh);
+        c.restore();
+        c.drawImage(srcCv, fr.sx, fr.sy, fr.sw, fr.sh, fr.dx, fr.dy, fr.dw, fr.dh);
+        // 柔化嵌入画幅与延展底图之间的接缝，避免出现生硬横线
+        const feather = Math.max(18, Math.round(36 * unit));
+        if (fr.dy > 0) {
+          const tg = c.createLinearGradient(0, fr.dy, 0, fr.dy + feather);
+          tg.addColorStop(0, 'rgba(8,11,16,0.55)');
+          tg.addColorStop(1, 'rgba(8,11,16,0)');
+          c.fillStyle = tg;
+          c.fillRect(fr.dx, fr.dy, fr.dw, feather);
+        }
+        if (fr.dy + fr.dh < cv.height) {
+          const bg = c.createLinearGradient(0, fr.dy + fr.dh - feather, 0, fr.dy + fr.dh);
+          bg.addColorStop(0, 'rgba(8,11,16,0)');
+          bg.addColorStop(1, 'rgba(8,11,16,0.65)');
+          c.fillStyle = bg;
+          c.fillRect(fr.dx, fr.dy + fr.dh - feather, fr.dw, feather);
+        }
+      } else {
+        c.drawImage(srcCv, fr.sx, fr.sy, fr.sw, fr.sh, fr.dx, fr.dy, fr.dw, fr.dh);
+      }
+
+      const is4x3 = !!fr.is4x3;
+      // 1) 底部渐变蒙版：4:3 B站首页模式略抬高起止，确保小缩略图下主标反差足够
+      if (titleLines.length || sub) {
+        const scrim = Math.max(0, Math.min(1, opts.scrim ?? (is4x3 ? 0.88 : 0.82)));
+        const g = c.createLinearGradient(0, cv.height * (is4x3 ? 0.34 : 0.42), 0, cv.height);
+        g.addColorStop(0, 'rgba(6,6,7,0)');
+        g.addColorStop(0.52, 'rgba(6,6,7,' + (scrim * 0.62).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(6,6,7,' + scrim.toFixed(3) + ')');
+        c.fillStyle = g;
+        c.fillRect(0, 0, cv.width, cv.height);
+      }
+
+      const px = is4x3 ? Math.round(cv.width * 0.062) : Math.round(120 * (gl.scale || 1));
+      // 4:3 B站首页避开底部 ~18%（左下播放量/弹幕 + 右下时长角标）
+      let baseline = is4x3 ? Math.round(cv.height * 0.815) : Math.round((gl.h - 150) * (gl.scale || 1));
+      const tk = is4x3 ? unit : (gl.scale || 1);
+      c.textBaseline = 'alphabetic';
+
+      if (sub) {
+        // 2) 副标在底（等宽、信号色）—— 先算它，标题再往上排
+        const subSize = (is4x3 ? 30 : 26) * tk;
+        c.font = '600 ' + subSize + 'px ' + fam('mono');
+        const subMaxW = cv.width - px * 2;
+        const sw = c.measureText(sub).width;
+        if (sw > subMaxW) c.font = '600 ' + (subSize * (subMaxW / sw)) + 'px ' + fam('mono');
+        c.fillStyle = engine.P?.css ? engine.P.css('signal', 0.94) : 'rgba(255,77,18,0.94)';
+        c.fillText(sub, px, baseline);
+        baseline -= (is4x3 ? 76 : 92) * tk;
+      }
+
+      if (titleLines.length) {
+        // 3) 主标题：大字、按最宽行统一缩到安全宽内，支持 \n 多行自下而上堆叠
+        let size = (is4x3 ? 110 : 96) * tk;
+        if (titleLines.length >= 2) size *= 0.92;
+        const maxW = cv.width * (is4x3 ? 0.87 : 0.78);
+        c.font = '800 ' + size + 'px ' + fam('sans');
+        const widest = Math.max(...titleLines.map((ln) => c.measureText(ln).width));
+        if (widest > maxW) size *= maxW / widest;
+        c.font = '800 ' + size + 'px ' + fam('sans');
+        c.fillStyle = engine.P?.hex?.bone ?? '#eee9df';
+
+        const lineStep = size * 1.14;
+        const bottomTitleY = baseline;
+        for (let i = 0; i < titleLines.length; i++) {
+          const y = bottomTitleY - (titleLines.length - 1 - i) * lineStep;
+          c.fillText(titleLines[i], px, y);
+        }
+        // 4) 主标题下一条信号色短线
+        c.fillStyle = engine.P?.hex?.signal ?? '#ff4d12';
+        c.fillRect(px, bottomTitleY + 18 * tk, Math.min(260 * tk, cv.width * 0.22), Math.max(4, 5 * tk));
+      }
+
+      return { key: fr.key ?? 'native', png: cv.toDataURL('image/png'), width: cv.width, height: cv.height };
+    });
+
+    return { png: outputs[0].png, outputs, samples: r.samples };
   },
 
   /**

@@ -16,10 +16,10 @@
  *   ── 只写配置出片（B 档）：timeline 里直接写 { type: 'title', … }，连 scenes/ 都不需要；
  *      节点字段、29 个模板、排错表见 docs/guides/CONFIG-ONLY.md，可跑的完整示例见 tasks/example-config-only/
  *   node scripts/anim.mjs still <task> -t 1.5,2,3 [-o dir] 出单帧 PNG（agent 用它看图）
- *   node scripts/anim.mjs cover <task> -t 12 --title "…" [--sub "…"] [--scale 2]
- *                                                        出封面：那一帧 + 压字（底部渐变压暗 → 主标题 →
- *                                                        信号色短线 → 副标）。字用引擎那套字体，
- *                                                        不是 ffmpeg drawtext 另找一份（BACKLOG 1-53）
+ *   node scripts/anim.mjs cover <task> -t 12 --title "…" [--sub "…"] [--ratio both|4:3|16:9] [--fit cover|contain] [--focus center] [--scale 2]
+ *                                                        出封面：默认同时出原比例（16:9）与 4:3 B站首页版（避开底部角标安全区）；
+ *                                                        那一帧 + 压字（底部渐变压暗 → 支持 \n 双行主标题 → 信号色短线 → 副标），
+ *                                                        用引擎同源字体，单次渲染复用（BACKLOG 1-53）
  *   node scripts/anim.mjs chapters <task> [--min 4] [--json]
  *                                                        章节时间码（`mm:ss 段名`）→ out/<task>/chapters.txt
  *                                                        首段必是 00:00；短于 --min 的段并进上一章
@@ -380,6 +380,7 @@ export { assTime, assText } from "./cmd/subs.mjs";
 export { pushSkipped, firstLine, formatSkipped, checkVerdictLine, decideGateFailure, gateFailureLines, knownCauseHeadline } from "./lib/cli/gates.mjs";
 export { SHOTS_SCHEMA, shotsCatalog } from "./cmd/shots.mjs";
 export { planChapters, formatChapterTime } from "./cmd/chapters.mjs";
+export { parseCoverFit, parseCoverFocus, parseCoverRatios, resolveCoverFrame, coverOutPath } from "./cmd/cover.mjs";
 export { blankJsComments, scanShotUsage, shotDependencyIssues, shotDependencyReport, SHOT_DEP_WHAT, taskShotSources, shotDependencyFacts, audioDeclaredInConfig } from "./cmd/check.mjs";
 export { NOTES_SCHEMA, PROTECTED_OUT_FILES, parseNotesJson, serializeNotes, nextNoteId, addNote, resolveNote, notesSummary, formatNoteLines, isProtectedOutFile } from "./lib/cli/notes.mjs";
 export { conflictingParallelFlags, planParallelConcurrency, planParallelChunks } from "./lib/render-guard.mjs";
