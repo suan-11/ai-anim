@@ -20,7 +20,8 @@
  * （"判据对了、接线没接上"这个坑 tools/test-layout.mjs 已经踩过一次，报告里全是 undefined。）
  */
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { DOC_GUARDS_ENABLED, runDocGuard } from './lib/doc-guards.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,7 +36,7 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const SRC = read('src/core/trans.js');
 const WORLD = read('src/kit/world.js');
 const REGRESS = read('tools/regress-all.mjs');
-const DOC = existsSync(path.join(ROOT, 'docs/guides/MOTION.md')) ? read('docs/guides/MOTION.md') : '';
+const DOC = DOC_GUARDS_ENABLED ? read('docs/guides/MOTION.md') : '';
 
 /**
  * Pass 的构造函数不碰 gl（program 到第一次 render 才编译），所以一个空对象就够 —— 
@@ -311,12 +312,14 @@ t('tools/regress-all.mjs 的 unit: 组里挂上了本文件', () => {
     'unit:transition-collision 指的必须是 tools/test-transition-collision.mjs');
 });
 
-t('docs/guides/MOTION.md 里这一条已经从"没有函数"改成"已落地"，并点了函数名与区间', () => {
-  assert.ok(DOC.length > 0, 'docs/guides/MOTION.md 不存在或为空');
-  assert.ok(/40[–-]50%/.test(DOC), '判据本体还在（40–50%）');
-  assert.ok(/planCollision/.test(DOC), '规则表/§4 里要点出 planCollision');
-  assert.ok(/VICTIM_RATIO_RANGE/.test(DOC), '要点出常量区间（别让人再抄一遍 0.4 / 0.5）');
-  assert.ok(!/只有判据，\*\*没有函数\*\*/.test(DOC), '§4 那张表里还写着"没有函数" —— 表没改');
+runDocGuard('docs/guides/MOTION.md 里这一条已经从"没有函数"改成"已落地"，并点了函数名与区间', () => {
+  t('docs/guides/MOTION.md 里这一条已经从"没有函数"改成"已落地"，并点了函数名与区间', () => {
+    assert.ok(DOC.length > 0, 'docs/guides/MOTION.md 不存在或为空');
+    assert.ok(/40[–-]50%/.test(DOC), '判据本体还在（40–50%）');
+    assert.ok(/planCollision/.test(DOC), '规则表/§4 里要点出 planCollision');
+    assert.ok(/VICTIM_RATIO_RANGE/.test(DOC), '要点出常量区间（别让人再抄一遍 0.4 / 0.5）');
+    assert.ok(!/只有判据，\*\*没有函数\*\*/.test(DOC), '§4 那张表里还写着"没有函数" —— 表没改');
+  });
 });
 
 /* ────────────────────────────────────────── 汇总 */

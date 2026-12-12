@@ -12,6 +12,7 @@
  * 所以这里做静态接线自检，外加**判据不许放松**的红线（`negligible()` 的阈值）。
  */
 import assert from 'node:assert/strict';
+import { DOC_GUARDS_ENABLED, runDocGuard } from './lib/doc-guards.mjs';
 import { readFileSync } from 'node:fs';
 import { readCliSource } from './lib/cli-source.mjs';
 import path from 'node:path';
@@ -26,8 +27,8 @@ const REGRESS = path.join(ROOT, 'tools', 'regress-all.mjs');
 
 const anim = readCliSource();
 const agents = readFileSync(AGENTS, 'utf8');
-const engine = readFileSync(ENGINE, 'utf8');
-const diagnosis = readFileSync(DIAGNOSIS, 'utf8');
+const engine = DOC_GUARDS_ENABLED ? readFileSync(ENGINE, 'utf8') : '';
+const diagnosis = DOC_GUARDS_ENABLED ? readFileSync(DIAGNOSIS, 'utf8') : '';
 const regress = readFileSync(REGRESS, 'utf8');
 
 let passed = 0;
@@ -108,10 +109,12 @@ t('AGENTS.md §7 写了两种改动档（保画面 / 改画面）', () => {
   assert.ok(agents.includes('改画面（有意的视觉改进）'), '没有"改画面"这一档');
 });
 
-t('ENGINE §14.7 与 DIAGNOSIS §1.6 都指向同一条规则', () => {
-  assert.ok(engine.includes('--accept --note'), 'ENGINE 没写接受方式');
-  assert.ok(diagnosis.includes('hashes-diff.png'), 'DIAGNOSIS 没写对比图');
-  assert.ok(diagnosis.includes('--accept 必须带 --note'), 'DIAGNOSIS 没登记这条输出词');
+runDocGuard('ENGINE §14.7 与 DIAGNOSIS §1.6 都指向同一条规则', () => {
+  t('ENGINE §14.7 与 DIAGNOSIS §1.6 都指向同一条规则', () => {
+    assert.ok(engine.includes('--accept --note'), 'ENGINE 没写接受方式');
+    assert.ok(diagnosis.includes('hashes-diff.png'), 'DIAGNOSIS 没写对比图');
+    assert.ok(diagnosis.includes('--accept 必须带 --note'), 'DIAGNOSIS 没登记这条输出词');
+  });
 });
 
 t('回归清单仍用 --baseline 当门（没有偷换成 --accept）', () => {

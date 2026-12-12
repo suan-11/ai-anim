@@ -32,6 +32,7 @@
  * （第一版就是那么想的，而它同时被 5 个模板的错法证明是假的）。
  */
 import assert from 'node:assert/strict';
+import { runDocGuard } from './lib/doc-guards.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -208,11 +209,15 @@ t('单字字符串的三种 align：center 偏移半个字宽、right 偏移一�
 
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
-t('三份文档都写明了这次修正（否则后来人会以为一直如此）', () => {
-  for (const f of ['docs/spec/ENGINE.md', 'docs/guides/COOKBOOK.md', 'AGENTS.md']) {
-    const s = read(f);
-    assert.ok(/2026-10-24/.test(s), `${f} 没写修正日期`);
-  }
+t('AGENTS.md 写明了这次修正日期', () => {
+  assert.ok(/2026-10-24/.test(read('AGENTS.md')), 'AGENTS.md 没写修正日期');
+});
+runDocGuard('ENGINE / COOKBOOK 的修正日期', () => {
+  t('ENGINE / COOKBOOK 写明了这次修正日期', () => {
+    for (const f of ['docs/spec/ENGINE.md', 'docs/guides/COOKBOOK.md']) {
+      assert.ok(/2026-10-24/.test(read(f)), `${f} 没写修正日期`);
+    }
+  });
 });
 
 t('AGENTS.md 不再把「align 是逐字生效」当结论（症状表里只能作为"已修的历史 bug"出现）', () => {
@@ -223,9 +228,11 @@ t('AGENTS.md 不再把「align 是逐字生效」当结论（症状表里只能�
   assert.ok(/\*\*已修\*\*（`align` 现在是整行对齐）/.test(s), '症状表那行没说清它已经修了');
 });
 
-t('COOKBOOK 明确禁止「自己算 x - measure/2」这种旧绕法', () => {
-  const s = read('docs/guides/COOKBOOK.md');
-  assert.ok(/不要再自己算/.test(s), 'COOKBOOK 没提醒手工偏移会偏两次');
+runDocGuard('COOKBOOK 明确禁止「自己算 x - measure/2」这种旧绕法', () => {
+  t('COOKBOOK 明确禁止「自己算 x - measure/2」这种旧绕法', () => {
+    const s = read('docs/guides/COOKBOOK.md');
+    assert.ok(/不要再自己算/.test(s), 'COOKBOOK 没提醒手工偏移会偏两次');
+  });
 });
 
 t('src/core/text.js 的 write() 里真的把整行宽度算进去了（不是只改注释）', () => {

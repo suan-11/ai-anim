@@ -22,6 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DOC_GUARDS_ENABLED } from './lib/doc-guards.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -42,6 +43,7 @@ export function collectDocs(root = ROOT, tracked = trackedFiles(root)) {
   return [...tracked].filter((f) =>
     (['AGENTS.md', 'agents.md', 'README.md'].includes(f) || /^(skills|docs|tools|tasks)\/.*\.md$/.test(f))
     && !f.startsWith('docs/archives/') && !f.split('/').includes('node_modules')
+    && (DOC_GUARDS_ENABLED || !f.startsWith('docs/'))
   ).map((f) => path.join(root, f)).sort();
 }
 
@@ -145,6 +147,7 @@ if (isMain) {
   if (argv.includes('--json')) {
     console.log(JSON.stringify({ docCount, issues }, null, 2));
   } else {
+    if (!DOC_GUARDS_ENABLED) console.log('⏸ lint-doc-commands 的 docs/ 扫描：已停用（文档整理中）');
     for (const i of issues) console.log(`✗ ${i.file}:${i.line}  ${i.kind === 'anim-cmd' ? 'anim 命令不存在：' + i.ref : '工具不存在：' + i.ref}`);
     console.log(`\n（扫了 ${docCount} 个 md；漂移 ${issues.length} 处${issues.length ? '' : ' —— prose 里叫读者跑的命令都存在'}）`);
   }

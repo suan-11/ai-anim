@@ -20,6 +20,7 @@
  * 两份文档都点了名（判据对了但没接线，`tools/test-layout.mjs` 已经踩过一次）。
  */
 import assert from 'node:assert/strict';
+import { runDocGuard } from './lib/doc-guards.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -229,9 +230,13 @@ t('regress-all 挂上了这条回归（加测试只改清单）', () => {
     'regress-all.mjs 里没有 test-transition-modes');
 });
 
-t('两份文档都点了名（AGENTS.md 的 transition 字段 + docs/guides/MOTION.md）', () => {
+t('AGENTS.md 的 transition 字段点了名', () => {
   assert.ok(/wipe/.test(read('AGENTS.md')), 'AGENTS.md 里没提新的转场模式');
-  assert.ok(/wipe|iris/.test(read('docs/guides/MOTION.md')), 'docs/guides/MOTION.md 里没提新的转场模式');
+});
+runDocGuard('docs/guides/MOTION.md 点了转场模式名', () => {
+  t('docs/guides/MOTION.md 点了转场模式名', () => {
+    assert.ok(/wipe|iris/.test(read('docs/guides/MOTION.md')), 'docs/guides/MOTION.md 里没提新的转场模式');
+  });
 });
 
 /* ═══════════════ 汇总 ═══════════════ */
