@@ -1239,9 +1239,9 @@ at(a, b, scene, opts);     // 便捷：独占 [a, b) 的一段（等价 cut(scen
 - `par(overlap, items)`：这一组整体从 `cursor - overlap` 开始，组内每项都以这个时刻为起点；返回值是本组最晚的结束时刻。
 - `cut.at`：起点用它，**但游标仍然按 `at + dur` 走**（后面的段接着它）。在 `seq` 里混用 `at` 容易做出意外的重叠/空档。
 - `id` 重名自动加 `_2`；最后按 `start` 排序。
-- **什么时候会走 `build()`**（`src/tasks.js` 的 `loadTask`）：`timeline` **不是数组**（`seq()` / `par()` 这类），**或者数组里至少有一个配置档节点**（§9.7）。
+- **什么时候会走 `build()`**（`src/tasks.js` 的 `prepareTask`）：`timeline` **不是数组**（`seq()` / `par()` 这类），**或者数组里至少有一个配置档节点**（§9.7）。预览先读取配置与变体，再加载分析与旁白表，最后展开时间线。
   纯数组、里面全是已经展开好的段 → 保持旧行为，**不经过 `build()`**。
-- `music` 参数：`{ beats, downbeats, bpm }`（`loadTask` 还会塞 `narration`，给 `dur: { vo }` 查句子时长）。
+- `music` 参数：`{ beats, downbeats, bpm }`（`prepareTask` 还会传入 `narration`，给 `dur: { vo }` 查句子时长）。
 
 ### 9.3 `params` / `post` / `maxSamples` / `handlesTransition`
 

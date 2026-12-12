@@ -10,7 +10,7 @@
  *   1. **行首禁则**：`，。、；：！？）」』】…·%` 这类字符不许出现在行首 ——
  *      放不下就把它**挂在上一行末尾**（悬挂，允许溢出 1 个字宽）；
  *   2. **行尾禁则**：`（「『【` 这类开引号不许留在行尾 —— 把它**推到下一行**；
- *   3. **不拆词**：连续的拉丁字母 / 数字 / 小数点算一个整体（`24fps` 不会被切成 `24f` / `ps`）；
+ *   3. **不拆词**：保留拉丁词、小数和带单位的读数（如 `51 GB`）；
  *   4. **两行要平衡**：能断成两行时不让它变成 15 + 1（在接近中点、且优先在标点处断）；
  *   5. **不丢字**：放不下就交给调用方缩字号或加行 —— 这里**绝不截断**
  *      （以前的实现对超长句 `rows.slice(0, maxLines)`，等于直接吃掉了后半句）。
@@ -23,6 +23,12 @@ const NO_START = new Set([...'，。、；：！？）」』】〉》·…‰%�
 /** 不许出现在**行尾**的字符（开引号、开括号） */
 const NO_END = new Set([...'（「『【〈《([{<\'"“‘']);
 
+const NUMBER = String.raw`(?:[+\-−]?[$¥￥]?|[$¥￥][+\-−])(?:\d+(?:\.\d+)?|\.\d+|[零〇一二两三四五六七八九十百千万亿]+(?:点[零〇一二三四五六七八九]+)?)`;
+const UNIT = String.raw`(?:tok(?:/s)?|[km]hz|hz|mah|[kmgt]?b|[kmgt]|ms|s|w|v|a|°c|℃|[%％‰])(?![A-Za-z0-9])`;
+const SPACE = String.raw`[\p{Zs}\t]*`;
+const MEASUREMENT = new RegExp(String.raw`(?:${NUMBER}${SPACE}\/${SPACE})?${NUMBER}${SPACE}${UNIT}`, 'iuy');
+const LATIN = /[A-Za-z0-9]+(?:[.\-_/:%][A-Za-z0-9]+)*[.\-_/:%]?/y;
+
 /** 一个字符的"宽度单位"：全角 1，拉丁 0.55 */
 export function widthOf(ch) {
   return /[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 1 : 0.55;
@@ -30,21 +36,24 @@ export function widthOf(ch) {
 
 /**
  * 切成**不可拆**的单元。
- * 拉丁字母 / 数字 / 小数 / 连字符 / 斜杠连成一个单元；其他按单个字符。
+ * 数字与单位连成一个单元，含带空格的成对读数。其余保留拉丁词、数字串和单个字符。
  * @param {string} text
  * @returns {string[]}
  */
 export function tokenize(text) {
   const out = [];
-  let buf = '';
-  const flush = () => { if (buf) { out.push(buf); buf = ''; } };
-  for (const ch of String(text)) {
-    if (/[A-Za-z0-9]/.test(ch)) { buf += ch; continue; }
-    if (buf && /[.\-_/:%]/.test(ch) && /[A-Za-z0-9]/.test(buf[buf.length - 1] ?? '')) { buf += ch; continue; }
-    flush();
-    out.push(ch);
+  const input = String(text);
+  for (let i = 0; i < input.length;) {
+    MEASUREMENT.lastIndex = LATIN.lastIndex = i;
+    const measurement = MEASUREMENT.exec(input)?.[0];
+    const latin = LATIN.exec(input)?.[0];
+    // 保留 24ms-long 这类带数字的完整拉丁词。
+    const token = measurement && measurement.length >= (latin?.length ?? 0)
+      ? measurement
+      : latin ?? String.fromCodePoint(input.codePointAt(i));
+    out.push(token);
+    i += token.length;
   }
-  flush();
   return out;
 }
 

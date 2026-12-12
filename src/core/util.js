@@ -363,7 +363,7 @@ export function bar(x, width = 24) {
   return '█'.repeat(n) + '░'.repeat(width - n);
 }
 /**
- * 深合并：普通对象逐键递归，**数组与原始值整体替换**（就地改 target，返回它）。
+ * 深合并：普通对象逐键递归，数组与原始值整体替换。改写 target，复制被修改的嵌套分支。
  *
  * 谁在用：任务的变体（`export const variants = {…}` + `--variant`，BACKLOG 1-23）。
  * 为什么数组不拼：`timeline` / `values` 这类数组的语义都是「这一份就是全部」，
@@ -376,7 +376,7 @@ export function deepMergeInto(target, patch) {
     const cur = target[k];
     const bothPlain = v && typeof v === 'object' && !Array.isArray(v)
       && cur && typeof cur === 'object' && !Array.isArray(cur);
-    if (bothPlain) deepMergeInto(cur, v);
+    if (bothPlain) target[k] = deepMergeInto({ ...cur }, v);
     else target[k] = Array.isArray(v) ? v.slice() : v;
   }
   return target;

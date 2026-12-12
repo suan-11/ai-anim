@@ -28,11 +28,11 @@ engine.render(t, { preview: true, toScreen: true, samples: 1 });
 ```
 
 `render(t)` 遵守时间纯函数契约（[`ENGINE.md`](../spec/ENGINE.md) §1），因此相同输入下可以任意 seek、暂停和逐帧重画。
-播放器每帧用 1 个子帧，成片通常用多子帧求平均（真运动模糊）；此外，当前打包与任务加载仍有以下边界，不能据此承诺与成片完全一致：
+播放器每帧用 1 个子帧，成片通常用多子帧求平均来生成运动模糊。网页和视频共享任务的音轨与旁白配置。
 
-- **音轨选择**：只读取字符串 `audio` 或对象中的 `audio.music`，不取 `audio.mix` / `audio.vo`。旁白、音效若只在混音中，播放器里不会听到。
-- **旁白与字幕**：播放器向 `engine.load()` 传入了 `captions`，但没有传入 `narration`，因此依赖旁白表的字幕与场景数据不会与正常任务加载路径一致。
-- **分析文件**：打包器从任务 `audio/` 目录取第一个 `.analysis.json`，未按选中音轨匹配；有多份分析时须核对。
+- **音轨**沿用视频导出的选择规则，优先用 `audio.mix`。
+- **旁白表**可内联或从任务目录的 JSON 读取，供字幕、场景和 `dur: { vo: id }` 使用。`--no-audio` 只省略播放音轨，仍保留字幕和节拍数据。
+- **节拍**优先用任务指定的 `analysis`，其次用分析源音轨同名的 `.analysis.json`。分轨时分析源优先取 `audio.music`。
 
 实现见 [`tools/film-html.mjs`](../../tools/film-html.mjs) 与 [`src/player.js`](../../src/player.js)；需要核验完整音画与字幕时使用 `anim video`。
 
@@ -43,7 +43,8 @@ engine.render(t, { preview: true, toScreen: true, samples: 1 });
 | 页面无 `pageerror` / `console.error` | 单文件最容易死在「打包后某个 import 找不到」 |
 | `window.__film.total > 0` | 时间线没建起来时 total 是 0，页面看着正常但什么都不画 |
 | 5 个时刻各截一张图，都不是纯黑/纯白 | 「能加载」≠「在画」 |
-| `t` 与 `t + 1/60` 两帧不同 | 防止打包后时间被冻结成一张静帧 |
+| 按任务帧率比较 5 个时刻附近的相邻帧，至少有一组不同 | 避免片头刻意停留时误报静止 |
+| 画布完整留在舞台内 | 小窗口下控制条仍可操作 |
 
 实测（KING PV，135s）：`total 134.94s · 5 个时刻都有画面 · 逐帧在动 · 7.3 MB（内联 5.1 MB 音轨）`。
 
@@ -52,7 +53,7 @@ engine.render(t, { preview: true, toScreen: true, samples: 1 });
 | 要什么 | 用哪个 |
 |---|---|
 | 上传 B站 / 剪进别的片子 | `anim video`（H.264 mp4，音画对齐，逐块复核） |
-| 发给人看 / 嵌网页 / 评审 | `anim film-html`（浏览器里实时播；超限音轨须随 HTML 一起分发，音轨与旁白边界见上文） |
+| 发给人看 / 嵌网页 / 评审 | `anim film-html`（浏览器里实时播；超限音轨须随 HTML 一起分发） |
 | 审节奏（改起来快） | `anim video --draft`（960×540 + samples=1） |
 
 ## 没从 OpenFilm 拿的部分（以及为什么）
