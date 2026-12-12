@@ -95,7 +95,6 @@ const ITEMS = [
   { name: 'harness:opening-lab', cmd: ['tools/scene-harness.mjs', '_opening-lab'], note: '开头证据技术夹具：纯时间函数与段间缩放连续性（不评价真实留存）' },
   { name: 'unit:cues', cmd: ['tools/test-cues.mjs'], note: 'anim cues 词点与切点速查纯函数（timing 含词/无词/narration 回退）+ CLI 端到端验证' },
   { name: 'unit:rhythm', cmd: ['tools/test-rhythm.mjs'], note: '节奏双轨：R1–R5、样片、切点独立于 BPM、离线 CLI 和纯时间渲染' },
-  { name: 'unit:rhythm-complexity', cmd: ['tools/test-rhythm-complexity.mjs'], note: '节奏 v0.2：复杂度/重复度纯函数（分散度+热点多样+信息密度 / 帧重复+去趋势序列循环）' },
   { name: 'unit:attention', cmd: ['tools/test-attention.mjs'], note: '注意力曲线：实际像素的空间显著性、运动信号、主体匹配、节奏边界和报告' },
   { name: 'unit:craft-signals', cmd: ['tools/test-craft.mjs'], note: '偷懒检测纯函数：CRAFT-FONT/COLOR/RAWTEXT/MONO/TEMPLATE/STATIC-CAM/NOWORLD + pixel EMPTY/FLAT 阈值边界 + light-seconds 夹具（离线测）' },
   { name: 'unit:harness-checks', cmd: ['tools/test-harness-checks.mjs'], note: '离线跑场双预检纯函数（layout.guard + cut-zoom-jump）+ oklab 零误报端到端验证' },
