@@ -1,6 +1,6 @@
 # B站标杆 · 播放量加权基准（33支，2026-11-23）
 
-> **状态：历史标杆与校准记录，非当前机器验收规范。** 原始 `out/_benchmark/` 数据、meta 与图表在当前工作区不存在，本文样本量、播放量、统计值和单片结论均未能重算核验。现行统一口径见 [RHYTHM-EVALUATION](../workflow/RHYTHM-EVALUATION.md) §3、§5，权威为 [`ATTENTION_PROFILES` / `evaluateAttentionRhythm`](../../scripts/lib/attention-rhythm.mjs)。本文已修正 [第二批报告](../archives/BENCHMARK-BATCH2.md) 将浅蹲/高位保持推广到全部引擎短片的建议；该推广已撤回。
+> **状态：历史标杆与校准记录。** 原始 `out/_benchmark/` 数据、meta 与图表在当前工作区不存在，本文样本量、播放量、统计值和单片结论均未能重算核验。现行统一口径见 [RHYTHM-EVALUATION](../workflow/RHYTHM-EVALUATION.md) §3、§5，公式见 [独立评分实现](https://github.com/qyac/video-qa-mcp/blob/main/src/lib/attention-rhythm.mjs)。本文已修正 [第二批报告](../archives/BENCHMARK-BATCH2.md) 将浅蹲/高位保持推广到全部引擎短片的建议；该推广已撤回。
 > **统计边界不同：** 标杆前 3 秒峰是原始采样 `A` 的最大值，先逐片统计再按播放量加权；引擎钩子峰是六个半秒窗的时长加权均值中的最大值。外部视频分析与引擎共享测量函数，但前者将上一个抽样帧作 previous（示例步长 0.5 秒），后者固定回看 0.15 秒并处理镜头边界，不能直接互认验收。
 
 > 工具：`scripts/benchmark-weighted.mjs`（读全部 `out/_benchmark/*-attn.json` + meta，按 view_count 加权）。
@@ -73,7 +73,8 @@
 
 ```sh
 python -X utf8 out/_benchmark/fetch-batch3.py     # 第三批下载（断点续传，已存在跳过）
-node scripts/analyze-video-attention.mjs out/_benchmark/<slug>.mp4 out/_benchmark/<slug>-attn.json 0.5
 node scripts/benchmark-weighted.mjs               # 加权统计（--group=bit|aigen|math|all）
 node scripts/render-benchmark-charts.mjs [slug…]  # 折线图
 ```
+
+半秒显著性采样曾用 `scripts/analyze-video-attention.mjs`。复算历史统计须从对应提交取得该脚本。当前样片可交给 [独立评分器](https://github.com/qyac/video-qa-mcp#standalone-scoring) 分析。

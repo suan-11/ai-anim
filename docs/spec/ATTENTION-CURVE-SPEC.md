@@ -1,7 +1,7 @@
 # 认知注意力曲线设计规范
 
 > 来源：用户提示词（2026-11-23）。性质：节奏双轨制的**目标曲线设计依据**。
-> 关联：[节奏双轨 brief](BRIEF-rhythm-dual-track.md) §9 / [统一评估口径](../workflow/RHYTHM-EVALUATION.md) §3 / [`attention-rhythm.mjs`](../../scripts/lib/attention-rhythm.mjs) `ATTENTION_PROFILES`、`expectedAttention` / [`rhythm.js`](../../src/core/rhythm.js) R6–R8。
+> 关联：[节奏双轨 brief](BRIEF-rhythm-dual-track.md) §9 / [统一评估口径](../workflow/RHYTHM-EVALUATION.md) §3 / [独立评分实现](https://github.com/qyac/video-qa-mcp/blob/main/src/lib/attention-rhythm.mjs) / [`rhythm.js`](../../src/core/rhythm.js) R6–R8。
 > 本文保留通用角色语义与设计意图；当前数值、状态和退出码统一按评估入口与代码读取。
 
 ## 0. 两种曲线分开看
@@ -41,7 +41,7 @@
 | **release** | 解除约束、冲出可辨认峰值 | 同入口的分档 `release` 包络与升幅要求。 |
 | **residue** | 峰后回落、消化后果、缓降不归零 | 同入口的分档 `residue` 包络，末块有独立公式。 |
 
-> 历史 pressure 上升 `0.34→0.61`、随后单档 `0.58→0.32` 等数值均已被双档实现替代。pressure 是下蹲蓄力，不是冲高；当前公式以 [`ATTENTION_PROFILES`](../../scripts/lib/attention-rhythm.mjs) 为准。
+> 历史 pressure 上升 `0.34→0.61`、随后单档 `0.58→0.32` 等数值均已被双档实现替代。pressure 承担下蹲蓄力，当前公式见独立评分实现中的 `ATTENTION_PROFILES`。
 
 ## 4. 循环硬规则（R6–R8，机器校验）
 
@@ -51,7 +51,7 @@
 - **R7**：每个 release 紧邻的前一块必须是 pressure 或 hold。
 - **R8**：只禁止 release 后直接接 pressure；它本身不保证下一块为 residue，也不检查像素回落。
 
-**波形评审要求**（`attention-rhythm.mjs` `readWaves`）
+**波形评审要求**（独立评分器的 `readWaves`）
 
 起点在 3 秒及之后的每个 release，前一块须为 pressure/hold，后一块须紧邻 residue；还须有可测峰值和分档升幅、回落量。因此 `release → hold` 或片尾 release 可能未命中 R8，但无法通过后续波形检查。
 

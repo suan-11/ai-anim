@@ -169,19 +169,20 @@ node scripts/anim.mjs review beat --attention
 
 输入为渲染后的显示空间像素。读数结合局部明暗与色差、向前回看 0.15 秒的变化量。镜头切换或交叠边界仅使用空间信号。集中度表示约 10% 面积内最显著区域占全画面显著性总量的比例。中心取该区域内显著性加权位置。主体内占比使用既有 `focus` 矩形，覆盖面积同时显示，方便判断大框造成的偏高读数。无主体声明、交叠帧或平坦画面以空读数显示。
 
-这是可重复计算的画面显著性估计。观众实际注视和语义理解需另行采集。R4 保留为作者声明校验；曲线提供画面代理读数，并可由 `--attention --strict` 按 §9 的状态作为门禁，不能证明真实注视或语义理解。热图颜色按当前帧归一化，跨时刻比较使用曲线和 JSON 数值。
+这是可重复计算的画面显著性估计。观众实际注视和语义理解需另行采集。R4 保留为作者声明校验。热图颜色按当前帧归一化，跨时刻比较使用曲线和 JSON 数值。
 
-报告的「注意力节奏」展示实测曲线与目标曲线，按 `attentionProfile: bit | aigen` 分档（缺省 bit），用加权残差方差计分，并独立检查前 3 秒、起点 ≥3 秒的各次释放及回落。六个半秒窗齐全、首秒建立和持续性、持续高位替代变化要求、拟合分 ≥70 与绝对偏差 ≤0.12 均须达线。`--attention --strict` 对待复看/未评返回 1，默认报告的判读状态不改变退出码。公式、分档阈值与完播率验证统一见 [节奏评估标准](../workflow/RHYTHM-EVALUATION.md)。
+使用 [video-qa-mcp](https://github.com/qyac/video-qa-mcp#standalone-scoring) 的 `score` 命令读取报告。评分器按 `attentionProfile: bit | aigen` 分档（缺省 bit），用加权残差方差计分，并独立检查前 3 秒和后续释放波。公式、分档阈值与完播率验证见 [节奏评估标准](../workflow/RHYTHM-EVALUATION.md)。
 
 ---
 
 ## 10. v0.2 复杂度 / 重复度评分
 
 ```sh
-node scripts/anim.mjs rhythm <任务> --complexity --step 0.5
+node scripts/anim.mjs rhythm <任务> --attention --step 0.5
+node ../video-qa-mcp/bin/video-qa-mcp.mjs score out/<任务>/attention/attention.json --json
 ```
 
-复用注意力曲线的采样帧（`collectAttention`），离线纯函数计算（`scripts/lib/rhythm-complexity.mjs`），输出 `out/<任务>/attention/complexity.json`。与注意力曲线（§9，加权方差 0-100）同一次采样三指标一起出。
+评分器复用注意力曲线的采样帧，从 `attention.json` 计算注意力、复杂度和重复度，一次输出各项读数。
 
 ### 复杂度 complexity（0-100，高=多锚点/多变）
 - **帧复杂度均值**（外层 0.5 权）：每帧先算 `sat(0.7 × (1 − sat(concentration)) + 0.3 × sat(strength/40))`，再对 concentration 非空的帧取均值。集中度高通常较简单，strength 项表示有内容才谈复杂；不是直接把 `1 − concentration` 乘 0.5。`sat(x)` 表示夹到 0–1。
@@ -196,7 +197,7 @@ node scripts/anim.mjs rhythm <任务> --complexity --step 0.5
 
 ### 读数判读
 
-这是代理读数，当前没有复杂度/重复度机器通过线。`--complexity --strict` 只复用注意力状态判定；语义动作复杂度和动作事件重复仍须人工采集（见统一评估入口 §6）。
+复杂度和重复度作为代理读数输出，外部评分器的 `--strict` 使用注意力判定。语义动作复杂度和动作事件重复仍须人工采集（见统一评估入口 §6）。
 
 - 复杂度高 + 重复度低 = 信息丰富且多变（理想科普片应适中，过高=杂乱）。
 - 复杂度低 + 重复度高 = 单调（PPT 味，需加变化）。
