@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { analysisPaths } from '../../src/core/task-media.js';
 import { makeNarration } from '../../src/core/narration.js';
 import { buildFrameTimeline } from '../../packages/remotion/timeline.mjs';
 import { evaluateTask, normalizeAudio } from '../../packages/remotion/task-eval.mjs';
@@ -145,16 +146,8 @@ export async function detectTaskFiles(taskName, root = ROOT) {
   const narrationRel = typeof spec?.narration === 'string' ? existsRel(spec.narration) : null;
   const rhythmRel = existsRel('rhythm.json');
 
-  const normAudio = normalizeAudio(spec?.audio);
-  const analysisCandidates = [];
-  if (typeof spec?.analysis === 'string') analysisCandidates.push(spec.analysis);
-  if (normAudio.analysis) {
-    const clean = normAudio.analysis.replace(/^\.\//, '');
-    analysisCandidates.push(clean.replace(/\.[^./\\]+$/, '.analysis.json'));
-    analysisCandidates.push(path.posix.join('audio', path.basename(clean).replace(/\.[^./\\]+$/, '.analysis.json')));
-  }
   let analysisRel = null;
-  for (const cand of analysisCandidates) {
+  for (const cand of analysisPaths(spec ?? {})) {
     const hit = existsRel(cand);
     if (hit) { analysisRel = hit; break; }
   }

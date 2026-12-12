@@ -59,6 +59,7 @@ import { GLSL_COMMON, RT } from '../src/core/gl.js';
 import * as U from '../src/core/util.js';
 import { frameSeed } from '../src/core/scene.js';
 import { build, isConfigNode } from '../src/timeline.js';
+import { analysisPaths } from '../src/core/task-media.js';
 import { MusicData, SILENT } from '../src/core/audio.js';
 import { makeNarration, makeNarrationReader } from '../src/core/narration.js';
 import { rhythmFrameAt, validateRhythm } from '../src/core/rhythm.js';
@@ -781,14 +782,6 @@ function watching(target, allowed, missing, label) {
 
 /* ══════════════════════════════════════════════════════ 任务加载（Node 版） */
 
-/** 与 `src/tasks.js` 的 `normalizeAudio()` 同一套规则（那边跑在 Vite 里，Node 进不去） */
-function normalizeAudio(audio) {
-  const s = (v) => (typeof v === 'string' && v ? v : null);
-  if (!audio) return { analysis: null };
-  if (typeof audio === 'string') return { analysis: audio };
-  return { analysis: s(audio.music) ?? s(audio.mix) ?? s(audio.vo) };
-}
-
 function taskNames() {
   const dir = path.join(ROOT, 'tasks');
   if (!existsSync(dir)) return [];
@@ -803,21 +796,14 @@ async function loadTaskSpec(name) {
     throw new Error(`没有任务 "${name}"（${path.relative(ROOT, cfg)} 不存在）。可用：${taskNames().join(', ') || '(空)'}`);
   }
   const mod = await import(pathToFileURL(cfg).href);
-  const spec = mod.default ?? mod;
+  const spec = mod.default ?? mod.config ?? mod;
   if (!spec || typeof spec !== 'object') throw new Error(`tasks/${name}/task.config.mjs 没有 export default 一个对象`);
   // 具名导出 `export const world = (ctx) => Pass`（与 src/tasks.js 的 loadTaskConfig 同口径）
   if (spec.world == null && mod.world != null) spec.world = mod.world;
 
   /* ── 音乐：有预计算的分析 json 就用它（时间线里的 { beat }、f.beat、f.a 全靠它） ── */
   let music = SILENT;
-  const track = normalizeAudio(spec.audio).analysis;
-  let analysisPath = track ? path.join(dir, track.replace(/\.[^./\\]+$/, '') + '.analysis.json') : null;
-  if (analysisPath && !existsSync(analysisPath)) analysisPath = null;
-  if (!analysisPath && !track) {
-    const adir = path.join(dir, 'audio');
-    const hit = existsSync(adir) ? readdirSync(adir).find((f) => f.endsWith('.analysis.json')) : null;
-    if (hit) analysisPath = path.join(adir, hit);
-  }
+  const analysisPath = analysisPaths(spec).map((p) => path.resolve(dir, p)).find((p) => existsSync(p));
   if (analysisPath) {
     try {
       const j = JSON.parse(readFileSync(analysisPath, 'utf8'));
@@ -852,16 +838,14 @@ async function loadTaskSpec(name) {
     if (isConfigNode(n)) cfgTypes.push({ type: n.type, id: n.id ?? null });
   };
   walkCfg(raw);
-  let timeline = raw;
-  if (!Array.isArray(raw) || raw.some(isConfigNode)) {
-    try {
-      timeline = build(raw, {
-        ...(music !== SILENT ? { beats: music.beats, downbeats: music.downbeats, bpm: music.bpm } : {}),
-        narration: narrationData,
-      });
-    } catch (e) {
-      throw new Error(`tasks/${name}/task.config.mjs 的时间线不合法：\n${String((e && e.message) || e)}`);
-    }
+  let timeline;
+  try {
+    timeline = build(raw, {
+      beats: music.beats, downbeats: music.downbeats, bpm: music.bpm,
+      narration: narrationData,
+    });
+  } catch (e) {
+    throw new Error(`tasks/${name}/task.config.mjs 的时间线不合法：\n${String((e && e.message) || e)}`);
   }
   if (!Array.isArray(timeline) || !timeline.length) throw new Error(`${path.relative(ROOT, cfg)} 的 timeline 是空的`);
   let style = null;
