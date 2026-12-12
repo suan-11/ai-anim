@@ -12,6 +12,7 @@
 
 import { Engine } from './core/engine.js';
 import { makePalette } from './core/palette.js';
+import { analysisPaths } from './core/task-media.js';
 import { MusicData } from './core/audio.js';
 import { loadTaskList, loadTaskConfig, loadTaskRhythm, prepareTask } from './tasks.js';
 import { auditUnderRequires, declaredSelfBase, planWorldAudit, worldAuditVerdict } from './timeline.js';
@@ -128,6 +129,7 @@ let playing = false;
 let frameCount = 0;
 let lastName = '';
 let audioConfig = null;
+let narrationError = null;
 /** 推流状态：CLI 卡住时靠它定位（readyState 0=CONNECTING 1=OPEN 2=CLOSING 3=CLOSED） */
 const streamState = { started: 0, url: '', readyState: -1, sent: 0, total: 0, lastError: '' };
 /**
@@ -165,22 +167,21 @@ async function boot() {
       narrationSource = await response.json();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      narrationError = { file, message };
       console.warn(`[旁白] 读不到 ${file}（${message}）—— ctx.narration 会是空的`);
     }
   }
 
-  let music = null;
-  if (config.audioTracks.analysis) {
-    const audioUrl = taskUrl(config.audioTracks.analysis);
-    // 预计算好的特征：CLI 会放在音频旁边，叫 <文件名>.analysis.json
-    const guess = audioUrl.replace(/\.[^./]+$/, '') + '.analysis.json';
-    music = await MusicData.load(audioUrl, {
-      analysisUrl: config.analysis ? taskUrl(config.analysis) : guess,
-      onProgress: (m) => setHud(escapeHtml(m)),
-    });
-  }
+  // 单独给 analysis 的静音任务也有真实拍点。预览和 HTML 沿用同一组候选表。
+  const track = config.audioTracks.analysis;
+  const analysisUrls = analysisPaths(config).map(taskUrl);
+  const music = track || analysisUrls.length ? await MusicData.load(track ? taskUrl(track) : '', {
+    analysisUrl: analysisUrls,
+    onProgress: (m) => setHud(escapeHtml(m)),
+  }) : null;
 
   const task = prepareTask(taskName, config, { music, narrationSource });
+  if (narrationError) task.narrationError = narrationError;
   /**
    * 分辨率倍率：1 = 1080p，2 = 真 4K。**也接受 0.5 / 0.25**（草稿档 `--draft` 用它，BACKLOG 1-44）：
    * 半分辨率渲染，GPU 填充只有 1/4，用来审节奏与信息密度；**不是成片**。
@@ -282,6 +283,7 @@ async function boot() {
 
   const t0 = Number(q.get('t') ?? 0);
   clock = Number.isFinite(t0) ? t0 : 0;
+  if (audio && clock > 0) audio.currentTime = clock;
   engine.render(clock, { preview: true, toScreen: true, samples: 1 });
 
   status.state = 'ready';
@@ -554,6 +556,7 @@ const api = {
       captions: engine?.captions
         ? { on: true, band: engine.captions.band, hold: engine.captions.style.hold, karaoke: !!engine.captions.style.karaoke }
         : { on: false },
+      narrationError,
       narrationLines: engine?.narration?.lines?.length ?? 0,
       /**
        * 旁白句子明细：`check` 用它查"字幕会不会跨越场景切换"

@@ -15,12 +15,15 @@ export async function loadTaskRhythm(name) {
   return await rhythmSources[`/tasks/${name}/rhythm.json`]?.() ?? null;
 }
 
+import { normalizeAudio } from './core/task-media.js';
 import { makeNarration } from './core/narration.js';
 import { resolveStyle } from './style/index.js';
-import { build, isConfigNode } from './timeline.js';
+import { build } from './timeline.js';
 // 深合并（变体用）：放 core/util.js 而不是这里 —— tasks.js 顶层是 Vite 专属的 import.meta.glob，
 // Node 直接 import 会炸；纯函数要能被 tools/test-variants.mjs 直接测到。
 import { deepMergeInto } from './core/util.js';
+
+export { normalizeAudio };
 
 /**
  * @typedef {Object} TaskSpec
@@ -63,31 +66,6 @@ export async function loadTaskList() {
   return Object.keys(configs).map(nameOfKey).sort();
 }
 
-/**
- * 把 `task.audio` 的两种写法归一成 `{ music, vo, mix, analysis, packaging }`。
- *
- *   · `analysis`   = 用来测节拍的那条轨（优先 music）；
- *   · `packaging`  = 交给 ffmpeg 封装进成片的那条轨（优先 mix）。
- * 单轨写法下两者是同一个文件（老行为不变）。
- *
- * ⚠ 与 CLI 侧 `scripts/anim.mjs` 的 `resolveAudioTracks()` 是**同一套规则的两份实现**：
- *   CLI 没法 import 任务配置（那是 Vite 模块），只能从文本里读 `audio:` 字段。
- *   改这里时记得同步那边（两边都留了这条注释）。
- *
- * @param {any} audio
- */
-export function normalizeAudio(audio) {
-  const s = (v) => (typeof v === 'string' && v ? v : null);
-  if (!audio) return { music: null, vo: null, mix: null, analysis: null, packaging: null, split: false };
-  if (typeof audio === 'string') {
-    return { music: null, vo: null, mix: audio, analysis: audio, packaging: audio, split: false };
-  }
-  const music = s(audio.music), vo = s(audio.vo), mix = s(audio.mix);
-  const analysis = music ?? mix ?? vo;
-  const packaging = mix ?? music ?? vo;
-  return { music, vo, mix, analysis, packaging, split: true };
-}
-
 /** 读取配置与变体，供音轨、分析和旁白预加载。 */
 export async function loadTaskConfig(name, { variant = null } = {}) {
   // 允许任务名里带引号/斜杠之类的意外输入，直接拒绝比默默跑挂好
@@ -102,7 +80,7 @@ export async function loadTaskConfig(name, { variant = null } = {}) {
     );
   }
   const mod = await loader();
-  const spec = { ...(mod.default ?? mod) };
+  const spec = { ...(mod.default ?? mod.config ?? mod) };
   const variantName = variant == null ? null : (String(variant).trim() || null);
   // 变体（BACKLOG 1-23）：export const variants = { 名字: {…覆盖…} }，CLI 的 --variant 选一个。
   // 深合并规则只有一条：普通对象逐键递归合并，**数组与原始值整体替换**
@@ -111,7 +89,7 @@ export async function loadTaskConfig(name, { variant = null } = {}) {
   const variants = (mod.variants && typeof mod.variants === 'object') ? mod.variants : null;
   if (variants) spec.variants = variants;
   if (variantName) {
-    const patch = variants && variants[variantName];
+    const patch = variants && Object.hasOwn(variants, variantName) && variants[variantName];
     if (!patch) {
       const known = Object.keys(variants ?? {}).join(' / ') || '（这个任务没有 export const variants）';
       throw new Error('任务 "' + name + '" 没有变体 "' + variantName + '"。可用：' + known);
@@ -131,10 +109,10 @@ export async function loadTaskConfig(name, { variant = null } = {}) {
 }
 
 /** 分析和外部旁白就绪后，归一旁白并展开时间线。 */
-export function prepareTask(name, config, { music = null, narrationSource = null } = {}) {
+export function prepareTask(name, config, { music = null, narrationSource = null, narrationData = null } = {}) {
   const spec = { ...config };
   const narration = typeof spec.narration === 'string' ? narrationSource : spec.narration;
-  spec.narrationData = makeNarration(narration, { duration: spec.duration });
+  spec.narrationData = narrationData ?? makeNarration(narration, { duration: spec.duration });
   if (spec.narrationData?.warnings?.length) {
     for (const w of spec.narrationData.warnings) console.warn(`[旁白] ${w}`);
   }
@@ -153,30 +131,29 @@ export function prepareTask(name, config, { music = null, narrationSource = null
       `tasks/${name}/task.config.mjs 的 style 不合法：\n  ${err && err.message ? err.message : err}`,
     );
   }
-  // timeline 可以是数组（写死秒数 / 已经展开好的段）、seq()/par() 方案（由 music 解析拍号），
-  // 或者**配置档**（B 档：数组里直接写 { type: 'chart', … }，见 `docs/guides/CONFIG-ONLY.md`）。
-  //
-  // ⚠ 配置档**必须**走 build()：展开只发生在那里。而纯数组在旧写法里是"已经展开好的段"、
-  //   故意不经过 build —— 所以这里要按内容选路，不能只看类型。
   if (spec.timeline) {
-    const cfg = Array.isArray(spec.timeline) && spec.timeline.some(isConfigNode);
-    if (!Array.isArray(spec.timeline) || cfg) {
-      try {
-        spec.timeline = build(spec.timeline, {
-          ...(music ? { beats: music.beats, downbeats: music.downbeats, bpm: music.bpm } : {}),
-          // `dur: { vo: id }` 要在这张表里查句子时长
-          narration: spec.narrationData ?? null,
-        });
-      } catch (err) {
-        // 把任务名带上：同一条时间线写错，报错里有没有 "tasks/<名字>/task.config.mjs"
-        // 决定了能不能一眼找到该改哪个文件（docs/archives/history/IMPROVEMENTS-1-3.md P0-2）。
-        const msg = err && err.message ? err.message : String(err);
-        throw new Error(`tasks/${name}/task.config.mjs 的时间线不合法：\n${msg}`);
-      }
+    try {
+      spec.timeline = build(spec.timeline, {
+        beats: music?.beats, downbeats: music?.downbeats, bpm: music?.bpm,
+        narration: spec.narrationData,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(`tasks/${name}/task.config.mjs 的时间线不合法：\n${msg}`);
     }
   }
   if (!Array.isArray(spec.timeline) || !spec.timeline.length) {
     throw new Error(`tasks/${name} 的 timeline 是空的。至少给一段：timeline: [cut(hello, { dur: 4 })]`);
   }
   return spec;
+}
+
+/** 兼容原有调用方。媒体已由调用方预加载，audio 仍指向分析源，分轨信息留在 audioTracks。 */
+export async function loadTask(name, { music = null, variant = null, narrationData = null } = {}) {
+  const config = await loadTaskConfig(name, { variant });
+  const task = prepareTask(name, config, {
+    music, narrationData: typeof config.narration === 'string' ? narrationData : null,
+  });
+  if (task.audioTracks.analysis) task.audio = task.audioTracks.analysis;
+  return task;
 }
