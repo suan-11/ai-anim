@@ -99,10 +99,10 @@ export function openingTaskIdentity(root, task) {
 }
 
 /** Trace local literal asset references without importing Vite task modules or scanning other tasks. */
-function openingDependencies(root, task) {
+function openingDependencies(root, task, localDeps) {
   const repo = path.resolve(root), taskDir = path.join(repo, 'tasks', task);
   const files = new Set(filesIn(taskDir));
-  const shared = taskLocalDeps(repo, task).map(rel => path.join(repo, ...rel.split('/')));
+  const shared = localDeps.map(rel => path.join(repo, ...rel.split('/')));
   // Computed filenames in a shared helper can select its companion binary assets.
   for (const file of shared) {
     files.add(file);
@@ -123,7 +123,11 @@ function openingDependencies(root, task) {
       if (!within(repo, candidate)) continue;
       const resolved = resolveSpecifier(file, localSpec) ?? candidate;
       if (!within(repo, resolved)) continue;
-      try { if (statSync(resolved).isDirectory()) { for (const asset of filesIn(resolved)) files.add(asset); continue; } if (!statSync(resolved).isFile()) continue; } catch { files.add(resolved); continue; }
+      try {
+        const stat = statSync(resolved);
+        if (stat.isDirectory()) { for (const asset of filesIn(resolved)) files.add(asset); continue; }
+        if (!stat.isFile()) continue;
+      } catch { files.add(resolved); continue; }
       files.add(resolved);
       if (SOURCE.test(resolved) && !seen.has(resolved)) pending.push(resolved);
     }
@@ -135,10 +139,12 @@ function openingDependencies(root, task) {
 
 /** Content-only guard can be taken before evaluating config or opening a browser. */
 export function openingContentSignature(root, task, { renderer = 'legacy', hashFile = fileHash } = {}) {
-  const assets = [...openingDependencies(root, task), ...filesIn(path.join(root, 'public'))];
+  // 一次签名里，场景和素材共用同一份跨任务依赖。下次检查重新遍历，能发现新增的 import。
+  const localDeps = taskLocalDeps(root, task);
+  const assets = [...openingDependencies(root, task, localDeps), ...filesIn(path.join(root, 'public'))];
   const remotion = renderer === 'remotion'
     ? filesIn(path.join(root, 'packages', 'remotion')).filter(f => /[.](tsx?|jsx?|mjs|json|css)$/.test(f)) : [];
-  return hash({ task: taskSig(root, task, hashFile), engine: engineSig(root, hashFile), assets: sigOf(root, assets, hashFile),
+  return hash({ task: taskSig(root, task, hashFile, localDeps), engine: engineSig(root, hashFile), assets: sigOf(root, assets, hashFile),
     remotion: sigOf(root, remotion, hashFile), runtime: sigOf(root, ['package.json', 'package-lock.json'].map(file => path.join(root, file)), hashFile),
     pipeline: sigOf(root, ['scripts/cmd/review.mjs', 'scripts/cmd/video.mjs', 'scripts/lib/opening.mjs',
       'scripts/lib/opening-gate.mjs', 'scripts/lib/opening-evidence.mjs', 'scripts/lib/review-frame.mjs',

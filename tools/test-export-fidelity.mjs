@@ -288,10 +288,30 @@ try {
     .replaceAll('export function ','function ').replaceAll('export async function ','async function ')
     .replace('createRequire(import.meta.url)','(() => {})');
   let onEval=noop,onCli=noop,onVerify=noop,cliCalls=0,remotionApproval;
+  const sessions = [];
   const rmOutput=path.join(root,'out','remotion.mp4');
   const meta={composition:'fixture-comp',eval:'task-eval',samples:1};
   const rmContext=vm.createContext({
     ...fs,...adapters,path,os,createHash,ROOT:root,process,console,Buffer,log:noop,warn:noop,lockRenderTask:()=>noop,
+    localBrowser: () => undefined,
+    openRemotionSession: async (options) => {
+      const run = { options, frames: [], videos: [], closed: 0 };
+      sessions.push(run);
+      return {
+        async renderFrame({ output, frame, scale }) {
+          run.frames.push([frame, scale]);
+          fs.writeFileSync(output, 'still');
+        },
+        async renderVideo({ output, start, end, scale, crf, onFrame }) {
+          run.videos.push([start, end, scale, crf]);
+          cliCalls++;
+          onCli();
+          fs.writeFileSync(output, 'remotion delivery');
+          onFrame?.(end - start + 1);
+        },
+        async close() { run.closed++; },
+      };
+    },
     readRegistry:()=>({tasks:{fixture:meta}}),openingContentSignature:()=>source,
     evaluateRegisteredTask:async()=>{onEval();return {fps:24,width:320,height:180,durationInFrames:96,segments:[{id:'hook',startFrame:0,endFrame:96}]};},
     assertOpeningForRender:async(_,value)=>{remotionApproval=value;return {contentSource:source};},
@@ -300,8 +320,7 @@ try {
     runFfmpeg:async actualArgs=>{fs.writeFileSync(actualArgs.at(-1),'stitched');},
   });
   vm.runInContext(remotionCode,rmContext,{filename:'scripts/lib/cli/remotion.mjs'});
-  rmContext.injectedCli=async actualArgs=>{cliCalls++;onCli();fs.writeFileSync(actualArgs[3],'remotion delivery');};
-  vm.runInContext('runCli = injectedCli; localBrowser = () => undefined;',rmContext);
+  rmContext.resolveRemotionBinariesDir = () => null;
   const rmArgs=['fixture','--out',rmOutput,'--samples','1','--fps','24','--noaudio'];
   source='source-A';fs.writeFileSync(rmOutput,'old remotion');onEval=()=>{source='source-B';};
   await assert.rejects(()=>rmContext.runRemotion('video',rmArgs),/来源|源签名|基线/);
@@ -318,12 +337,29 @@ try {
   fs.writeFileSync(rmOutput,'old remotion');source='source-A';onCli=()=>{source='source-B';};
   await assert.rejects(()=>rmContext.runRemotion('video',[...rmArgs,'--segments','2']),/未发布|基线/);
   check(fs.readFileSync(rmOutput,'utf8')==='old remotion','Remotion分块源变动不能发布块或覆盖旧成片');
+  const beforeChunks = sessions.length;
   source='source-A';onCli=noop;await rmContext.runRemotion('video',[...rmArgs,'--segments','2']);
+  check(sessions.length === beforeChunks + 1, 'Remotion 分块只打开一次会话');
+  assert.deepEqual(sessions.at(-1).videos, [[0,47,1,16],[48,95,1,16]]);
   const renderedChunks=cliCalls;await rmContext.runRemotion('video',[...rmArgs,'--segments','2']);
   check(cliCalls===renderedChunks,'同一来源的Remotion分块仍可断点复用');
+  check(sessions.length === beforeChunks + 1, '全命中缓存不打开浏览器');
   fs.writeFileSync(rmOutput,'approved old');let firstVerify=true;
   onVerify=()=>{if(firstVerify){firstVerify=false;source='source-B';}};
   await assert.rejects(()=>rmContext.runRemotion('video',[...rmArgs,'--segments','2']),/未发布|基线/);
   check(fs.readFileSync(rmOutput,'utf8')==='approved old','校验缓存期间改源不能静默复用并发布');
+  onVerify = noop;
+  const beforeStills = sessions.length;
+  await rmContext.runRemotion('still', ['fixture','-t','1,0,4','--scale','0.5','--samples','8','-o',path.join(root,'stills')]);
+  const stills = sessions.at(-1);
+  check(sessions.length === beforeStills + 1 && stills.options.inputProps.samples === 8 && stills.options.forceDeviceScaleFactor === .5,
+    'Remotion 多张图复用一次打包和浏览器，保留采样与启动像素比');
+  assert.deepEqual(stills.frames, [[24,.5],[0,.5],[95,.5]]);
+  await rmContext.runRemotion('video', [...rmArgs, '--draft', '--dry-run']);
+  assert.deepEqual(sessions.at(-1).videos, [[0,9,.5,20]]);
+  check(sessions.at(-1).options.inputProps.samples === 1 && fs.readFileSync(rmOutput,'utf8') === 'approved old', '测速沿用草稿档且不覆盖成片');
+  onCli = () => { throw new Error('render failed'); };
+  await assert.rejects(() => rmContext.runRemotion('shot', rmArgs), /render failed/);
+  check(sessions.every(s => s.closed === 1), '渲染成功、渲染失败、来源校验失败都只关闭一次会话');
 } finally {fs.rmSync(root,{recursive:true,force:true});}
 console.log('✓ export fidelity: '+checks+' checks');

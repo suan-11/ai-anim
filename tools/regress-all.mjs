@@ -275,6 +275,7 @@ const ITEMS = [
   { name: 'probe:three', needs: ['chrome'], cmd: ['tools/probe-three.mjs'], note: '第 3 种 3D 的桥：朝向 / 两条颜色管线一致 / 线性 alpha（10 项）', timeout: 20 * 60e3 },
   { name: 'probe:film-playback', needs: ['chrome'], cmd: ['tools/probe-film-playback.mjs'], note: 'HTML 内联、外置与静音播放的字幕拍点、音画跳转和重播', timeout: 2 * 60e3 },
   { name: 'probe:canvas-upload', needs: ['chrome'], cmd: ['tools/probe-canvas-upload.mjs'], note: 'Canvas2D 上传与原生 sRGB 字节对照、透明度、清空、缩放、跨层隔离与回退', timeout: 2 * 60e3 },
+  { name: 'probe:frame-output', needs: ['chrome'], cmd: ['tools/probe-frame-output.mjs'], note: 'Remotion 桥逐像素对照、legacy 帧头与 NV12 字节、在途帧上限', timeout: 2 * 60e3 },
   { name: 'probe:nv12', needs: ['chrome'], cmd: ['tools/probe-nv12.mjs', '_calib'], note: '出片推流的新编码路径：GPU 的 NV12 vs CPU 参考实现（判据 ±1）', timeout: 20 * 60e3 },
   { name: 'probe:r8', needs: ['chrome'], cmd: ['tools/probe-r8.mjs'], note: 'NV12 回读的 R8/RG8 路径：ANGLE 的 readPixels(RED/RG) 支持度 + PACK_ALIGNMENT（含非 4 对齐宽度；全绿才退出 0）', timeout: 20 * 60e3 },
   { name: 'probe:fonts', needs: ['chrome'], cmd: ['tools/probe-fonts.mjs', '_calib'], note: '任务字体真的生效', timeout: 20 * 60e3 },

@@ -1138,7 +1138,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
     log(`  · 非有限值扫描：每 ${scanNf} 帧 1 帧（--scan-nf 0 关掉；--nf-stop 扫到就停）`);
   }
 
-  // 页面每帧：帧头 4 字节 = 子帧数，其后是 RGBA。收满或断连就结束。
+  // 页面每帧：12 字节帧头 + NV12。收满或断连就结束。
   wss.on('connection', (ws) => {
     client = ws;
     everConnected = true;
@@ -1198,17 +1198,14 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
       bump(`收到第 ${frames} 帧`);
       stallWatch.onFrame(frames, total, Date.now());
       try {
-        // msg 可能是 Buffer 也可能是裸 ArrayBuffer，统一成 ArrayBuffer 再取帧头
-        const ab = msg instanceof ArrayBuffer
-          ? msg
-          : msg.buffer.slice(msg.byteOffset, msg.byteOffset + msg.byteLength);
+        // ws 默认交付 Buffer。保留原始视图的偏移，直接把载荷交给 stdin，避免复制整帧。
+        const frame = Buffer.isBuffer(msg) ? msg : Buffer.from(msg);
         // ⚠ 帧头 12 字节：0 = 子帧数，4/8 = 这一帧的 post.shake（**物理像素**，见 post.js）。
         //   长度在 src/app.js 的 stream().step() 里写，两边必须一起改（搜 FRAME_HEADER）。
-        const n = new DataView(ab).getFloat32(0, true);
+        const n = frame.readFloatLE(0);
         samplesHist.set(n, (samplesHist.get(n) ?? 0) + 1);
-        const dv0 = new DataView(ab);
-        shakeSeq.push({ dx: dv0.getFloat32(4, true), dy: dv0.getFloat32(8, true) });
-        const payload = Buffer.from(ab, FRAME_HEADER);
+        shakeSeq.push({ dx: frame.readFloatLE(4), dy: frame.readFloatLE(8) });
+        const payload = frame.subarray(FRAME_HEADER);
         if (rawFile && frames <= rawLimit) rawChunks.push(Buffer.from(payload));
         // write() 返回 false = 内核缓冲已满：记住状态，drain 之后再把 ack 放出去
         if (!ff.stdin.write(payload)) {

@@ -913,7 +913,9 @@ const api = {
     const frameRange = o.frameRange;
     const total = frameRange ? frameRange.end - frameRange.first : Math.max(0, Math.round((o.to - o.from) * o.fps));
     let i = 0;
+    const limit = Number.isSafeInteger(o.inflight) && o.inflight > 0 ? o.inflight : 4;
     let inflight = 0;
+    const header = new DataView(new ArrayBuffer(12));
     perfBreakdown = o.breakdown ? [] : null;
     streamState.started++;
     streamState.url = o.ws;
@@ -974,7 +976,6 @@ const api = {
     };
 
     const step = () => {
-      if (i >= total) { ws.send(JSON.stringify({ done: i })); return; }
       const t = frameRange ? frameRange.origin + (frameRange.first + i) / o.fps : o.from + i / o.fps;
       // 每 scanNf 帧扫一次这一帧的浮点 RT（NaN / ±Inf）。第 0 帧必扫 —— 一开场就错的场景
       // 不该等到第 30 帧才报出来。扫描由 render 顺带做，不额外渲一帧。
@@ -992,20 +993,19 @@ const api = {
       const t1 = bd ? performance.now() : 0;
       const px = engine.readNV12();
       if (bd) bd.push({ render: t1 - t0, readback: performance.now() - t1, samples: r.samples });
-      // 帧头 12 字节 = 子帧数 + 这一帧的 post.shake（逻辑像素，y 向下），其后是 **NV12** 像素
+      // 帧头 12 字节 = 子帧数 + 这一帧的 post.shake（物理像素，y 向下），其后是 **NV12** 像素
       // （Y 平面 w×h + 交错 UV 平面 w/2×h/2 = 每帧 3.11MB，比 RGBA 少 62%）。
       // 载荷格式由 `scripts/anim.mjs` 的 ffmpeg 参数（`-pix_fmt nv12`）对接，两边必须一起改。
       // shake 搭车回去是**故意的**：CLI 收尾时能顺手统计「这一整片是不是逐帧白噪声」
       // 并当场提醒 —— 不用等成片出来、更不用拿成片做互相关（docs/archives/history/IMPROVEMENTS-1-3.md 建议 F）。
       // ⚠ 改帧头长度要同时改 scripts/anim.mjs 里读它的地方（搜 `FRAME_HEADER`）。
       const sh = engine.lastPost?.shake;
-      const out = new Uint8Array(12 + px.length);
-      const dv = new DataView(out.buffer);
-      dv.setFloat32(0, r.samples, true);
-      dv.setFloat32(4, Array.isArray(sh) ? (Number(sh[0]) || 0) : 0, true);
-      dv.setFloat32(8, Array.isArray(sh) ? (Number(sh[1]) || 0) : 0, true);
-      out.set(px, 12);
-      ws.send(out);
+      header.setFloat32(0, r.samples, true);
+      header.setFloat32(4, Array.isArray(sh) ? (Number(sh[0]) || 0) : 0, true);
+      header.setFloat32(8, Array.isArray(sh) ? (Number(sh[1]) || 0) : 0, true);
+      // Blob 构造时就固定了字节，下一帧可立即复用帧头和 readNV12 的缓冲。
+      // 两段合成一条二进制消息，省去 JS 拼帧和 Chrome 直接发送大数组的开销。
+      ws.send(new Blob([header, px]));
       i++;
       streamState.sent = i;
       streamState.readyState = ws.readyState;
@@ -1013,11 +1013,19 @@ const api = {
       // 非有限值只在这一帧扫过时才可能非空（`engine.lastNonFinite` 每帧开头会清零）
       if (doScan) reportNonFinite(engine.lastNonFinite);
       if (i % 30 === 0) setMsg(`渲染中 ${i}/${total} 帧 · ${r.samples} 子帧 · ${((100 * i) / total).toFixed(0)}%`);
-      if (inflight < (o.inflight ?? 4)) { inflight++; step(); }
     };
 
-    ws.onopen = () => { streamState.readyState = ws.readyState; status.message = '推流中…'; step(); };
-    ws.onmessage = () => { inflight--; if (i < total) step(); };
+    // 每一帧都占一个名额。以前只给递归调用计数，收到一次 ack 会多发一帧。
+    const pump = () => {
+      while (i < total && inflight < limit) { step(); inflight++; }
+      if (i === total) ws.send(JSON.stringify({ done: i }));
+    };
+    ws.onopen = () => { streamState.readyState = ws.readyState; status.message = '推流中…'; pump(); };
+    ws.onmessage = ({ data }) => {
+      if (data !== 'ack' || !inflight) return;
+      inflight--;
+      if (i < total) pump();
+    };
     ws.onerror = (e) => {
       streamState.lastError = 'onerror';
       status.error = `WebSocket 连接失败：${o.ws}（端口不通？）`;

@@ -674,6 +674,32 @@ export class GL {
   readDisplayPixels(rt) { return this.readPixels(rt, 'srgb'); }
 
   /**
+   * 将整幅、不透明的 RGBA8 输出送到可见画布（Remotion 桥）。
+   * 和 readPixels(rt, 'srgb') 共用 256 档编码，按像素取值，避免线性过滤和 pow 舍入差异。
+   * @param {RT} rt
+   * @param {CanvasRenderingContext2D} dst
+   */
+  drawDisplayFrame(rt, dst) {
+    if (!this._displayPass) {
+      const g = this.ctx;
+      const lut = new RT(this, 256, 1, { float: false, format: 'r8', nearest: true });
+      this.onDispose.push(() => lut.dispose());
+      g.bindTexture(g.TEXTURE_2D, lut.tex);
+      g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, 1, g.RED, g.UNSIGNED_BYTE, srgb8Lut());
+      this._displayPass = new Pass(this, /* glsl */ `
+        uniform highp sampler2D src, lut;
+        float encode(int i) { return texelFetch(lut, ivec2(i, 0), 0).r; }
+        void main() {
+          ivec3 p = ivec3(texelFetch(src, ivec2(gl_FragCoord.xy), 0).rgb * 255.0 + 0.5);
+          fragColor = vec4(encode(p.r), encode(p.g), encode(p.b), 1.0);
+        }`, { src: rt, lut }, { key: 'gl_display_rgba8', blend: false, jitter: false });
+    }
+    this._displayPass.u.src.value = rt;
+    this._displayPass.render(this);
+    dst.drawImage(this.canvas, 0, 0);
+  }
+
+  /**
    * 把线性光的合成结果编码成 **NV12**（BT.709 limited range，4:2:0），给 ffmpeg 推流用。
    *
    * ## 为什么要它

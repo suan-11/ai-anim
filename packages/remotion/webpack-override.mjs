@@ -1,5 +1,8 @@
 import path from 'node:path';
 
+// CLI / Studio 与编程式导出共用。多子帧场景在 CPU 光栅上可能超过默认的 30 秒。
+export const renderSettings = Object.freeze({ imageFormat: 'jpeg', concurrency: 4, timeoutInMilliseconds: 120000 });
+
 /**
  * 共享 Webpack 配置覆盖：同时服务于 remotion.config.ts（CLI / Studio）
  * 与 scripts/lib/cli/remotion-api.mjs（编程式 bundle()）。

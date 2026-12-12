@@ -35,13 +35,19 @@ let session = null;
 let sessionWatch = null;
 
 async function portReady(url, timeoutMs = 40000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < timeoutMs) {
+  // Windows 访问尚未监听的本机端口，首次连接可能耗完整个超时。
+  // 先快速探测，给慢启动的私有 Vite 逐步放宽到原有的单次上限。
+  const deadline = Date.now() + timeoutMs;
+  let attemptMs = 150;
+  while (Date.now() < deadline) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(1200) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(attemptMs) });
+      await res.body?.cancel();
       if (res.ok) return true;
     } catch { /* 还没起来 */ }
-    await sleep(180);
+    if (Date.now() + 60 >= deadline) break;
+    await sleep(60);
+    attemptMs = Math.min(1200, attemptMs * 2);
   }
   return false;
 }
@@ -104,7 +110,7 @@ async function launchSession(o, release, resources) {
   let vite = null;
   if (!url) {
     const candidate = 'http://127.0.0.1:5173';
-    if (await portReady(candidate, 1200)) {
+    if (await portReady(candidate, 150)) {
       url = candidate;
       log('· 复用已在运行的 Vite 服务 (5173)');
     } else {
