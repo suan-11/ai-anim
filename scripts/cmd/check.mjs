@@ -496,7 +496,8 @@ async function cmdCheck(opts = {}) {
   // 文件（不起浏览器；判定纯函数在 scripts/lib/narration-error.mjs），--strict 下进 errs。
   {
     const cfgPath = path.join(ROOT, 'tasks', task, 'task.config.mjs');
-    if (existsSync(cfgPath)) {
+    // 变体可替换旁白表，等页面回传实际加载结果再判断。
+    if (!opt('variant', '') && existsSync(cfgPath)) {
       const cfgSrc = readFileSync(cfgPath, 'utf8');
       // 只认"真的把 narration 当配置字段写"的那一行（注释里的示例不算——先剥行注释）
       const m = /^\s*narration\s*:\s*(['"])([^'"]+)\1/m.exec(cfgSrc.replace(/^\s*\/\/.*$/gm, ''));
@@ -1060,6 +1061,13 @@ async function cmdCheck(opts = {}) {
   await openSession({ task, only: opt('only', undefined) });
   try {
     const info = getSession().info;
+    if (info.narrationError && !findings.has('narration.config')) {
+      const { file, message } = info.narrationError;
+      const detail = describeNarrationError({ file, reason: message });
+      warn('⚠ ' + detail);
+      finding('narration.config', detail);
+      if (strict) errs.push('[旁白表] ' + detail);
+    }
     log(`\n分辨率 ${info.width}×${info.height}×${info.scale}  @${info.fps}fps  时长 ${info.duration.toFixed(2)}s  ${info.timeline.length} 段  bpm ${Number(info.bpm).toFixed(1)}`);
     log(`GPU: ${info.rendererLabel || info.renderer}`);
     // 段名 + 时长摊开打印（P0-2）：写错时间线时，"片长/段名不对"必须一眼能看出来。

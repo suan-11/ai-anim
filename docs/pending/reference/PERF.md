@@ -1,6 +1,6 @@
 # PERF.md —— 渲染要多久、瓶颈在哪、怎么加快（实测数据）
 
-> **适用范围：legacy 渲染器。** Remotion 路径性能另见 [`docs/status/HANDOVER-remotion.md`](../status/HANDOVER-remotion.md)。下文为分日期、分机器的历史实测；复跑旧引擎命令时显式加 `--renderer legacy`，性能结论只用于对应机器、任务与采样参数。
+> **§9 记录了 2026-12-12 的 Canvas2D 上传优化**，覆盖 Remotion 的 WebGL 桥和 legacy。§1–8 记录 legacy 的历史实测。Remotion 迁移另见 [`docs/status/HANDOVER-remotion.md`](../status/HANDOVER-remotion.md)。下文为分日期、分机器的历史实测；复跑旧引擎命令时显式加 `--renderer legacy`，性能结论只用于对应机器、任务与采样参数。
 
 > **A1 · 草稿档 `--draft`（2026-10-25）**：半分辨率（960×540）+ `samples=1`。同一台机器、
 > `_calib --from 0 --to 1`（60 帧，`samples=1`）：**1080p 13.5 fps / 4.4s → 540p 33.5 fps / 1.8s = 2.5×**。
@@ -438,3 +438,42 @@ ffmpeg 背压 **< 3%**。这组读数的主要耗时在**渲染阶段**；计时
   本机无独显可切，所以现实杠杆是：**降子帧上限 / 优化重着色器 / 换有独显的机器**；`readNV12` 与传输已不是瓶颈。
 - 传输 + 编码占比 **< 40%**（实测背压 < 3% + 回读 ~11ms）⇒ **不满足** `1-7ⓑ` WebCodecs 立项门槛，**本轮不动出片路径**。
 - 后续若换到带独显的机器，**重跑本节**（`anim perf <任务> --breakdown`）再拍板 —— §2① 的教训就是「别拿别的机器的读数做决定」。
+
+## 9. Canvas2D 上传
+
+2026-12-12 在 Windows、Ryzen 7 3700X、RTX 2060、Chrome 158.0.8127.108（ANGLE D3D11）、Node 26.13.0 上，对比 `6069606` 的 `src/core/gl.js` 与新实现。同一台机器串行跑相同时段，使用独立输出路径，不复用片段。下表是单次实测，保留原有分辨率、帧率、采样策略和编码参数。
+
+### 整条命令的耗时
+
+用父进程从启动 `node scripts/anim.mjs` 计到正常退出，包含浏览器启动、打包、出帧、编码与文件复核。三个片段均为 1920×1080、`--samples auto`，短片容易受启动时间影响。
+
+| 任务与命令 | 帧数 | 改前 | 改后 | 提速 |
+|---|---:|---:|---:|---:|
+| 本地插画与字幕样片 `shot j-lens --from 0 --to 3`（Remotion 桥） | 90 | 233.40 s | 16.85 s | 13.9× |
+| `shot reuleaux --from 1 --to 1.8`（Remotion 桥） | 24 | 27.41 s | 9.03 s | 3.0× |
+| `video demo --from 1 --to 2`（下方 legacy 参数） | 60 | 65.66 s | 9.02 s | 7.3× |
+
+### legacy 渲染和编码阶段
+
+以下取 `--breakdown` 的 `wallMs`，不含 CLI 与浏览器启动。`demo` 的 8、24、72 子帧分布保持为 34、10、16 帧。`demo` 与 `_three-lab` 的前后 MP4 各自 SHA-256 相同。
+
+| 任务与时段 | 分辨率 | 采样 | 改前 | 改后 | 提速 |
+|---|---|---|---:|---:|---:|
+| `demo` 1–2 s | 1080p | auto | 60.559 s | 3.879 s | 15.6× |
+| `j-lens` 1–1.8 s | 1080p | auto | 59.735 s | 3.047 s | 19.6× |
+| `_three-lab` 2–2.5 s | 1080p | 8 | 9.949 s | 1.838 s | 5.4× |
+| `j-lens` 1–5 s | 540p | 1 | 3.752 s | 1.784 s | 2.1× |
+
+### 原理与复测
+
+旧路径每个子帧都可能把整张 Canvas2D 直接上传为 `SRGB8_ALPHA8`。本机这个转换开销很大。新路径将预乘数据先上传至 `RGBA8`，通过校准表在 GPU 上恢复直通 alpha，写入原格式的图层纹理。每个上下文共用一张中转纹理（1080p 约 7.9 MiB）和一张 256×256 查找表。校准失败时继续用原路径。场景代码和 CLI 都无需改动。
+
+```sh
+node tools/probe-canvas-upload.mjs --bench
+node scripts/anim.mjs video demo --renderer legacy --draft --scale 1 --from 1 --to 2 --samples auto --breakdown --noaudio -o out/_bench/demo.mp4
+node scripts/anim.mjs shot reuleaux --from 1 --to 1.8 --samples auto -o out/_bench/reuleaux.mp4
+```
+
+探针在同一张画布上逐字节比较两条路径，覆盖半透明文字、曲线、清空、跨层复用、缩放、裁剪与校准失败。`--bench` 另在同一浏览器里分别预热，连续渲染 `demo` 的 12 帧，计 `render` 到 NV12 回读，校对子帧数和原始字节。它不计打包、传输或编码。独立运行的 `j-lens` 在改前、改后均出现过乱序重渲指纹差异，单独对照同一帧的 73 次图层上传则逐字节相同。
+
+收益取决于 Canvas2D 上传在总耗时中的占比。纯着色器场景、Remotion 原生组件和 Three.js 自己的画布上传不经过这条路径。Three.js 镜头中的 `Layer2D` 标注仍会受益。

@@ -5,7 +5,7 @@
  * 旧引擎的 src/tasks.js 顶层是 Vite 专属的 import.meta.glob，Node/Remotion bundle 都不能直接 import。
  * 这里把**可共享的求值**抽出来，全部复用旧引擎的同一份实现（不是第二套规则）：
  *   · 变体深合并  → src/core/util.js deepMergeInto（对象递归、数组/原始值整体替换）
- *   · 音轨归一    → normalizeAudio（与 src/tasks.js 逐字同式；那边不能 import，这份是镜像，改动要同步）
+ *   · 音轨归一    → src/core/task-media.js normalizeAudio
  *   · 旁白表      → src/core/narration.js makeNarration / makeNarrationReader
  *   · 时间语义    → src/timeline.js build()（秒 / {beat} / {bar} / {vo} / at / overlap 全支持）
  *   · 风格包      → src/style/index.js resolveStyle
@@ -24,27 +24,13 @@
  * renderMedia 导出时转 [startFrame, endFrame - 1]。
  */
 
-import { build, isConfigNode } from '../../src/timeline.js';
+import { build } from '../../src/timeline.js';
 import { makeNarration, makeNarrationReader } from '../../src/core/narration.js';
 import { deepMergeInto } from '../../src/core/util.js';
 import { resolveStyle } from '../../src/style/index.js';
+import { normalizeAudio } from '../../src/core/task-media.js';
 
-/**
- * 音轨归一 —— 与 src/tasks.js normalizeAudio 逐字同式（镜像实现，改那边记得同步这里）。
- * @param {any} audio
- */
-export function normalizeAudio(audio) {
-  /** @param {any} v */
-  const s = (v) => (typeof v === 'string' && v ? v : null);
-  if (!audio) return { music: null, vo: null, mix: null, analysis: null, packaging: null, split: false };
-  if (typeof audio === 'string') {
-    return { music: null, vo: null, mix: audio, analysis: audio, packaging: audio, split: false };
-  }
-  const music = s(audio.music), vo = s(audio.vo), mix = s(audio.mix);
-  const analysis = music ?? mix ?? vo;
-  const packaging = mix ?? music ?? vo;
-  return { music, vo, mix, analysis, packaging, split: true };
-}
+export { normalizeAudio };
 
 /**
  * 纯数据深拷贝（变体合并前的隔离层）。
@@ -74,14 +60,14 @@ export function evaluateTask(name, mod, opts = {}) {
   // 深拷贝纯数据部分：变体深合并会递归改写嵌套对象（palette/style/grid…），
   // 浅拷贝顶层挡不住 —— 同一进程里多次求值不同变体会互相污染（实测：dark 改 signal 后 base 也变）。
   // 场景对象/函数原样保留（cloneData 不碰它们）。
-  const spec = cloneData(mod.default ?? mod);
+  const spec = cloneData(mod.default ?? mod.config ?? mod);
   if (!spec) throw new Error(`tasks/${name}/task.config.mjs 没有 export default`);
 
   // 变体：与 src/tasks.js 同一条深合并规则；未知变体名抛错并列出可用的
   const variants = (mod.variants && typeof mod.variants === 'object') ? mod.variants : null;
   const variantName = opts.variant == null ? null : (String(opts.variant).trim() || null);
   if (variantName) {
-    const patch = variants && variants[variantName];
+    const patch = variants && Object.hasOwn(variants, variantName) && variants[variantName];
     if (!patch) {
       const known = Object.keys(variants ?? {}).join(' / ') || '（这个任务没有 export const variants）';
       throw new Error(`任务 "${name}" 没有变体 "${variantName}"。可用：${known}`);
@@ -118,32 +104,20 @@ export function evaluateTask(name, mod, opts = {}) {
     throw new Error(`tasks/${name}/task.config.mjs 的 style 不合法：\n  ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  // 时间线：与 src/tasks.js 同一条选路 ——
-  //   · 数组且**不含配置档节点**：旧引擎视为「已经展开好的段」原样用（不 build）；
-  //   · 其余（seq/par 方案、含 {type} 节点的数组）走 build()。
-  // ⚠ 但 [cut(scene,{dur})] 这种**未展开的 cut 数组**在旧引擎里也是原样传给引擎、
-  //   由引擎自己排时间的；求值器这里必须替它补排（否则 start/end 缺失 → 0–0 帧区间）。
-  //   判据：数组项带 kind:'cut' 且没有 start/end → 也走 build()。
+  // 由 build 统一识别绝对时间段、cut 数组和模板，保持与预览和单文件播放器一致。
   let items;
   /** @type {WeakMap<object, { type: string, params: Record<string, unknown> }>} */
   const templates = new WeakMap();
-  const tl = spec.timeline;
-  const isUnexpandedCutArray = Array.isArray(tl) && tl.length > 0
-    && tl.every((n) => n && n.kind === 'cut' && n.start == null && n.end == null);
-  const laidOut = Array.isArray(tl) && !tl.some(isConfigNode) && !isUnexpandedCutArray;
-  if (!laidOut) {
-    try {
-      items = build(tl, {
-        ...(opts.music ? { beats: opts.music.beats, downbeats: opts.music.downbeats, bpm: opts.music.bpm } : {}),
-        narration: narrationData,
-      }, {
-        onConfigSegment: (segment, template) => { templates.set(segment, template); },
-      });
-    } catch (err) {
-      throw new Error(`tasks/${name}/task.config.mjs 的时间线不合法：\n${err instanceof Error ? err.message : String(err)}`);
-    }
-  } else {
-    items = tl;
+  try {
+    items = build(spec.timeline, {
+      beats: opts.music?.beats, downbeats: opts.music?.downbeats, bpm: opts.music?.bpm,
+      narration: narrationData,
+    }, {
+      allowTimingOnly: true,
+      onConfigSegment: (segment, template) => { templates.set(segment, template); },
+    });
+  } catch (err) {
+    throw new Error(`tasks/${name}/task.config.mjs 的时间线不合法：\n${err instanceof Error ? err.message : String(err)}`);
   }
   if (!Array.isArray(items) || !items.length) {
     throw new Error(`tasks/${name} 的 timeline 是空的`);

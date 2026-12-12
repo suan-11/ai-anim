@@ -130,7 +130,7 @@
  *   node scripts/anim.mjs rhythm <task> [--table] [--json] [--strict]
  *                                                       节奏事件轨：读 rhythm.json，检查 R1–R5
  *   node scripts/anim.mjs rhythm <task> --attention [--step 0.25] [--only a,b] [--video file.mp4]
- *                                                       采集显著性曲线、主体内占比与逐帧热图
+ *                                                       采集显著性曲线、主体内占比与逐帧热图；评分见 qyac/video-qa-mcp
  *   node scripts/anim.mjs rhythm <task> --motion [--step 0.5] [--strict]
  *                                                        静/动分段：降采样渲帧 → 相邻帧差 →
  *                                                        死静帧占比（≥25%）与最长静段（≥1s）

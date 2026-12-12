@@ -12,8 +12,9 @@
 
 import { Engine } from './core/engine.js';
 import { makePalette } from './core/palette.js';
+import { analysisPaths } from './core/task-media.js';
 import { MusicData } from './core/audio.js';
-import { loadTaskList, loadTask, loadTaskRhythm } from './tasks.js';
+import { loadTaskList, loadTaskConfig, loadTaskRhythm, prepareTask } from './tasks.js';
 import { auditUnderRequires, declaredSelfBase, planWorldAudit, worldAuditVerdict } from './timeline.js';
 import { layoutVerdict, LAYOUT_LIMITS, resolveFocus } from './layout.js';
 import { DEFAULT_POST } from './core/post.js';
@@ -128,6 +129,7 @@ let playing = false;
 let frameCount = 0;
 let lastName = '';
 let audioConfig = null;
+let narrationError = null;
 /** 推流状态：CLI 卡住时靠它定位（readyState 0=CONNECTING 1=OPEN 2=CLOSING 3=CLOSED） */
 const streamState = { started: 0, url: '', readyState: -1, sent: 0, total: 0, lastError: '' };
 /**
@@ -143,95 +145,42 @@ async function boot() {
   status.task = taskName;
   setMsg(`任务 ${taskName}`);
 
-  // 先把音乐（可选）拿到：时间线里可能用拍号而不是秒来写
   setHud('读取任务…');
-  // 变体（BACKLOG 1-23）：--variant 名字 ⇒ 深合并覆盖。必须**两次**都带上 ——
-  // preTask 决定"有没有音乐/要不要先分析"，task 才是真正跑的那份；只带一次会出现
-  // "音乐按变体加载、时间线按原配置"的错位。
   const variantName = q.get('variant') || null;
+  const config = await loadTaskConfig(taskName, { variant: variantName });
+  audioConfig = { tracks: config.audioTracks, analysis: config.analysis ?? null };
   if (q.get('metadata') === 'audio') {
-    const spec = await loadTask(taskName, { variant: variantName });
-    audioConfig = { tracks: spec.audioTracks, analysis: spec.analysis ?? null };
     status.state = 'ready';
     return;
   }
   if (variantName) console.info('[variant] 使用变体 "' + variantName + '"');
-  // 1-8（2026-10-31）：外挂旁白表在**第一次 loadTask 之前**取好 —— build() 发生在 loadTask 内部，
-  // 表必须在那时就在位，`dur: { vo: id }` 才能与"旁白表放在外部 json 里"同时用。
-  // 失败是软的（记下原因，A-2 的 check 会点名）：没有表时行为与从前完全一致。
-  /** @type {any} */
-  let narrationPreload = null;
-  /** @type {{ file: string, message: string } | null} */
-  let narrationError = null;
-  {
-    // 先要任务目录 —— preTask 还没取，先拿一次"裸"配置只为读 narration 路径与变体。
-    // 裸取用同一 loadTask（不带 music/narration，代价只是一次模块缓存命中）。
-    const pre = await loadTask(taskName, { variant: variantName });
-    if (typeof pre.narration === 'string') {
-      const file = pre.narration;
-      try {
-        // 任务目录此时还算不出来（taskBase 在下面才定义）——自己算：相对 tasks/<名>/ 解析
-        const base = new URL(`tasks/${taskName}/`, location.href);
-        const url = new URL(file.replace(/^\.\//, ''), base).href;
-        const j = await (await fetch(url)).json();
-        const { makeNarration } = await import('./core/narration.js');
-        narrationPreload = makeNarration(j, { duration: pre.duration });
-      } catch (err) {
-        narrationError = { file, message: err && err.message ? String(err.message) : String(err) };
-        console.warn(`[旁白] 读不到 ${file}（${narrationError.message}）—— ctx.narration 会是空的`);
-      }
-    }
-  }
-  const preTask = await loadTask(taskName, { variant: variantName, narrationData: narrationPreload });
-  audioConfig = { tracks: preTask.audioTracks, analysis: preTask.analysis ?? null };
-  /**
-   * 任务里的路径（audio / lyrics / analysis）都是**相对任务目录**的：
-   * './audio/x.mp3' 指的是 tasks/<任务>/audio/x.mp3。
-   * 注意不能拿 location.href 当基准——页面 URL 是 '/?task=x'，没有结尾斜杠，
-   * 相对路径会解析到站点根目录去（踩过：音频 404，然后落到解码失败）。
-   */
+  // 资源按任务目录解析。时间线展开需要实际的旁白时长和拍点。
   const taskBase = new URL(`tasks/${taskName}/`, location.href);
-  const taskUrl = (p) => new URL(p.replace(/^\.\//, ''), taskBase).href;
-
-  let music = null;
-  if (preTask.audio) {
-    const audioUrl = taskUrl(preTask.audio);
-    // 预计算好的特征：CLI 会放在音频旁边，叫 <文件名>.analysis.json
-    const guess = audioUrl.replace(/\.[^./]+$/, '') + '.analysis.json';
-    music = await MusicData.load(audioUrl, {
-      analysisUrl: preTask.analysis ? taskUrl(preTask.analysis) : guess,
-      onProgress: (m) => setHud(escapeHtml(m)),
-    });
-  }
-
-  const task = await loadTask(taskName, { music, variant: variantName, narrationData: narrationPreload });
-  /**
-   * 旁白表可以从**文件**来（`narration: './narration.json'`）。
-   * 与 `lyrics` 同一个套路：JSON 是外部脚本（TTS 量长那一步）产出的，任务目录里相对路径引用。
-   * 加载失败只警告、不致命 —— 没有旁白表时 `ctx.narration` 是个安全的空实现。
-   */
-  if (typeof preTask.narration === 'string' && narrationPreload) {
-    // 1-8：表已在 loadTask 里生效（task.narrationData 已有），这里只做警告转发
-    for (const w of task.narrationData?.warnings ?? []) console.warn(`[旁白] ${w}`);
-  } else if (typeof preTask.narration === 'string' && !task.narrationData) {
-    // 兜底：调用方没注入（预览/dev 直开且上面取失败了）——保持旧路径，失败要可见（A-2）
-    if (!narrationError) {
-      try {
-        const url = taskUrl(preTask.narration);
-        const j = await (await fetch(url)).json();
-        const { makeNarration } = await import('./core/narration.js');
-        task.narrationData = makeNarration(j, { duration: task.duration });
-        for (const w of task.narrationData?.warnings ?? []) console.warn(`[旁白] ${w}`);
-      } catch (err) {
-        narrationError = { file: preTask.narration, message: err && err.message ? String(err.message) : String(err) };
-        console.warn(`[旁白] 读不到 ${preTask.narration}（${narrationError.message}）—— ctx.narration 会是空的`);
-        task.narrationData = null;
-      }
-    } else {
-      task.narrationData = null;
+  const taskUrl = (p) => new URL(p, taskBase).href;
+  /** @type {any} */
+  let narrationSource = null;
+  if (typeof config.narration === 'string') {
+    const file = config.narration;
+    try {
+      const response = await fetch(taskUrl(file));
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      narrationSource = await response.json();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      narrationError = { file, message };
+      console.warn(`[旁白] 读不到 ${file}（${message}）—— ctx.narration 会是空的`);
     }
   }
-  // A-2：加载失败要可见 —— 标记挂在 task 上，CLI 的 check 直接读它（不依赖浏览器回传）
+
+  // 单独给 analysis 的静音任务也有真实拍点。预览和 HTML 沿用同一组候选表。
+  const track = config.audioTracks.analysis;
+  const analysisUrls = analysisPaths(config).map(taskUrl);
+  const music = track || analysisUrls.length ? await MusicData.load(track ? taskUrl(track) : '', {
+    analysisUrl: analysisUrls,
+    onProgress: (m) => setHud(escapeHtml(m)),
+  }) : null;
+
+  const task = prepareTask(taskName, config, { music, narrationSource });
   if (narrationError) task.narrationError = narrationError;
   /**
    * 分辨率倍率：1 = 1080p，2 = 真 4K。**也接受 0.5 / 0.25**（草稿档 `--draft` 用它，BACKLOG 1-44）：
@@ -280,7 +229,7 @@ async function boot() {
   setHud('编译着色器…');
 
   // 任务自带字体：必须赶在第一帧之前（离屏截帧会拍到方框）
-  await loadTaskFonts(preTask, taskUrl);
+  await loadTaskFonts(task, taskUrl);
 
   // 歌词（可选）
   let lyrics = null;
@@ -316,14 +265,25 @@ async function boot() {
   engine.hudInfo.hint = '空格 播放/暂停 · ←→ ±1s · , . 逐帧 · [ ] 上下段 · h 隐藏信息';
 
   // 音频播放器
-  if (task.audio && !offline) {
-    audio = new Audio(new URL(task.audio, location.href).href);
-    audio.preload = 'auto';
-    audio.volume = 1;
+  const { packaging, analysis } = task.audioTracks;
+  if (packaging && !offline) {
+    const player = new Audio(taskUrl(packaging));
+    if (analysis && analysis !== packaging) {
+      player.addEventListener('error', () => {
+        console.warn(`[音频] 播不了 ${packaging}，预览改用 ${analysis}`);
+        player.src = taskUrl(analysis);
+        player.currentTime = clock;
+        if (playing) player.play().catch(() => {});
+      }, { once: true });
+    }
+    player.preload = 'auto';
+    player.volume = 1;
+    audio = player;
   }
 
   const t0 = Number(q.get('t') ?? 0);
   clock = Number.isFinite(t0) ? t0 : 0;
+  if (audio && clock > 0) audio.currentTime = clock;
   engine.render(clock, { preview: true, toScreen: true, samples: 1 });
 
   status.state = 'ready';
@@ -596,6 +556,7 @@ const api = {
       captions: engine?.captions
         ? { on: true, band: engine.captions.band, hold: engine.captions.style.hold, karaoke: !!engine.captions.style.karaoke }
         : { on: false },
+      narrationError,
       narrationLines: engine?.narration?.lines?.length ?? 0,
       /**
        * 旁白句子明细：`check` 用它查"字幕会不会跨越场景切换"

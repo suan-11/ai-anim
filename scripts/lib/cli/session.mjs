@@ -185,7 +185,7 @@ async function launchSession(o, release, resources) {
   // `--style paper`：临时换风格出图/预览（不改任务文件）。
   // 用途就一个 —— **一眼对比**："同一段画面在几套风格下各长什么样"（docs/spec/STYLE.md）。
   if (opt('style', '')) params.set('style', String(opt('style')));
-  // 变体（BACKLOG 1-23）：把名字交给页面，深合并在那边的 loadTask 里做（报错也带任务名）。
+  // 变体（BACKLOG 1-23）：把名字交给页面，深合并在那边的 loadTaskConfig 里做。
   if (opt('variant', '')) params.set('variant', String(opt('variant')));
   params.set('hud', '0');
 

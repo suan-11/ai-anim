@@ -281,7 +281,7 @@ out/               渲染产物
 ## 已知限制
 
 - 只出 16:9 / 方形也行，但 HUD 与安全区是按 1920×1080 设计的
-- **渲染速度**：本机实测 **1080p60 / `samples=8` 约 2–3.3 fps**（场景以矢量 + 文字为主）。直观换算：**一支 4 分钟的片子大约要渲 70 分钟**。raymarch 这类填充重的段加 `--gpu high` 还能再快一些，先 `anim perf <任务> --gpu high` 量了再定
+- **渲染速度**随镜头、子帧数和 GPU 变化。Canvas2D 图层会自动校准并启用 GPU 转换，运行 `node tools/probe-canvas-upload.mjs --bench` 可对比本机两条路径。估算一支片子的时间用 `node scripts/anim.mjs video <任务> --dry-run`，实测条件见 [PERF §9](docs/reference/PERF.md#9-canvas2d-上传)。
 - **长片用分块渲染**：`video <任务> --segments 8`（`--segments` 后面是**目标块时长，秒**）。切点只落在段边界、避开转场交叠，所以每块都是完整的镜头；**断了可以续跑，已渲好的块会跳过**（渲染参数或源文件变了才会全部重渲）
 - **字体**：仓库自带几个 SIL OFL 1.1 的字体（`public/fonts/Manrope-600.woff2`、`tasks/promo/fonts/*.woff2`、`tasks/_calib/fonts/BrandFont.woff2`，清单与出处见 `THIRD-PARTY.md`），开箱即用。要换字体就把 `.woff2` 放进 `public/fonts/` 并在 `fonts.css` 里声明；**找不到就自动回退系统字体**（Windows 上是微软雅黑 / Consolas），画面照样能渲
 - 有状态场景（逐帧积分）与自适应运动模糊不兼容，`check` 会报错提醒

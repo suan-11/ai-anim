@@ -14,6 +14,7 @@ import { clamp, sat, linearToSrgb } from './util.js';
 import { polySpans, circleSpans, sectorSpans } from './fill.js';
 import { P as DEFAULT_PALETTE } from './palette.js';
 import { TextKit } from './text.js';
+import { CanvasUploader } from './canvas-upload.js';
 
 /** @typedef {import('./util.js').RGB} RGB */
 
@@ -386,6 +387,7 @@ export class GL {
     ctx.getExtension('EXT_float_blend');
 
     this.programs = new Map();
+    this.canvasUploader = new CanvasUploader(this);
     /**
      * 外部渲染器注册的清理回调（目前只有 Three.js 桥，见 `three-bridge.js`）。
      *
@@ -737,6 +739,7 @@ export class GL {
       try { f(); } catch { /* 清理失败不该把 dispose 整个打断 */ }
     }
     this.onDispose = [];
+    this.canvasUploader.dispose();
     for (const p of this.programs.values()) this.ctx.deleteProgram(p.program);
     this.programs.clear();
   }
@@ -903,7 +906,7 @@ export class Pass {
 /**
  * 一张逻辑分辨率（×SCALE）的 Canvas2D，画完上传成纹理叠到场景上。
  * Canvas2D 用 sRGB 颜色：用 css(P.signal, 0.8) 取色。
- * 注意：文字与图形都走这里，每帧上传一次（1080p 约 1–3 ms，4K 约 4 倍）。
+ * 文字与图形都走这里。每个子帧都可能重新上传，见 canvas-upload.js。
  */
 export class Layer2D {
   /** @param {GL} gl @param {number} [w] @param {number} [h] */
@@ -973,7 +976,7 @@ export class Layer2D {
    *
    * 注意两个坑（都踩过）：
    *   1) Chrome 对「同一张 canvas 连续 texImage2D」只留最后一次提交，纹理内容可能还是上一帧的。
-   *      所以这里第一次上传用 texImage2D 建立 SRGB8_ALPHA8 存储，之后一律用 texSubImage2D。
+   *      同尺寸复用存储，用 texSubImage2D 更新画布像素。两条路径都交付 SRGB8_ALPHA8。
    *   2) 不要翻转 Y 轴：合成器的 shader 负责把「逻辑坐标 y 向下」映射到「vUv 的 y 向上」。
    *      两边都翻会互相抵消，画面就上下颠倒。
    */
@@ -983,13 +986,14 @@ export class Layer2D {
     g.bindTexture(g.TEXTURE_2D, this.tex);
     g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    if (!this._alloc) {
-      // SRGB8_ALPHA8：硬件把 Canvas2D 的 sRGB 值解码成线性光，之后一切都在线性空间里算
-      g.texImage2D(g.TEXTURE_2D, 0, g.SRGB8_ALPHA8, g.RGBA, g.UNSIGNED_BYTE, this.canvas);
-      this._alloc = true;
-    } else {
-      g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, this.canvas);
+    if (!this.gl.canvasUploader.upload(this.canvas, this.tex, this._alloc)) {
+      if (!this._alloc) {
+        g.texImage2D(g.TEXTURE_2D, 0, g.SRGB8_ALPHA8, g.RGBA, g.UNSIGNED_BYTE, this.canvas);
+      } else {
+        g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, this.canvas);
+      }
     }
+    this._alloc = true;
     this.dirty = false;
     this._uploaded = true;
     return this;
@@ -1016,7 +1020,7 @@ export class Layer2D {
  * 也不需要中间缓冲——中间缓冲那条路会让未被覆盖的像素被清掉，等于把整帧擦掉。
  *
  * mode: normal | add | screen | multiply | max | min | overlay
- * premult：源纹理是否已经乘过 alpha（Canvas2D 画布是 premultiplied，传 true）
+ * premult：源纹理是否已经乘过 alpha（Layer2D 上传后是直通 alpha，传 false）
  */
 export class Compositor {
   constructor(gl) {

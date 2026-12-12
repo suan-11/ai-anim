@@ -40,7 +40,7 @@
  *   - `id` 不写就用模板自己的默认段名；
  *   - `dur` 不写 = 4 秒（与 `cut(scene)` 一致）；
  *   - 一条时间线里不要混"配置档节点"和**已经展开好的**段（带 start/end 的那种）。
- *   —— 展开发生在 `build()` 里，由 `src/tasks.js` 负责选路；见 `docs/guides/CONFIG-ONLY.md`。
+ *   —— `build()` 识别已排好时间的段数组，保留绝对时间，其余节点按规则展开；见 `docs/guides/CONFIG-ONLY.md`。
  */
 
 import { shot } from './shots/index.js';
@@ -207,12 +207,20 @@ export function at(a, b, scene, opts = {}) {
  * @param {any} plan
  * @param {{ beats?: number[], downbeats?: number[], bpm?: number, duration?: number,
  *           narration?: ReturnType<import('./core/narration.js').makeNarration> }} [music]
- * @param {{ onConfigSegment?: (segment: any, template: { type: string, params: Record<string, any> }) => void }} [opts]
+ * @param {{ allowTimingOnly?: boolean, onConfigSegment?: (segment: any, template: { type: string, params: Record<string, any> }) => void }} [opts]
  */
 export function build(plan, music = {}, opts = {}) {
   /** @type {any[]} */
   const out = [];
   const used = new Map();
+
+  // 已排好绝对时间的段不能再按默认 dur 排一次。复制每段，因为 Engine.load 会写入 _layer / _scene。
+  // 分镜求值还接受只有 id/start/end 的时序表。实际渲染仍要求每段有 scene。
+  const timed = (node) => typeof node?.start === 'number' && typeof node.end === 'number'
+    && (node.scene != null || (opts.allowTimingOnly && node.id != null && node.type == null && node.kind == null));
+  if (Array.isArray(plan) && plan.every(timed)) {
+    return plan.map((item) => ({ ...item })).sort((a, b) => a.start - b.start);
+  }
 
   /**
    * 整个 plan 的形状也得先过一遍。两个都会**静默产出空时间线**、然后在很远的地方
@@ -245,11 +253,6 @@ export function build(plan, music = {}, opts = {}) {
     return fallback;
   };
 
-  // 「配置档节点」与「已经展开好的段」混在同一条时间线里 → 后者会被重新排一遍、
-  // 绝对时间被静默丢掉。这类混写没有正当用法（两种写法各写各的），所以直接抛。
-  let sawConfig = false;
-  let sawLaidOut = false;
-
   /** 返回这一组结束的时刻 */
   const walk = (node, cursor, where) => {
     if (Array.isArray(node)) {
@@ -281,8 +284,9 @@ export function build(plan, music = {}, opts = {}) {
     // 配置档（B 档）：`{ type: 'chart', values: […], dur: 5 }` —— 在这里展开成 cut 的形状，
     // 后面的排版逻辑（start/dur/overlap/id 去重）与手写场景走**同一条路**。
     const configNode = isConfigNode(node);
-    if (configNode) sawConfig = true;
-    else if (!node.kind && node.scene && typeof node.start === 'number' && typeof node.end === 'number') sawLaidOut = true;
+    if (timed(node)) {
+      throw new Error(`${where} 已指定 start/end。时间线里不能混写已经展开好的段与待排程节点（配置档、cut、seq 或 par）。`);
+    }
     const c = configNode ? configToCut(node, where) : node;
     const start = resolveTime(c.at, Math.max(0, cursor - (c.overlap ?? 0)));
     // dur 也支持 { beat: 8 } / { bar: 2 }：用拍网格算，镜头长度天然对齐音乐
@@ -329,15 +333,6 @@ export function build(plan, music = {}, opts = {}) {
   };
 
   walk(plan, 0, 'timeline');
-  if (sawConfig && sawLaidOut) {
-    throw new Error(
-      '时间线里不能混写「配置档节点」和「已经展开好的段」：\n' +
-      '  · 配置档节点 = { type: \'chart\', values: […], dur: 5 }（要由 build() 排时间）；\n' +
-      '  · 展开好的段 = { id, scene, start, end, … }（绝对时间是有意义的）。\n' +
-      '  build() 会把后者也当成一个节点重新排，它的 start/end 就被静默丢掉了。\n' +
-      '  → 统一成一种写法：都写配置档，或者都写 cut()/seq()。',
-    );
-  }
   out.sort((a, b) => a.start - b.start);
   return out;
 }
