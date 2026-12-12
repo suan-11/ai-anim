@@ -32,7 +32,9 @@ JSON 包含：
 
 CLI 将包络保留三位小数，分析器将拍时刻与打击事件时间、强度保留四位小数。已有分析文件若带 `grid.provenance = 'score'`，CLI 默认保留谱面网格；显式设置 `ANIM_ANALYZE_FORCE` 才允许重新分析覆盖。
 
-`MusicData.load(url, { analysisUrl, onProgress })` 优先读取预计算 JSON；读取失败或缺少 `beats` 字段时，退回浏览器取音频、解码为单声道并分析。任务可用 `analysis` 指定 JSON 路径；未指定时页面尝试分析轨同名的 `.analysis.json`。生产渲染应共用同一份预计算数据，避免重复解码产生输入差异。
+`MusicData.load(url, { analysisUrl, onProgress })` 的 `analysisUrl` 接受单个 URL 或候选数组，按顺序尝试读取 JSON，直到取得含 `beats` 数组的数据。候选全部失败时，有音频 URL 才退回浏览器取音频、解码为单声道并分析；音频 URL 为空则抛错。
+
+legacy 页面用共用的 [`analysisPaths()`](../../src/core/task-media.js) 依次生成候选：任务显式 `analysis`、分析轨旁的同名 `.analysis.json`、任务 `audio/` 下该分析轨同名的 `.analysis.json`；重复路径去重。即使显式表不可读，也继续尝试后续候选。只配置 `analysis` 而没有音轨的静音任务也能使用该表的实际拍点。生产渲染应共用同一份预计算数据，避免重复解码产生输入差异。
 
 legacy `video` 与 `shot` 共用 [`prepareRenderAudio()`](../../scripts/cmd/video.mjs)：有可分析音轨且目标分析文件不存在时，先调用分析器补一次；文件已经存在时直接沿用。自动分析可能失败并发出警告，不能仅因命令尝试过分析就认定 JSON 已生成；没有预计算数据时，页面仍会尝试浏览器加载。
 
@@ -40,7 +42,7 @@ legacy `video` 与 `shot` 共用 [`prepareRenderAudio()`](../../scripts/cmd/vide
 
 ## 查询契约
 
-`ctx.music` 为 `MusicData`；无音频时使用 `SILENT`，可以安全调用下表接口。`MusicData` 的包络为 `Float32Array`，拍表为时刻数组，打击与段落为对象数组；不能把所有字段都当作类型化数组。
+`ctx.music` 为 `MusicData`；未配置音轨与分析表时使用 `SILENT`，可以安全调用下表接口。`MusicData` 的包络为 `Float32Array`，拍表为时刻数组，打击与段落为对象数组；不能把所有字段都当作类型化数组。
 
 | 元数据 | 语义 |
 |---|---|
@@ -48,7 +50,7 @@ legacy `video` 与 `shot` 共用 [`prepareRenderAudio()`](../../scripts/cmd/vide
 | `hasAudio` | `!!url`；`SILENT` 为 `false`，不表示是否检测到非静音内容，也不验证封装轨是否可用 |
 | `frameDt` | `1 / music.fps`，特征帧之间的秒数，与视频帧步长不同 |
 
-判断是否配置了音频可读 `music.hasAudio`，不要用 `if (!ctx.music)`；无音频时仍有安全对象。包络不插值，如需连续响应，可对包络数据做固定时间窗平滑后按 `t` 查询，保持与调用历史无关。
+`music.hasAudio` 只表示构造时给了非空音频 URL，不能用来判断是否有节拍数据；只加载 `analysis` 的静音任务可以有实际拍点而 `hasAudio` 仍为 `false`。完全没有音轨或分析表时仍提供安全的 `SILENT`，不要用 `if (!ctx.music)` 判断。包络不插值，如需连续响应，可对包络数据做固定时间窗平滑后按 `t` 查询，保持与调用历史无关。
 
 | 接口 | 当前实现的返回语义 |
 |---|---|
@@ -82,10 +84,10 @@ legacy `video` 与 `shot` 共用 [`prepareRenderAudio()`](../../scripts/cmd/vide
 | `centroid` | 归一化谱质心，不是 Hz 原值 |
 | `kick`、`snare`、`hat` | 事件与 t 的时间差绝对值小于 `0.06` 秒时，取 `s * (1 - distance / 0.06)` 的最大值；可响应当前时刻之后的邻近事件 |
 
-邻近打击快照与 `hit()` 的过去事件衰减脉冲含义不同，不能互换。`f.beat` 来自 `music.beatAt(t)`，`f.bar = beat / 4`，`f.beatPhase = beat - floor(beat)`；无音频的默认 BPM 为 120，因此拍号仍随 `t * 2` 增长，包络与打击强度为零。
+邻近打击快照与 `hit()` 的过去事件衰减脉冲含义不同，不能互换。`f.beat` 来自 `music.beatAt(t)`，`f.bar = beat / 4`，`f.beatPhase = beat - floor(beat)`；使用 `SILENT` 时默认 BPM 为 120，因此拍号仍随 `t * 2` 增长，包络与打击强度为零。
 
 ## 来源
 
 - [旧 ENGINE §10](../archives/extracted/spec/ENGINE.md)：§10.1–10.3。
-- 核实实现：[`audio.js`](../../src/core/audio.js)、[`audio-analysis.js`](../../src/core/audio-analysis.js)、[`tasks.js`](../../src/tasks.js)、[`app.js`](../../src/app.js)、[`engine.js`](../../src/core/engine.js)。
+- 核实实现：[`audio.js`](../../src/core/audio.js)、[`audio-analysis.js`](../../src/core/audio-analysis.js)、[`task-media.js`](../../src/core/task-media.js)、[`tasks.js`](../../src/tasks.js)、[`app.js`](../../src/app.js)、[`engine.js`](../../src/core/engine.js)。
 - 核实 CLI：[`audio.mjs`](../../scripts/lib/cli/audio.mjs)、[`analyze.mjs`](../../scripts/cmd/analyze.mjs)、[`video.mjs`](../../scripts/cmd/video.mjs)。

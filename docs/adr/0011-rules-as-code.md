@@ -28,7 +28,7 @@
 
 - [共用确定性扫描表](../../tools/lib/scan-determinism.mjs)由 [场景自查](../../tools/scene-harness.mjs)和 [体检命令](../../scripts/cmd/check.mjs)共同使用；前者拦静态 error，后者的确定性发现仍属于 finish 层读数。该扫描只是字面量与方法归因，不做数据流分析。
 - [Remotion 规则检查](../../tools/lint-remotion-rules.mjs)提供静态判据与分级；[扫描器变异测试](../../tools/test-scan-determinism.mjs)验证违规输入、合法输入与作用域。
-- [风格解析](../../src/style/index.js)把未知风格、错误介质模式变成异常；[注意力评估](../../scripts/lib/attention-rhythm.mjs)把双档包络集中在代码。它们是不同决策的执行实例，具体取舍分别见 [ADR 0010](0010-film-medium-in-style-layer.md)与 [ADR 0009](0009-attention-dual-profiles.md)。
+- [风格解析](../../src/style/index.js)把未知风格、错误介质模式变成异常，介质层取舍见 [ADR 0010](0010-film-medium-in-style-layer.md)。注意力评分已移至独立包，本仓只保留采样与档位元数据，边界见 [ADR 0009](0009-attention-dual-profiles.md)，不再作为本仓现行评分规则的实例。
 - [文档守门总开关](../../tools/lib/doc-guards.mjs)、[回归清单](../../tools/regress-all.mjs)、[命令引用检查](../../tools/lint-doc-commands.mjs)及两个 AGENTS 专用脚本决定当前实际覆盖，不能以历史审计报告替代。
 
 ## 后果

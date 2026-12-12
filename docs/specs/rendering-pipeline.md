@@ -94,7 +94,7 @@ HUD 会参与后处理。引擎字幕是独立的信息层，不参与泛光、�
 | `uvRect` | `[0,0,1,1]` | 源采样区域 `[u0,v0,du,dv]` |
 | `premult` | `false` | 源 RGB 是否已经乘过 alpha；为 true 时先除回直通色 |
 
-`Layer2D` 上传关闭了预乘，合成时使用 `premult: false`。外部纹理必须按实际 alpha 表示选择，不能只根据“来自 Canvas”推断。
+`Layer2D` 最终提供直通 alpha 的 `SRGB8_ALPHA8` 纹理，合成时使用 `premult: false`。当前优先由 [`CanvasUploader`](../../src/core/canvas-upload.js) 保留预乘像素上传到 `RGBA8` 中转纹理，再在 GPU 上转换为该最终纹理；首次使用会与浏览器原生上传路径作字节校准，失败时回退直接上传。不能把内部中转步骤的预乘设置当成最终纹理的 alpha 表示。外部纹理仍须按实际 alpha 表示选择。
 
 下表中 `d` 是目标 RGB，`s` 是已乘 tint 的直通源 RGB，`a = clamp(sourceAlpha * opacity, 0, 1)`。输出 alpha 为 1，`rect` 外保留原目标。
 

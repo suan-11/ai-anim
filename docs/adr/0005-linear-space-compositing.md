@@ -24,7 +24,7 @@ Three.js 接入后暴露了另一条边界：该桥的画布数据包含在 sRGB
 ### 现行实现核对
 
 - [渲染目标与合成实现](../../src/core/gl.js)：`RT` 默认使用 RGBA16F；`LineBatch` 片元输出 `rgb × alpha × coverage`，混合因子为 `ONE / ONE_MINUS_SRC_ALPHA`；`Pass.render()` 默认混合使用 `SRC_ALPHA / ONE_MINUS_SRC_ALPHA`。调用者必须匹配源的含义。
-- 同一文件的 `Layer2D.upload()` 设置 `UNPACK_PREMULTIPLY_ALPHA_WEBGL=false`，使用 SRGB8_ALPHA8，采样时硬件解码；`Compositor.draw()` 的 `premult` 缺省为 false。通用合成器先快照目标再读源与快照，避开纹理同时作为读源和写目标的反馈回路。
+- 同一文件的 `Layer2D.upload()` 最终交付直通 alpha 的 SRGB8_ALPHA8，采样时硬件解码；内部 GPU 中转与直接上传的边界见[渲染管线](../specs/rendering-pipeline.md#compositor-图层接口)。`Compositor.draw()` 的 `premult` 缺省为 false；通用合成器先快照目标再读源与快照，避开纹理同时作为读源和写目标的反馈回路。
 - [引擎](../../src/core/engine.js)在场景渲染后对已上传的文字图层自动 `comp.draw(..., {premult:false})`，并在子帧平均之后运行后处理；屏幕 blit 与 `readPixels()` 分别完成显示编码。[页面推流](../../src/app.js)实际调用独立的 `readNV12()`，其出片选择见 [ADR 0008](0008-nv12-readback.md)。
 - [Three.js 桥](../../src/core/three-bridge.js)的实际 `upload()` 使用 RGBA8；合成 shader 先反预乘再解码，`over` 启用该分支。[颜色与 alpha 探针](../../tools/probe-three.mjs)以已知颜色、朝向和线性 over 结果作比较；本次只阅读其判据，未运行。
 
@@ -33,7 +33,7 @@ Three.js 接入后暴露了另一条边界：该桥的画布数据包含在 sRGB
 - 预览和导出共享线性结果，但 RGBA、NV12 和有损成片仍有不同的量化或色度采样误差；共同色彩目标不等于交付字节逐一相同。
 - 反预乘必须发生在原先乘 alpha 的空间；把所有源都送进同一解码或除法分支，会再次产生半透明边缘偏暗。后续接入其他图像来源时，需要验证其实际数据。
 - [Three.js 桥](../../src/core/three-bridge.js)文件头仍写 SRGB8_ALPHA8 上传，构造器附近也将画布描述为直通 alpha；这些注释与实际 RGBA8 上传和 `over` 反预乘分支冲突，本 ADR 以可执行代码为准。
-- [通用合成器](../../src/core/gl.js)的旧注释仍称 Canvas2D 应传 `premult:true`，与实际上传设置及引擎传 false 不一致，不能据该注释更改调用。若要判定浏览器或驱动上的实际像素效果，仍需重新运行颜色探针。
+- [通用合成器](../../src/core/gl.js)的注释已与最终直通 alpha 纹理及引擎传 `premult:false` 的行为一致。源码中的上传校准与回退不替代本机像素验收；若要判定浏览器或驱动上的实际效果，仍需运行 [Canvas 上传探针](../../tools/probe-canvas-upload.mjs)与颜色探针。
 - [引擎](../../src/core/engine.js)会自动合成文字，但现有部分模板仍有手动合成；重复叠加的实际色差未在本次量化，不能把自动与手动同时调用描述为推荐用法。
 
 ## 来源

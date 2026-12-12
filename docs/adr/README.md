@@ -16,7 +16,7 @@
 | 0006 | [Three.js 以独立 GL 上下文作为引擎图层](0006-threejs-separate-gl-context.md) | 已采用 |
 | 0007 | [relay 逐子帧纯函数位姿](0007-relay-pure-pose.md) | 已采用 |
 | 0008 | [NV12 出片与回读优化，按实际瓶颈决定](0008-nv12-readback.md) | 已采用 |
-| 0009 | [按 bit / aigen 分档评估注意力曲线](0009-attention-dual-profiles.md) | 已采用 |
+| 0009 | [按 bit / aigen 分档评估注意力曲线](0009-attention-dual-profiles.md) | 已采用（档位元数据保留；主仓评分已迁出） |
 | 0010 | [整片介质属于风格层，默认关闭](0010-film-medium-in-style-layer.md) | 已采用 |
 | 0011 | [规则优先成为代码，文字保留决策与陷阱](0011-rules-as-code.md) | 已采用 |
 | 0012 | [冻结低收益基建，优先独立质检包与互动影片实验](0012-freeze-low-value-infra.md) | 已采用 |

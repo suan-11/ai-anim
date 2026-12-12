@@ -29,7 +29,7 @@
 ## 后果
 
 - Studio、CLI、诊断可以从登记信息得到稳定的 Composition ID 与渲染器选路；生成桥接文件也能按同一登记表重建。
-- Node/Remotion 不再需要导入含 Vite `import.meta.glob` 的发现模块，但共享求值器中存在与 [src/tasks.js](../../src/tasks.js) 镜像的音频归一化逻辑，修改时必须同步核对；这是一项维护约束。
+- Node/Remotion 不再需要导入含 Vite `import.meta.glob` 的发现模块；它与 legacy 任务加载器共用 [媒体解析模块](../../src/core/task-media.js)的音频归一化实现。分析表候选路径也由该模块统一生成，具体语义见[音频规格](../specs/audio.md)。
 - 绝对切点量化消除了逐段取整再累加造成的累计漂移，并让 `verify`、切片和 Composition 帧数使用同一边界。非整帧时刻仍会按累计绝对秒取整，最终帧数取决于明确的 fps。
 - 统一登记没有消除能力差异：`config-only` 当前固定 `samples=1`，桥接任务可用 `auto`；不支持的 CLI 选项仍按 [ADR 0001](0001-remotion-with-legacy-fallback.md)的规则回退 legacy。登记表的任务数和验收状态会随工作区变化，不能写死在正文里。
 - 早期文档中“Remotion 不安装”已被后续迁移决定替代；任务级 schema 提案的完整落地情况原文已标为未核实，本 ADR 不把它写成现行约束。
