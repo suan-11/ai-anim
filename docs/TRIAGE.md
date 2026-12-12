@@ -1,6 +1,8 @@
 # TRIAGE（临时说明文件，整理完成后删除）
 
-2026-12-12 由 10 路只读快筛汇总。所有文档目前都在 `docs/pending/` 下，路径省略该前缀。
+2026-12-12 由 10 路只读快筛汇总。文档在 `docs/pending/` 下，路径省略该前缀。
+
+不提炼或无用的 C、D 级文件已移到 `docs/skipped/`（保留原相对结构，只移动、未删除）：status/STATUS.md、archives/BENCHMARK-BATCH2.md、reference/REFERENCE-agent-video-projects.md、archives/history/README.md、archives/history/WORKORDER-gpt-2026-11-08.md、images/pdoom-raymarch-corridor.webp、images/three-instanced-cubes.webp。
 
 价值档：S=核心知识必须提炼；A=值得提炼；B=只摘少量段落；C=仅历史留存；D=可删。
 
