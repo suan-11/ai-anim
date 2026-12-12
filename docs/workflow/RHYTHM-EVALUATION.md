@@ -7,10 +7,10 @@
 | 口径 | 权威来源 | 当前实现与适用边界 |
 |---|---|---|
 | 节奏表结构 | [`src/core/rhythm.js`](../../src/core/rhythm.js) `validateRhythm` | 格式、全片覆盖及 R1–R8；R8 只禁止 `release → pressure`，不等于要求下一块必为 `residue`。 |
-| 注意力目标与验收 | [`scripts/lib/attention-rhythm.mjs`](../../scripts/lib/attention-rhythm.mjs) `ATTENTION_PROFILES` / `evaluateAttentionRhythm` | `bit`（缺省）与 `aigen` 双档；六个半秒窗齐全、首秒建立与后续持续性、持续高位替代变化要求、后续波峰回落、拟合分 ≥70、绝对偏差 ≤0.12，见 §3。 |
+| 注意力目标与验收 | [`video-qa-mcp score`](https://github.com/qyac/video-qa-mcp#standalone-scoring) | `bit`（缺省）与 `aigen` 双档；六个半秒窗齐全、首秒建立与后续持续性、持续高位替代变化要求、后续波峰回落、拟合分 ≥70、绝对偏差 ≤0.12，见 §3。 |
 | 引擎采样 | [`scripts/lib/attention.mjs`](../../scripts/lib/attention.mjs) `planAttention` / `collectAttention` | 默认步长 0.25 秒，固定回看 0.15 秒；加采镜头、节奏块和 3 秒边界。采样步长不改变回看时距。 |
-| 复杂度 / 重复度代理 | [`scripts/lib/rhythm-complexity.mjs`](../../scripts/lib/rhythm-complexity.mjs) | 已实现像素代理及节奏序列读数；与 §6 待采的语义动作计数分别记录。 |
-| 命令与退出码 | [`scripts/cmd/rhythm.mjs`](../../scripts/cmd/rhythm.mjs) / [`scripts/lib/rhythm.mjs`](../../scripts/lib/rhythm.mjs) | 表校验、`--attention`、`--complexity`、`--motion` 分支分别运行；注意力 strict 对 `review` / `unmeasured` 返回 1，见 §5。 |
+| 复杂度 / 重复度代理 | [`video-qa-mcp score`](https://github.com/qyac/video-qa-mcp#standalone-scoring) | 像素代理及节奏序列读数；与 §6 待采的语义动作计数分别记录。 |
+| 命令与退出码 | [`scripts/cmd/rhythm.mjs`](../../scripts/cmd/rhythm.mjs) / [`scripts/lib/rhythm.mjs`](../../scripts/lib/rhythm.mjs) | 引擎提供表校验、`--attention` 采样及 `--motion` 测量。外部 `score --strict` 对注意力 `review` / `unmeasured` 返回 1，见 §5。 |
 | 设计与历史标杆 | [曲线设计规范](../spec/ATTENTION-CURVE-SPEC.md) / [双轨 brief](../spec/BRIEF-rhythm-dual-track.md) / [加权标杆](../reference/BENCHMARK-WEIGHTED.md) | 设计文档解释角色语义；标杆数值只保留历史校准意义，原始数据缺失且统计与引擎验收不同，不能代替代码门槛。 |
 
 ## 1. 先确定评审对象
@@ -57,7 +57,7 @@
 
 ## 3. 注意力判读
 
-`anim rhythm <任务> --attention` 输出 `0–100` 分及独立的开头、波峰回落检查。默认每 `0.25s` 采样，另采镜头、节奏块和 `3s` 边界。光照、移动轮廓与字幕都可能贡献显著性，先用热图确认来源。
+`anim rhythm <任务> --attention` 默认每 `0.25s` 采样，另采镜头、节奏块和 `3s` 边界。把导出的 `attention.json` 交给 `video-qa-mcp score`，获得 `0–100` 分及独立的开头、波峰回落检查。光照、移动轮廓与字幕都可能贡献显著性，先用热图确认来源。
 
 ### 加权方差评分
 
@@ -112,13 +112,13 @@
 | C7 动静变化 | 成片帧间差的 CV `≥0.30`，最长静止 `≤3.5s`。 | `lint-anti-ppt` 或 `check`。同任务有多份 MP4 时，用 §7 的文件级命令核对当前版本。CV 与低活动窗口各自记录。 |
 | 真静停顿 | `anim rhythm --motion` 单独量死静占比 `≥25%`、最长静段 `≥1s`。 | 仅用于明确要求真静的段落或风格评审。需要微动的 `hold` 按角色评审，量具读数仍可记录。 |
 
-`anim rhythm <任务> --table --strict` 校验表格式及 R1–R8，无表或存在问题返回 1；有表时默认 `rhythm --strict` 也走此分支，无表且未显式指定表则回退静动量具。`rhythm --attention --strict` 对 `review`（待复看）及 `unmeasured`（未评）返回 1，只有 `observed` 返回 0；默认注意力报告的判读状态不改变退出码，装载或渲染错误仍会失败。`rhythm --complexity --strict` 复用同一注意力退出判定，复杂度/重复度分数本身没有通过线。`--motion --strict` 使用真静停顿门槛。双轨 `check --strict` 的判据还包含实际任务的结构、运动和跳过项。声音密度和人工评分按当前工具的退出码与评审证据分别记录。
+`anim rhythm <任务> --table --strict` 校验表格式及 R1–R8，无表或存在问题返回 1。有表时默认 `rhythm --strict` 也走此分支，无表且未显式指定表则回退静动量具。`--attention` 采样时，装载或渲染错误会导致失败。`video-qa-mcp score --strict` 对 `review`（待复看）及 `unmeasured`（未评）返回 1。复杂度与重复度作为读数输出。`--motion --strict` 使用真静停顿门槛。双轨 `check --strict` 还检查实际任务的结构、运动和跳过项。
 
 ## 6. 第二版待采读数
 
 **已实现的代理读数**
 
-`rhythm --complexity` 已从注意力采样与节奏块计算 0–100 分的复杂度/重复度，并写入 `attention/complexity.json`。复杂度为 `100 × sat(0.5 × 帧复杂度均值 + 0.3 × 热点多样性 + 0.2 × 归一化信息密度)`（四舍五入）；帧复杂度先算 `sat(0.7 × (1 − sat(concentration)) + 0.3 × sat(strength/40))`。重复度为 `100 × sat(0.6 × 帧重复 + 0.4 × 序列循环)`（四舍五入）；序列只使用 `intensity + 0.5 × info_density` 去趋势后的自相关峰值，未使用角色或语义。细节见 [双轨 brief §10](../spec/BRIEF-rhythm-dual-track.md#10-v02-复杂度--重复度评分) 与实现。
+`video-qa-mcp score` 从注意力采样与节奏块计算 0–100 分的复杂度和重复度。复杂度为 `100 × sat(0.5 × 帧复杂度均值 + 0.3 × 热点多样性 + 0.2 × 归一化信息密度)`（四舍五入），帧复杂度先算 `sat(0.7 × (1 − sat(concentration)) + 0.3 × sat(strength/40))`。重复度为 `100 × sat(0.6 × 帧重复 + 0.4 × 序列循环)`（四舍五入），序列使用 `intensity + 0.5 × info_density` 去趋势后的自相关峰值。细节见 [双轨 brief §10](../spec/BRIEF-rhythm-dual-track.md#10-v02-复杂度--重复度评分)。
 
 **仍待采集的语义评审读数**
 
@@ -135,8 +135,8 @@
 
 ```sh
 node scripts/anim.mjs rhythm beat --strict
-node scripts/anim.mjs rhythm beat --attention --strict
-node scripts/anim.mjs rhythm beat --complexity --strict
+node scripts/anim.mjs rhythm beat --attention
+node ../video-qa-mcp/bin/video-qa-mcp.mjs score out/beat/attention/attention.json --strict --json
 node scripts/anim.mjs video beat --draft --scale 0.4 --fps 24 --out out/beat/rhythm-visual-hook.mp4
 node scripts/anim.mjs rhythm beat --attention --video out/beat/rhythm-visual-hook.mp4
 node tools/lint-cut-beats.mjs beat --json
