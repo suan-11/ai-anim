@@ -23,8 +23,8 @@ const NO_START = new Set([...'，。、；：！？）」』】〉》·…‰%�
 /** 不许出现在**行尾**的字符（开引号、开括号） */
 const NO_END = new Set([...'（「『【〈《([{<\'"“‘']);
 
-const NUMBER = String.raw`(?:[+\-−]?[$¥￥]?|[$¥￥][+\-−])(?:\d+(?:\.\d+)?|\.\d+|[零〇一二两三四五六七八九十百千万亿]+(?:点[零〇一二三四五六七八九]+)?)`;
-const UNIT = String.raw`(?:tok(?:/s)?|[km]hz|hz|mah|[kmgt]?b|[kmgt]|ms|s|w|v|a|°c|℃|[%％‰])(?![A-Za-z0-9])`;
+const NUMBER = String.raw`(?:[+\-−]?[$¥￥]?|[$¥￥][+\-−])(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+|[零〇一二两三四五六七八九十百千万亿]+(?:点[零〇一二三四五六七八九]+)?)`;
+const UNIT = String.raw`(?:tok(?:/s)?|fps|[kmg]?hz|mah|(?:[kmgt]i?)?b(?:/s|ps)?|[kmgt]|ms|s|w|v|a|°c|℃|[%％‰])(?![A-Za-z0-9])`;
 const SPACE = String.raw`[\p{Zs}\t]*`;
 const MEASUREMENT = new RegExp(String.raw`(?:${NUMBER}${SPACE}\/${SPACE})?${NUMBER}${SPACE}${UNIT}`, 'iuy');
 const LATIN = /[A-Za-z0-9]+(?:[.\-_/:%][A-Za-z0-9]+)*[.\-_/:%]?/y;
@@ -98,11 +98,17 @@ export function breakCaption(text, o = {}) {
 
   // ② 禁则：行首的闭标点挂到上一行末尾（最多溢出一个字宽）
   for (let i = 1; i < lines.length; i++) {
-    while (lines[i].toks.length > 1 && NO_START.has(lines[i].toks[0]) && lines[i - 1].w < maxChars + 1.2) {
+    while (NO_START.has(lines[i].toks[0]) && (lines[i - 1].w < maxChars + 1.2 || lines[i - 1].toks.length === 1)) {
       const ch = lines[i].toks.shift();
       lines[i].w -= unitWidth(ch);
       lines[i - 1].toks.push(ch);
       lines[i - 1].w += unitWidth(ch);
+    }
+    // 最后一行可能只有一个句号。移完后先去掉空行，避免平衡时又把它推回来。
+    if (!lines[i].toks.length) {
+      lines.splice(i, 1);
+      i--;
+      continue;
     }
     // ③ 行尾禁则：开引号推到下一行
     if (lines[i - 1].toks.length > 1 && NO_END.has(lines[i - 1].toks[lines[i - 1].toks.length - 1])) {
@@ -125,12 +131,12 @@ export function breakCaption(text, o = {}) {
       acc += unitWidth(all[i - 1]);
       if (Math.abs(acc - half) > Math.max(3, maxChars * 0.45)) continue;
       const prev = all[i - 1];
-      const next = all[i];
+      // 断行后会 trim。左右都要检查可见字符，不能让平衡算法撤销前面的禁则。
+      if (NO_END.has(prev === ' ' ? all[i - 2] : prev)
+          || NO_START.has(all[i] === ' ' ? all[i + 1] : all[i])) continue;
       // 优先在标点/空格后断；其次在接近中点处断
-      const punct = /[，。、；：！？）」』,.;:!?\s]/.test(prev) ? 0 : 1;
+      const punct = /[，。、；：！？）」』,.;:!?\s]$/.test(prev) ? 0 : 1;
       const score = Math.abs(acc - half) + punct * 2;
-      // 断在行首禁则字符之前 = 合法
-      if (NO_START.has(next) && acc < half) continue;
       if (score < bestScore) { bestScore = score; best = i; }
     }
     if (best > 0) {
