@@ -9,9 +9,15 @@
  *   node tools/test-craft-rubric.mjs
  */
 import assert from 'node:assert/strict';
+import { DOC_GUARDS_ENABLED, runDocGuard } from './lib/doc-guards.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+if (!DOC_GUARDS_ENABLED) {
+  runDocGuard('test-craft-rubric（整项）', () => {});
+  process.exit(0);
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');

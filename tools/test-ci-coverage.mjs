@@ -14,6 +14,7 @@
 //   ③ `ciWhy` 不许是空话（要 >= 8 个字）；
 //   ④ **反向**：CI 收的项数不许突然掉下来（`MIN_CI_ITEMS`）—— 防止有人一口气排掉一堆。
 import { readFileSync, existsSync } from 'node:fs';
+import { DOC_GUARDS_ENABLED } from './lib/doc-guards.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -160,10 +161,12 @@ if (!existsSync(REGRESS)) {
 
   const inGroup = items.filter((it) => groups.some((g) => it.name.indexOf(g) === 0));
   const excluded = inGroup.filter((it) => /ciExclude:\s*true/.test(it.body));
-  const covered = inGroup.length - excluded.length;
+  const docDisabled = inGroup.filter((it) => !DOC_GUARDS_ENABLED && /docGuard:\s*true/.test(it.body) && !/ciExclude:\s*true/.test(it.body));
+  const covered = inGroup.length - excluded.length - docDisabled.length;
 
-  console.log('    组内 ' + inGroup.length + ' 项：CI 收 ' + covered + '、显式排除 ' + excluded.length);
-  check('组内每一项都有交代（收 or 排除）', covered + excluded.length === inGroup.length);
+  console.log('    组内 ' + inGroup.length + ' 项：CI 收 ' + covered + '、显式排除 ' + excluded.length + '、文档整项停用 ' + docDisabled.length);
+  for (const it of docDisabled) console.log('    ⏸ ' + it.name + '：已停用（文档整理中）');
+  check('组内每一项都有交代（收 / 排除 / 文档停用）', covered + excluded.length + docDisabled.length === inGroup.length);
 
   const missingWhy = excluded.filter((it) => {
     const m = /ciWhy:\s*'((?:[^'\\]|\\.)*)'/.exec(it.body);

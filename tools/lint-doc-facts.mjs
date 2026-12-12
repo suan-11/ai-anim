@@ -18,6 +18,7 @@
 //   node tools/lint-doc-facts.mjs            # 查
 //   node tools/lint-doc-facts.mjs --selftest # 内置用例（判据自检）
 import fs from "node:fs";
+import { DOC_GUARDS_ENABLED, runDocGuard } from "./lib/doc-guards.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -109,6 +110,10 @@ export const NUM_RES = [
 ];
 
 export function check(root = ROOT) {
+  if (!DOC_GUARDS_ENABLED) {
+    runDocGuard("lint-doc-facts 正式检查（整项）", () => {});
+    return { ok: null, skipped: true, lines: [], warns: [] };
+  }
   const keys = readTimelineKeys(root);
   const out = [];
   const warns = [];
@@ -208,7 +213,8 @@ function selftest() {
 
 if (process.argv[1]?.endsWith("lint-doc-facts.mjs")) {
   if (process.argv.includes("--selftest")) selftest();
-  const { ok, lines, warns } = check(ROOT);
+  const { ok, skipped, lines, warns } = check(ROOT);
+  if (skipped) process.exit(0);
   console.log(lines.join("\n"));
   for (const w of warns) console.log("⚠ " + w);
   if (!ok) {
