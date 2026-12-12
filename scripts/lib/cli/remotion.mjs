@@ -1,27 +1,24 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
 import { engineSig, stampPath, taskSig, writeStamp } from '../render-stamp.mjs';
 import { evaluateRegisteredTask, readRegistry } from '../remotion-registry.mjs';
 import { log, warn } from './log.mjs';
 import { checkTimestamps, checkVideoFile, ffmpegCmd, runFfmpeg } from './media.mjs';
 import { ROOT, taskOut } from './paths.mjs';
 import { extractRenderer, REMOTION_SUPPORTED_CMDS } from './renderer.mjs';
-import { children, lockRenderTask } from './session.mjs';
+import { lockRenderTask } from './session.mjs';
+import { localBrowser, openRemotionSession, renderStills } from './remotion-api.mjs';
 import { assertOpeningForRender } from '../opening-gate.mjs';
 import { openingContentSignature } from '../opening.mjs';
-import { createRenderSourceGuard } from '../render-output.mjs';
+import { createRenderSourceGuard, stageRenderOutput } from '../render-output.mjs';
 
 const require = createRequire(import.meta.url);
-// Remotion 子包：入口与 remotion.config.ts 都在 packages/remotion/，CLI 以该目录为 cwd 起进程。
-const RM_PKG = path.join(ROOT, 'packages', 'remotion');
-const entry = path.join(RM_PKG, 'index.ts');
 
-export { extractRenderer };
+export { extractRenderer, localBrowser };
 
 export function getRegisteredTask(task) {
   const reg = readRegistry(ROOT);
@@ -174,15 +171,6 @@ export function overlapAwareChunkRanges(first, last, framesPerChunk, segments) {
   return chunks;
 }
 
-export function localBrowser() {
-  if (process.env.ANIM_REMOTION_BROWSER_EXECUTABLE) return process.env.ANIM_REMOTION_BROWSER_EXECUTABLE;
-  if (process.platform !== 'win32') return undefined;
-  const edge = process.env.ANIM_CHANNEL === 'msedge';
-  const relative = edge ? 'Microsoft/Edge/Application/msedge.exe' : 'Google/Chrome/Application/chrome.exe';
-  return [process.env.ProgramW6432, process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]
-    .filter(Boolean).map((root) => path.join(root, relative)).find(existsSync);
-}
-
 let cachedBinariesDir;
 
 function findSystemBinary(cmdName, explicitPath) {
@@ -328,42 +316,6 @@ export function resolveRemotionBinariesDir(opts = {}) {
   return null;
 }
 
-function runCli(args, onFrame = () => {}) {
-  const manifest = require.resolve('@remotion/cli/package.json');
-  const { bin } = require(manifest);
-  const env = { ...process.env, CI: '1', FORCE_COLOR: '0' };
-  const browser = localBrowser();
-  const browserArgs = browser ? [`--browser-executable=${browser}`] : [];
-  const binDir = args[0] === 'render' ? resolveRemotionBinariesDir() : null;
-  const binArgs = binDir ? [`--binaries-directory=${binDir}`] : [];
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [
-      path.resolve(path.dirname(manifest), bin.remotion), ...args, ...browserArgs, ...binArgs, '--log=warn',
-    ], { cwd: RM_PKG, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    children.add(child);
-    const recent = [];
-    const lines = [child.stdout, child.stderr].map((input) => createInterface({ input }));
-    for (const stream of lines) stream.on('line', (line) => {
-      const rendered = /\bRendered\s+([\d,]+)\/[\d,]+/.exec(line);
-      if (rendered) onFrame(Number(rendered[1].replaceAll(',', '')));
-      else if (line.trim() && !/^(?:Encoded|Bundling|Copying)\b/.test(line.trim())) {
-        recent.push(line);
-        if (recent.length > 15) recent.shift();
-      }
-    });
-    child.once('error', (err) => {
-      children.delete(child);
-      reject(err);
-    });
-    child.once('close', (code, signal) => {
-      children.delete(child);
-      for (const stream of lines) stream.close();
-      if (code === 0) resolve();
-      else reject(new Error(`Remotion 出片失败（${signal ?? code}）\n${recent.join('\n')}`));
-    });
-  });
-}
-
 async function renderFile(output, render, assertCurrent = () => {}) {
   mkdirSync(path.dirname(output), { recursive: true });
   // AstrBot 跳过 _staging…，并在出片与验证结束后才读正式路径。
@@ -397,7 +349,14 @@ function frameProgress(total) {
   };
 }
 
-async function renderParts(output, { task, id, ranges, fps, scale, crf, samples, force, progress, verify, render, publish, sourceGuard }) {
+// 每页至少预算 512 MiB，并给系统预留 1 GiB。缩小截图时仍要按原尺寸为 WebGL 留空间。
+export function remotionVideoPages(pixels, cores = os.availableParallelism(), free = os.freemem()) {
+  const gib = 1024 ** 3;
+  const perPage = Math.max(gib / 2, pixels * 512);
+  return Math.max(1, Math.min(4, Math.floor(cores / 2), Math.floor((free - gib) / perPage)));
+}
+
+async function renderParts(output, { task, id, ranges, fps, scale, crf, samples, force, progress, verify, render, publish, sourceGuard, concurrency }) {
   // Use the BEFORE-load baseline approved by the gate, never take a new baseline here.
   sourceGuard.assertCurrent();
   const sources = sourceGuard.expected;
@@ -407,28 +366,50 @@ async function renderParts(output, { task, id, ranges, fps, scale, crf, samples,
     1, process.platform, process.arch, sources, browserInfo, id, ranges, fps, scale, crf, samples,
   ])).digest('hex').slice(0, 20);
   const cache = path.join(remotionPartsDirectory(output), key);
-  const files = [];
-  let completed = 0;
-  log(`分 ${ranges.length} 块渲染（Remotion，已验证分块可续跑）`);
-  for (const [start, end] of ranges) {
-    sourceGuard.assertCurrent();
-    const frames = end - start + 1;
-    const part = path.join(cache, `f${start}-${end}.mp4`);
-    if (!force && existsSync(part) && (await verify(part, frames, true)).length === 0) {
-      sourceGuard.assertCurrent();
-      log(`  复用分块 ${start}–${end}`);
-    } else {
-      await renderFile(part, async (pending) => {
-        await render(pending, start, end, (done) => progress(completed + done));
-        const issues = await verify(pending, frames, true);
-        if (issues.length) throw new Error(issues.join('\n'));
-        sourceGuard.assertCurrent();
-      }, sourceGuard.assertForPublish);
-    }
-    files.push({ part, frames });
-    completed += frames;
-    progress(completed);
+  // 编码可以乱序完成，拼接顺序只取决于时间线。新块仍要逐个验片和核对发布来源。
+  const files = ranges.map(([start, end]) => ({
+    part: path.join(cache, `f${start}-${end}.mp4`), frames: end - start + 1,
+  }));
+  // 续跑时将页面集中分配给缺失的块。全部命中时并行验片，损坏的块在同一队列补渲。
+  if (!force) {
+    const missing = files.filter(({ part }) => !existsSync(part)).length;
+    if (missing) concurrency = Math.min(concurrency, missing);
   }
+  log(`分 ${ranges.length} 块渲染（Remotion，最多 ${concurrency} 块并行，已验证分块可续跑）`);
+  let next = 0, completed = 0;
+  let failure;
+  async function runLane() {
+    while (!failure && next < files.length) {
+      const index = next++;
+      const { part, frames } = files[index];
+      const [start, end] = ranges[index];
+      let reported = 0;
+      const advance = done => {
+        if (done <= reported || done > frames) return;
+        completed += done - reported;
+        reported = done;
+        progress(completed);
+      };
+      try {
+        if (!force && existsSync(part) && (await verify(part, frames, true)).length === 0) {
+          sourceGuard.assertCurrent();
+          log(`  复用分块 ${start}–${end}`);
+        } else {
+          await renderFile(part, async (pending) => {
+            await render(pending, start, end, advance, concurrency);
+            const issues = await verify(pending, frames, true);
+            if (issues.length) throw new Error(issues.join('\n'));
+          }, sourceGuard.assertForPublish);
+        }
+        advance(frames);
+      } catch (error) {
+        // 停止领取新块，等其他在途块退出后再关闭唯一的浏览器。先前通过校验的块可续用。
+        failure ??= error instanceof Error ? error : new Error(String(error));
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, runLane));
+  if (failure) throw failure;
 
   await renderFile(output, (pending) => publish(
     pending,
@@ -446,7 +427,6 @@ async function renderParts(output, { task, id, ranges, fps, scale, crf, samples,
     async (target) => {
       const issues = await verify(target, completed, true);
       if (issues.length) throw new Error(issues.join('\n'));
-      sourceGuard.assertCurrent();
     },
   ), sourceGuard.assertForPublish);
 }
@@ -454,10 +434,25 @@ async function renderParts(output, { task, id, ranges, fps, scale, crf, samples,
 export async function runRemotion(command, args) {
   const parsed = parseArgs(command, args);
   const release = lockRenderTask(parsed.task);
-  try { await renderRemotion(command, parsed); } finally { release(); }
+  // 首个需要重渲的块才打包、打开 Chrome。整片命中缓存时不启动渲染器。
+  let session, opening;
+  const getSession = async (inputProps, scale) => {
+    // 并行分块可能同时首次请求浏览器，先共享打开中的 Promise。
+    opening ??= openRemotionSession({
+      compositionId: parsed.id, inputProps, forceDeviceScaleFactor: scale,
+      binariesDirectory: command === 'still' ? null : resolveRemotionBinariesDir(),
+    });
+    session = await opening;
+    return session;
+  };
+  try {
+    await renderRemotion(command, parsed, getSession);
+  } finally {
+    try { await session?.close(); } finally { release(); }
+  }
 }
 
-async function renderRemotion(command, { task, id, meta, options }) {
+async function renderRemotion(command, { task, id, meta, options }, getSession) {
   const sourceGuard = createRenderSourceGuard(hashFile => openingContentSignature(ROOT, task, { renderer: 'remotion', hashFile }));
   // parseArgs reads the registry before the baseline; reject a meta value from an older version.
   if (JSON.stringify(getRegisteredTask(task).meta) !== JSON.stringify(meta)) throw new Error('Remotion登记信息在加载期间变动，未开始渲染。');
@@ -476,7 +471,7 @@ async function renderRemotion(command, { task, id, meta, options }) {
   if (options.has('fps') && Number(options.get('fps')) !== fps) throw new Error(`该 Remotion 任务固定为 ${fps} fps`);
   if (options.has('vcodec') && options.get('vcodec') !== 'libx264') throw new Error('该 Remotion 任务只支持 libx264');
   const duration = durationInFrames / fps;
-  const argsBase = [entry, id];
+  const inputProps = meta.eval !== 'config-only' && samples !== 'auto' ? { samples } : {};
   const out = (...parts) => path.resolve(ROOT, options.get('out') ?? taskOut(task, ...parts));
   if (still) {
     const values = String(options.get('t') ?? '1').split(',');
@@ -487,20 +482,17 @@ async function renderRemotion(command, { task, id, meta, options }) {
     const outDir = out('stills');
     const progress = frameProgress(times.length);
     progress(0);
-    const stillProps = meta.eval !== 'config-only' && samples !== 'auto'
-      ? [`--props=${JSON.stringify({ samples })}`]
-      : [];
-    for (const [index, time] of times.entries()) {
-      const frame = Math.min(durationInFrames - 1, Math.round(time * fps));
+    const session = await getSession(inputProps, scale);
+    const requests = times.map((time, index) => ({ time, index, scale,
+      frame: Math.min(durationInFrames - 1, Math.round(time * fps)),
+    }));
+    await renderStills(session, requests, async ({ frame, index, time }, buffer) => {
       const suffix = options.has('out') ? '' : '.remotion';
       const output = path.join(outDir, `f_${time.toFixed(3).padStart(8, '0')}${suffix}.png`);
-      await renderFile(output, async (pending) => {
-        await runCli(['still', ...argsBase, pending, `--frame=${frame}`, `--scale=${scale}`, '--image-format=png', ...stillProps]);
-        if (statSync(pending).size === 0) throw new Error('Remotion 生成了空 PNG');
-      });
+      await renderFile(output, pending => writeFileSync(pending, buffer));
       progress(index + 1);
       log(`  t=${time.toFixed(3)}s  帧 ${frame}  ${path.relative(ROOT, output)}`);
-    }
+    });
     return;
   }
 
@@ -528,6 +520,15 @@ async function renderRemotion(command, { task, id, meta, options }) {
   const size = [Math.floor(width * scale), Math.floor(height * scale)];
   if (size.some((n) => n % 2 !== 0)) throw new Error(`H.264 输出宽高必须为偶数（收到 ${size.join('×')}）`);
 
+  const pixels = Math.max(width * height, size[0] * size[1]);
+  const pageBudget = remotionVideoPages(pixels);
+  const render = async (output, start, end, onFrame, lanes = 1) => {
+    sourceGuard.assertCurrent();
+    const session = await getSession(inputProps, scale);
+    const pages = end - start + 1 < 12 ? 1 : Math.floor(pageBudget / lanes);
+    await session.renderVideo({ output, start, end, scale, crf, onFrame, pages });
+  };
+
   // --dry-run：渲 10 帧测速，估全片时间，不出片
   if (options.has('dry-run')) {
     const probeFrames = Math.min(10, total);
@@ -536,7 +537,7 @@ async function renderRemotion(command, { task, id, meta, options }) {
     try {
       log(`dry-run：测 ${probeFrames} 帧（${first}–${probeEnd}）…`);
       const t0 = Date.now();
-      await runCli(['render', ...argsBase, temporary.pending, `--frames=${first}-${probeEnd}`, `--scale=${scale}`, '--codec=h264', `--crf=${crf}`, '--muted']);
+      await render(temporary.pending, first, probeEnd);
       const sec = (Date.now() - t0) / 1000;
       const fpsRate = probeFrames / sec;
       const estMin = (total / fpsRate) / 60;
@@ -561,34 +562,30 @@ async function renderRemotion(command, { task, id, meta, options }) {
 
   log(`Remotion ${draft ? '草稿 ' : ''}${from}→${to}s，${size.join('×')} @${fps}fps，共 ${total} 帧`);
   progress(0);
-  const render = (pending, start, end, onFrame) => {
-    sourceGuard.assertCurrent();
-    return runCli([
-    'render', ...argsBase, pending, `--frames=${start}-${end}`, `--scale=${scale}`,
-    '--codec=h264', `--crf=${crf}`, '--muted',
-    ...(samples !== 'auto' ? [`--props={"samples":${samples}}`] : []),
-    ], onFrame);
-  };
   const verify = async (file, count, timestamps = false) => {
-    const issues = await checkVideoFile(file, count, { what: 'Remotion 出片', count: true, fps, width: size[0], height: size[1] });
-    return issues.length || !timestamps ? issues : checkTimestamps(file, fps, count, { all: true });
+    // PTS 只需解包，和逐帧解码计数并行，仍逐项检查每个缓存块和拼接结果。
+    const [issues, timing] = await Promise.all([
+      checkVideoFile(file, count, { what: 'Remotion 出片', count: true, fps, width: size[0], height: size[1] }),
+      timestamps ? checkTimestamps(file, fps, count, { all: true }) : [],
+    ]);
+    return issues.length ? issues : timing;
   };
   // 音轨在暂存目录内封装完再原子发布到 output，失败时不破坏旧成片、也不留 .silent.mp4。
+  // 两条路径返回后，renderFile 都会在 rename 前调用 assertForPublish 重读全部内容。
   const publish = async (pending, produceSilent, verifySilent) => {
     if (!audioTrack) {
       await produceSilent(pending);
       await verifySilent(pending);
-      sourceGuard.assertCurrent();
       return;
     }
     const silent = path.join(path.dirname(pending), 'silent.mp4');
     try {
       await produceSilent(silent);
       await verifySilent(silent);
+      sourceGuard.assertCurrent();
       await runFfmpeg(audioMuxArgs(silent, audioTrack, first / fps, pending));
       const issues = await verify(pending, total);
       if (issues.length) throw new Error(issues.join('\n'));
-      sourceGuard.assertCurrent();
     } finally {
       rmSync(silent, { force: true });
     }
@@ -598,7 +595,8 @@ async function renderRemotion(command, { task, id, meta, options }) {
     const ranges = meta.eval === 'config-only'
       ? nativeChunkRanges(first, last, segmentSize, segments)
       : overlapAwareChunkRanges(first, last, segmentSize, segments);
-    await renderParts(output, { task, id, ranges, fps, scale, crf, samples, force: options.has('force'), progress, verify, render, publish, sourceGuard });
+    const concurrency = Math.min(ranges.length, pageBudget, 3);
+    await renderParts(output, { task, id, ranges, fps, scale, crf, samples, force: options.has('force'), progress, verify, render, publish, sourceGuard, concurrency });
   } else {
     await renderFile(output, (pending) => publish(
       pending,

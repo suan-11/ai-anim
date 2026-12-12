@@ -29,6 +29,13 @@
       "audio": false,
       "samples": "auto"
     },
+    "j-lens": {
+      "composition": "Task-j-lens",
+      "kind": "bridge",
+      "eval": "task-eval",
+      "audio": true,
+      "samples": "auto"
+    },
     "nekohome-intro-ja": {
       "composition": "Task-nekohome-intro-ja",
       "kind": "bridge",

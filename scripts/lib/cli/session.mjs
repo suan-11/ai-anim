@@ -1,14 +1,13 @@
 // @ts-check
-import { spawn } from "node:child_process";
+import { fork } from "node:child_process";
 import path from "node:path";
-import { chromium } from "playwright-core";
 import { flag, opt } from "./args.mjs";
-import { log, warn } from "./log.mjs";
+import { log } from "./log.mjs";
 import { ROOT } from "./paths.mjs";
 import { changedSources, sourceMtimes } from "./sources.mjs";
 import { acquireRenderLock, renderLockRel } from "../render-guard.mjs";
 /**
- * 本进程直接拉起的子进程（Vite），退出时统一收掉。
+ * 本进程直接拉起的子进程（Vite、ffmpeg），退出时统一收掉。
  * 注意：**只收自己拉的**。绝不要按进程名去 kill 系统里别的 node——
  * 这个 CLI 自己就跑在 node 上，按名字清理会把宿主一起带走（踩过，很痛）。
  */
@@ -34,18 +33,42 @@ let session = null;
  */
 let sessionWatch = null;
 
-async function portReady(url, timeoutMs = 40000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < timeoutMs) {
-    try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(1200) });
-      if (res.ok) return true;
-    } catch { /* 还没起来 */ }
-    await sleep(180);
-  }
-  return false;
+// 浏览器和开发服务独立启动。私有 Vite 直接等待 listen，不猜端口、不轮询未监听的地址。
+async function existingUrl() {
+  const explicit = opt('url', '');
+  if (explicit) return explicit;
+  const candidate = 'http://127.0.0.1:5173';
+  try {
+    const res = await fetch(candidate, { signal: AbortSignal.timeout(150) });
+    await res.body?.cancel();
+    if (res.ok) {
+      log('· 复用已在运行的 Vite 服务 (5173)');
+      return candidate;
+    }
+  } catch { /* 未开预览服务 */ }
+  return null;
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function privateUrl(resources, task) {
+  const vite = resources.vite = fork(new URL('./private-vite.mjs', import.meta.url), [task], {
+    cwd: ROOT, execArgv: [], stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+    env: { ...process.env, ANIM_NO_HMR: '1' },
+  });
+  children.add(vite);
+  const port = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('私有 Vite 启动超时')), 40000);
+    vite.once('message', (port) => { clearTimeout(timer); resolve(port); });
+    vite.once('error', (err) => { clearTimeout(timer); reject(err); });
+    vite.once('exit', (code) => {
+      clearTimeout(timer);
+      children.delete(vite);
+      reject(new Error('私有 Vite 在就绪前退出，退出码 ' + code));
+    });
+  });
+  const url = 'http://127.0.0.1:' + port;
+  log(`· 已启动私有 Vite 服务 ${url}`);
+  return url;
+}
 
 const activeRenderLocks = new Set();
 
@@ -90,7 +113,7 @@ async function openSession(o) {
   } catch (error) {
     try { await resources.browser?.close(); } catch { /* already closed */ }
     try {
-      if (resources.vite) { children.delete(resources.vite); resources.vite.kill(); }
+      resources.vite?.kill();
     } finally {
       release();
     }
@@ -98,37 +121,9 @@ async function openSession(o) {
   }
 }
 
-async function launchSession(o, release, resources) {
-  const wantUrl = opt('url', '');
-  let url = wantUrl;
-  let vite = null;
-  if (!url) {
-    const candidate = 'http://127.0.0.1:5173';
-    if (await portReady(candidate, 1200)) {
-      url = candidate;
-      log('· 复用已在运行的 Vite 服务 (5173)');
-    } else {
-      // 自己起一个，关掉热重载（渲染途中保存文件不能让页面刷新）
-      const port = 5300 + Math.floor(Math.random() * 500);
-      // 直接用当前 node 跑 vite 的 JS 入口：不进 shell、不产生中间 cmd 进程，
-      // 这样 vite.kill() 真的能杀掉它（Windows 上 shell:true + npx 会留下一棵杀不掉的进程树）
-      const viteEntry = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-      const viteArgs = [viteEntry, '--port', String(port), '--strictPort', '--host', '127.0.0.1'];
-      vite = spawn(process.execPath, viteArgs, {
-        cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, ANIM_NO_HMR: '1' },
-      });
-      children.add(vite);
-      resources.vite = vite;
-      vite.on('error', (error) => warn('vite:', error.message));
-      vite.stdout.on('data', () => {});
-      vite.stderr.on('data', (d) => { const s = String(d); if (/error/i.test(s)) warn('vite:', s.trim()); });
-      url = `http://127.0.0.1:${port}`;
-      if (!(await portReady(url))) throw new Error('Vite 启动失败，试试手动 npm run dev 再带 --url');
-      log(`· 已启动私有 Vite 服务 ${url}`);
-    }
-  }
-
+async function launchPage(resources) {
+  // Remotion 和纯 CLI 指令无需初始化 Playwright。旧引擎在服务启动时并行加载它。
+  const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({
     /**
      * 浏览器通道。默认 `chrome`（官方 Chrome，`channel: 'chrome'` 是 **playwright-core 的
@@ -159,7 +154,7 @@ async function launchSession(o, release, resources) {
       '--enable-unsafe-swiftshader',
       // ⚠ `--force_high_performance_gpu`：**默认不加**，用 `--gpu high` 显式开。
       //
-      // 历史结论（`docs/reference/PERF.md` §2①）曾经是「独显更慢」（核显 420ms/帧 vs 独显 520ms）。
+      // 历史结论（`docs/pending/reference/PERF.md` §2①）曾经是「独显更慢」（核显 420ms/帧 vs 独显 520ms）。
       // **那条已经作废**：它量在 readPixels 要 195ms/帧 的年代，而当时的成本大头正是
       // 「整帧回读 + 跨适配器拷贝」，不是填充率。2026-10 重测（readPixels 降到 ~6ms 之后，
       // 同一个 promo、同一台 5800H + RTX 3070 Laptop、1080p、samples=1、连续 40 帧）：
@@ -175,6 +170,19 @@ async function launchSession(o, release, resources) {
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1,
   });
+  return { browser, page };
+}
+
+async function launchSession(o, release, resources) {
+  // 失败也要等另一方落定，否则可能漏掉刚启动的浏览器或监听端口。
+  // Playwright 首次导入会同步占用事件循环，先让子进程开始监听。
+  const existing = await existingUrl();
+  const [service, client] = await Promise.allSettled([existing ?? privateUrl(resources, o.task), launchPage(resources)]);
+  if (service.status === 'rejected') throw service.reason;
+  if (client.status === 'rejected') throw client.reason;
+  const url = service.value;
+  const { browser, page } = client.value;
+  const { vite } = resources;
   const consoleLog = [];
   page.on('console', (m) => { if (m.type() === 'error') consoleLog.push(`[console] ${m.text()}`); });
   page.on('pageerror', (e) => consoleLog.push(`[pageerror] ${e.message}`));
@@ -215,7 +223,7 @@ async function launchSession(o, release, resources) {
 async function closeSession() {
   if (!session) return;
   try { await session.browser.close(); } catch { /* ignore */ }
-  try { if (session.vite) { children.delete(session.vite); session.vite.kill(); } } catch { /* ignore */ }
+  try { session.vite?.kill(); } catch { /* ignore */ }
   try { session.release(); } catch { /* exit hook retries */ }
   session = null;
 }

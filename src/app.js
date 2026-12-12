@@ -10,6 +10,7 @@
  * URL 参数：?task=demo&t=1.5&scale=2&fps=60&only=a,b
  */
 
+import { openFrameStream } from './core/frame-stream.js';
 import { Engine } from './core/engine.js';
 import { makePalette } from './core/palette.js';
 import { analysisPaths } from './core/task-media.js';
@@ -903,23 +904,19 @@ const api = {
   },
   stream(o) {
     let ws;
-    try {
-      ws = new WebSocket(o.ws);
-    } catch (err) {
-      status.error = `WebSocket 无法创建 (${o.ws}): ${err && err.message}`;
-      throw err;
-    }
-    ws.binaryType = 'arraybuffer';
     const frameRange = o.frameRange;
     const total = frameRange ? frameRange.end - frameRange.first : Math.max(0, Math.round((o.to - o.from) * o.fps));
     let i = 0;
+    const limit = Number.isSafeInteger(o.inflight) && o.inflight > 0 ? o.inflight : 4;
     let inflight = 0;
+    const headerBytes = 12;
+    const frameBytes = headerBytes + ((engine.gl.pw * engine.gl.ph * 3) >> 1);
     perfBreakdown = o.breakdown ? [] : null;
-    streamState.started++;
+    const streamId = ++streamState.started;
     streamState.url = o.ws;
     streamState.total = total;
     streamState.sent = 0;
-    streamState.readyState = ws.readyState;
+    streamState.readyState = WebSocket.CONNECTING;
     streamState.lastError = '';
 
     /**
@@ -954,7 +951,7 @@ const api = {
      *
      * `o.scanNf` = 每多少帧扫一次（0 / 未给 = 不扫）。扫描由 `engine.render` 顺带做
      * （`opts.scanNf`，见 `Engine._scanFrameNonFinite`）：**不额外渲一帧**，
-     * 只多一次整屏浮点回读 + 一次 JS 扫描。频率与实测代价见 `scripts/anim.mjs` 的 `--scan-nf`。
+     * GPU 逐像素预检，有异常再读回整张浮点图精确统计。
      */
     const scanNf = Math.max(0, Math.floor(Number(o.scanNf) || 0));
 
@@ -974,7 +971,6 @@ const api = {
     };
 
     const step = () => {
-      if (i >= total) { ws.send(JSON.stringify({ done: i })); return; }
       const t = frameRange ? frameRange.origin + (frameRange.first + i) / o.fps : o.from + i / o.fps;
       // 每 scanNf 帧扫一次这一帧的浮点 RT（NaN / ±Inf）。第 0 帧必扫 —— 一开场就错的场景
       // 不该等到第 30 帧才报出来。扫描由 render 顺带做，不额外渲一帧。
@@ -990,44 +986,60 @@ const api = {
         scanNf: doScan,
       });
       const t1 = bd ? performance.now() : 0;
-      const px = engine.readNV12();
+      // 读回直接落在帧头之后，避免每帧再复制一份 NV12。只在取得在途名额后分配。
+      const packet = new Uint8Array(frameBytes);
+      const header = new DataView(packet.buffer, 0, headerBytes);
+      engine.readNV12(packet.subarray(headerBytes));
       if (bd) bd.push({ render: t1 - t0, readback: performance.now() - t1, samples: r.samples });
-      // 帧头 12 字节 = 子帧数 + 这一帧的 post.shake（逻辑像素，y 向下），其后是 **NV12** 像素
+      // 帧头 12 字节 = 子帧数 + 这一帧的 post.shake（物理像素，y 向下），其后是 **NV12** 像素
       // （Y 平面 w×h + 交错 UV 平面 w/2×h/2 = 每帧 3.11MB，比 RGBA 少 62%）。
       // 载荷格式由 `scripts/anim.mjs` 的 ffmpeg 参数（`-pix_fmt nv12`）对接，两边必须一起改。
       // shake 搭车回去是**故意的**：CLI 收尾时能顺手统计「这一整片是不是逐帧白噪声」
       // 并当场提醒 —— 不用等成片出来、更不用拿成片做互相关（docs/archives/history/IMPROVEMENTS-1-3.md 建议 F）。
       // ⚠ 改帧头长度要同时改 scripts/anim.mjs 里读它的地方（搜 `FRAME_HEADER`）。
       const sh = engine.lastPost?.shake;
-      const out = new Uint8Array(12 + px.length);
-      const dv = new DataView(out.buffer);
-      dv.setFloat32(0, r.samples, true);
-      dv.setFloat32(4, Array.isArray(sh) ? (Number(sh[0]) || 0) : 0, true);
-      dv.setFloat32(8, Array.isArray(sh) ? (Number(sh[1]) || 0) : 0, true);
-      out.set(px, 12);
-      ws.send(out);
+      header.setFloat32(0, r.samples, true);
+      header.setFloat32(4, Array.isArray(sh) ? (Number(sh[0]) || 0) : 0, true);
+      header.setFloat32(8, Array.isArray(sh) ? (Number(sh[1]) || 0) : 0, true);
+      ws.sendFrame(packet);
       i++;
       streamState.sent = i;
-      streamState.readyState = ws.readyState;
       reportRenderErrors();
       // 非有限值只在这一帧扫过时才可能非空（`engine.lastNonFinite` 每帧开头会清零）
       if (doScan) reportNonFinite(engine.lastNonFinite);
       if (i % 30 === 0) setMsg(`渲染中 ${i}/${total} 帧 · ${r.samples} 子帧 · ${((100 * i) / total).toFixed(0)}%`);
-      if (inflight < (o.inflight ?? 4)) { inflight++; step(); }
     };
 
-    ws.onopen = () => { streamState.readyState = ws.readyState; status.message = '推流中…'; step(); };
-    ws.onmessage = () => { inflight--; if (i < total) step(); };
-    ws.onerror = (e) => {
-      streamState.lastError = 'onerror';
-      status.error = `WebSocket 连接失败：${o.ws}（端口不通？）`;
-      console.error('stream ws error', e);
+    // 每一帧都占一个名额。以前只给递归调用计数，收到一次 ack 会多发一帧。
+    const pump = () => {
+      while (i < total && inflight < limit) { step(); inflight++; }
+      if (i === total) ws.send(JSON.stringify({ done: i }));
     };
-    ws.onclose = (e) => {
-      streamState.readyState = ws.readyState;
-      streamState.lastError = `onclose code=${e.code} reason=${e.reason}`;
-      if (i < total) console.error(`stream ws 提前关闭 code=${e.code} reason=${e.reason}`);
-    };
+    try {
+      ws = openFrameStream(o.ws, o.worker, {
+        onopen() { streamState.readyState = WebSocket.OPEN; status.message = '推流中…'; pump(); },
+        onmessage({ data }) {
+          if (data !== 'ack' || !inflight) return;
+          inflight--;
+          if (i < total) pump();
+        },
+        onerror(e) {
+          if (streamState.started !== streamId) return;
+          streamState.lastError = 'onerror';
+          status.error = `WebSocket 连接失败：${o.ws}（端口不通？）`;
+          console.error('stream ws error', e);
+        },
+        onclose(e) {
+          if (streamState.started !== streamId) return;
+          streamState.readyState = WebSocket.CLOSED;
+          streamState.lastError = `onclose code=${e.code} reason=${e.reason}`;
+          if (i < total) console.error(`stream ws 提前关闭 code=${e.code} reason=${e.reason}`);
+        },
+      });
+    } catch (err) {
+      status.error = `WebSocket 无法创建 (${o.ws}): ${err && err.message}`;
+      throw err;
+    }
     return { total, ws: o.ws };
   },
 

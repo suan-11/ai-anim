@@ -65,6 +65,6 @@ export function legacyVideoFilter() {
 }
 
 export function legacyStreamOptions({ from, to, fps, samples, shutter, ws, tol = null, inflight = 4, scanNf, breakdown, frameRange = null }) {
-  return { from, to, fps, ws, samples: samples === 'auto' ? 'auto' : Number(samples), shutter,
+  return { from, to, fps, ws, worker: true, samples: samples === 'auto' ? 'auto' : Number(samples), shutter,
     ...(tol == null ? {} : { tol: Number(tol) }), ...(frameRange ? { frameRange } : {}), inflight: Number(inflight), scanNf, breakdown: !!breakdown };
 }

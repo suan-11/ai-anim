@@ -13,13 +13,16 @@ import * as mod_1 from "../../tasks/dh-clock/task.config.mjs";
 import narr_1 from "../../tasks/dh-clock/audio/narration.json";
 import * as mod_2 from "../../tasks/gacha-prob/task.config.mjs";
 import narr_2 from "../../tasks/gacha-prob/audio/narration.json";
-import * as mod_3 from "../../tasks/nekohome-intro-ja/task.config.mjs";
-import narr_3 from "../../tasks/nekohome-intro-ja/audio/ja-sub-zh.narration.json";
-import analysis_3 from "../../tasks/nekohome-intro-ja/audio/bed.analysis.json";
-import * as mod_4 from "../../tasks/reuleaux/task.config.mjs";
-import narr_4 from "../../tasks/reuleaux/audio/narration.json";
-import * as mod_5 from "../../tasks/shepard-loop/task.config.mjs";
-import narr_5 from "../../tasks/shepard-loop/audio/narration.json";
+import * as mod_3 from "../../tasks/j-lens/task.config.mjs";
+import narr_3 from "../../tasks/j-lens/audio/narration.json";
+import analysis_3 from "../../tasks/j-lens/audio/music.analysis.json";
+import * as mod_4 from "../../tasks/nekohome-intro-ja/task.config.mjs";
+import narr_4 from "../../tasks/nekohome-intro-ja/audio/ja-sub-zh.narration.json";
+import analysis_4 from "../../tasks/nekohome-intro-ja/audio/bed.analysis.json";
+import * as mod_5 from "../../tasks/reuleaux/task.config.mjs";
+import narr_5 from "../../tasks/reuleaux/audio/narration.json";
+import * as mod_6 from "../../tasks/shepard-loop/task.config.mjs";
+import narr_6 from "../../tasks/shepard-loop/audio/narration.json";
 
 const spec_0 = (mod_0 as any).default ?? mod_0;
 const eval_0 = evaluateTask("_three-lab", mod_0, {  });
@@ -60,10 +63,10 @@ const Bridge_2: React.FC<{ samples?: number | 'auto'; shutter?: number }> = ({ s
 
 const spec_3 = (mod_3 as any).default ?? mod_3;
 const narrData_3 = makeNarration(narr_3, { duration: spec_3.duration });
-const eval_3 = evaluateTask("nekohome-intro-ja", mod_3, { narrationData: narrData_3, music: analysis_3 });
+const eval_3 = evaluateTask("j-lens", mod_3, { narrationData: narrData_3, music: analysis_3 });
 const Bridge_3: React.FC<{ samples?: number | 'auto'; shutter?: number }> = ({ samples = "auto", shutter }) => (
   <EngineBridge
-    taskId="nekohome-intro-ja"
+    taskId="j-lens"
     taskMod={mod_3}
     narrationData={narrData_3}
     analysis={analysis_3}
@@ -74,12 +77,13 @@ const Bridge_3: React.FC<{ samples?: number | 'auto'; shutter?: number }> = ({ s
 
 const spec_4 = (mod_4 as any).default ?? mod_4;
 const narrData_4 = makeNarration(narr_4, { duration: spec_4.duration });
-const eval_4 = evaluateTask("reuleaux", mod_4, { narrationData: narrData_4 });
+const eval_4 = evaluateTask("nekohome-intro-ja", mod_4, { narrationData: narrData_4, music: analysis_4 });
 const Bridge_4: React.FC<{ samples?: number | 'auto'; shutter?: number }> = ({ samples = "auto", shutter }) => (
   <EngineBridge
-    taskId="reuleaux"
+    taskId="nekohome-intro-ja"
     taskMod={mod_4}
     narrationData={narrData_4}
+    analysis={analysis_4}
     samples={samples}
     shutter={shutter ?? (samples === 1 ? undefined : 0.5)}
   />
@@ -87,12 +91,25 @@ const Bridge_4: React.FC<{ samples?: number | 'auto'; shutter?: number }> = ({ s
 
 const spec_5 = (mod_5 as any).default ?? mod_5;
 const narrData_5 = makeNarration(narr_5, { duration: spec_5.duration });
-const eval_5 = evaluateTask("shepard-loop", mod_5, { narrationData: narrData_5 });
+const eval_5 = evaluateTask("reuleaux", mod_5, { narrationData: narrData_5 });
 const Bridge_5: React.FC<{ samples?: number | 'auto'; shutter?: number }> = ({ samples = "auto", shutter }) => (
   <EngineBridge
-    taskId="shepard-loop"
+    taskId="reuleaux"
     taskMod={mod_5}
     narrationData={narrData_5}
+    samples={samples}
+    shutter={shutter ?? (samples === 1 ? undefined : 0.5)}
+  />
+);
+
+const spec_6 = (mod_6 as any).default ?? mod_6;
+const narrData_6 = makeNarration(narr_6, { duration: spec_6.duration });
+const eval_6 = evaluateTask("shepard-loop", mod_6, { narrationData: narrData_6 });
+const Bridge_6: React.FC<{ samples?: number | 'auto'; shutter?: number }> = ({ samples = "auto", shutter }) => (
+  <EngineBridge
+    taskId="shepard-loop"
+    taskMod={mod_6}
+    narrationData={narrData_6}
     samples={samples}
     shutter={shutter ?? (samples === 1 ? undefined : 0.5)}
   />
@@ -137,8 +154,8 @@ export const BRIDGES: GeneratedBridgeEntry[] = [
     component: Bridge_2,
   },
   {
-    task: "nekohome-intro-ja",
-    id: "Task-nekohome-intro-ja",
+    task: "j-lens",
+    id: "Task-j-lens",
     width: eval_3.width,
     height: eval_3.height,
     fps: eval_3.fps,
@@ -146,8 +163,8 @@ export const BRIDGES: GeneratedBridgeEntry[] = [
     component: Bridge_3,
   },
   {
-    task: "reuleaux",
-    id: "Task-reuleaux",
+    task: "nekohome-intro-ja",
+    id: "Task-nekohome-intro-ja",
     width: eval_4.width,
     height: eval_4.height,
     fps: eval_4.fps,
@@ -155,12 +172,21 @@ export const BRIDGES: GeneratedBridgeEntry[] = [
     component: Bridge_4,
   },
   {
-    task: "shepard-loop",
-    id: "Task-shepard-loop",
+    task: "reuleaux",
+    id: "Task-reuleaux",
     width: eval_5.width,
     height: eval_5.height,
     fps: eval_5.fps,
     durationInFrames: eval_5.durationInFrames,
     component: Bridge_5,
+  },
+  {
+    task: "shepard-loop",
+    id: "Task-shepard-loop",
+    width: eval_6.width,
+    height: eval_6.height,
+    fps: eval_6.fps,
+    durationInFrames: eval_6.durationInFrames,
+    component: Bridge_6,
   },
 ];

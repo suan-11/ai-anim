@@ -1541,10 +1541,80 @@ export class Engine {
    * 交付格式是 RGBA（8.3MB/帧）还是 YUV420（3.11MB/帧），后者省掉 62% 的传输量。
    * 成片本来就是 yuv420p，所以这不是新增一次色度损失（详见 `gl.js` 的 `readNV12`）。
    *
-   * ⚠ 同样返回**复用缓冲**（下一次调用会覆盖）。
+   * @param {Uint8Array | null} [destination] 可指定本帧的写入区间。省略时下次调用会覆盖内部缓冲。
    * @returns {Uint8Array} NV12，行序自下而上
    */
-  readNV12() { return this.gl.readNV12(this.outRT); }
+  readNV12(destination = null) { return this.gl.readNV12(this.outRT, destination); }
+
+  /**
+   * 仅确认默认阈值下 RGB 全部正常。每格覆盖 8×8 个 texel，边界也逐个查。
+   * 只有整张标记图全白才跳过 FLOAT 读回，其他情况交给原扫描精确统计。
+   * @param {RT} rt
+   */
+  _finiteRGB(rt) {
+    const g = this.gl.ctx;
+    if (this._scanDisabled || g.isContextLost() || g.isEnabled(g.SCISSOR_TEST) || g.isEnabled(g.CULL_FACE)
+        || g.isEnabled(g.RASTERIZER_DISCARD) || !g.getParameter(g.COLOR_WRITEMASK).every(Boolean)) return false;
+    const unit = g.getParameter(g.ACTIVE_TEXTURE);
+    g.activeTexture(g.TEXTURE0);
+    const texture = g.getParameter(g.TEXTURE_BINDING_2D);
+    const program = g.getParameter(g.CURRENT_PROGRAM);
+    const vao = g.getParameter(g.VERTEX_ARRAY_BINDING);
+    const viewport = g.getParameter(g.VIEWPORT);
+    const blend = g.isEnabled(g.BLEND);
+    try {
+      if (g.getParameter(g.SAMPLER_BINDING)) return false;
+      if (!this._scanProgram) {
+        this._scanProgram = this.gl.program('engine_finite_rgb', /* glsl */ `#version 300 es
+          precision highp float;
+          precision highp int;
+          uniform highp sampler2D src;
+          out vec4 result;
+          void main() {
+            ivec2 base = ivec2(gl_FragCoord.xy) * 8;
+            ivec2 last = textureSize(src, 0) - 1;
+            uvec3 peak = uvec3(0u);
+            for (int y = 0; y < 8; ++y) for (int x = 0; x < 8; ++x) {
+              vec3 c = texelFetch(src, min(base + ivec2(x, y), last), 0).rgb;
+              // 清掉符号位。NaN 和 ±Inf 的位模式都大于任意有限正数。
+              peak = max(peak, floatBitsToUint(c) & uvec3(0x7fffffffu));
+            }
+            result = vec4(all(lessThanEqual(peak, uvec3(floatBitsToUint(50000.0)))) ? 1.0 : 0.0);
+          }`).program;
+      }
+      const w = Math.ceil(rt.w / 8), h = Math.ceil(rt.h / 8);
+      if (this._scanRT?.w !== w || this._scanRT.h !== h) {
+        this._scanRT?.dispose();
+        this._scanRT = new RT(this.gl, w, h, { float: false, nearest: true });
+        this._scanMask = new Uint8Array(w * h * 4);
+      }
+      this._scanRT.bind();
+      if (blend) g.disable(g.BLEND);
+      g.useProgram(this._scanProgram);
+      g.bindVertexArray(this.gl.vao);
+      g.bindTexture(g.TEXTURE_2D, rt.tex);
+      // 防止绘制/读回失败时复用上次的「正常」。内部扫描不参与背景覆盖记账。
+      g.clearBufferfv(g.COLOR, 0, [0, 0, 0, 0]);
+      g.drawArrays(g.TRIANGLES, 0, 3);
+      const mask = this._scanMask;
+      mask.fill(0);
+      g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, mask);
+      for (let i = 0; i < mask.length; i += 4) if (mask[i] !== 255) return false;
+      return true;
+    } catch (error) {
+      this._scanDisabled = true;
+      console.warn('GPU 预检不可用，继续逐像素读回检查', error);
+      return false;
+    } finally {
+      g.bindTexture(g.TEXTURE_2D, texture);
+      g.activeTexture(unit);
+      g.bindVertexArray(vao);
+      g.useProgram(program);
+      if (blend) g.enable(g.BLEND);
+      g.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+      g.bindFramebuffer(g.FRAMEBUFFER, rt.fbo);
+    }
+  }
 
   /**
    * 扫一张**浮点**渲染目标里的非有限值（NaN / ±Inf）与"量级爆掉"的像素。
@@ -1557,7 +1627,7 @@ export class Engine {
    * 会被 `check` 报成"运动模糊累加有问题"，指向完全错误的方向。
    *
    * 直接读浮点缓冲就没有这些歧义：NaN / Inf 分别数出来，还给出第一个坏像素的屏幕位置。
-   * 代价是整屏 4 通道回读（1080p ≈ 8 MB），所以**只给诊断用**，不进每帧的渲染路径。
+   * 默认先扫 8×8 块。1080p 正常帧只读 129,600 字节，异常帧再读完整的 33,177,600 字节。
    *
    * @param {any} rt 浮点渲染目标（`composite()` 返回的 `tex`）
    * @param {{ huge?: number }} [opts] `huge` = 量级阈值（默认 5e4，与 `_accumPass` 一致）
@@ -1570,12 +1640,13 @@ export class Engine {
     };
     if (!rt || rt.float === false) return out;   // 8bit 目标存不下 NaN，无需扫
     const g = this.gl.ctx;
+    out.w = rt.w; out.h = rt.h; out.pixels = rt.w * rt.h;
+    if (hugeAt === 5e4 && rt instanceof RT && this._finiteRGB(rt)) return out;
     const n = rt.w * rt.h * 4;
     if (!this._scanBuf || this._scanBuf.length < n) this._scanBuf = new Float32Array(n);
     const buf = this._scanBuf;
     g.bindFramebuffer(g.FRAMEBUFFER, rt.fbo);
     g.readPixels(0, 0, rt.w, rt.h, g.RGBA, g.FLOAT, buf);
-    out.w = rt.w; out.h = rt.h; out.pixels = rt.w * rt.h;
     for (let p = 0; p < out.pixels; p++) {
       const i = p * 4;
       let kind = '';
@@ -1602,8 +1673,7 @@ export class Engine {
    * 扫**这一帧刚刚合成出来**的那张浮点 RT（出片路径用，`docs/status/BACKLOG.md` 1-4）。
    *
    * 与 `probeNonFinite(t)` 的唯一区别是**不额外渲一帧**：直接读当前帧的合成结果。
-   * 代价因此只剩「整屏 4 通道浮点回读 + 一次 JS 扫描」—— 1080p 约 8 MB 回读，
-   * 不重跑场景。出片时由 `render(t, { scanNf: true })` 每 N 帧调一次。
+   * GPU 逐像素预检，异常时才读回整张浮点图。出片时由 `render(t, { scanNf: true })` 每 N 帧调一次。
    *
    * ⚠ **多子帧时扫的是第一个子帧**（`offsets[0]` 那一张），不是恰好 t 的那一张：
    *   合成用的池化 RT 会被下一个子帧当场覆盖，所以只能在它刚渲出来时读（`sub` 记 0）。
@@ -1650,6 +1720,7 @@ export class Engine {
     this.mixRT.dispose(); this.avgRT.dispose(); this.sumRT.dispose();
     this.newRT.dispose(); this.errRT.dispose(); this.outRT.dispose();
     this.xformRT.dispose();
+    this._scanRT?.dispose();
     // 段间引用（renderShotAt）惰性建的那张 —— 用过引用渲染的片子不补这条就漏一张 16MB 的 RT
     this.refRT?.dispose();
     this.hudRT?.dispose();

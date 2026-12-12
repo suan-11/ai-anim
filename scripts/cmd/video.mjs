@@ -10,7 +10,7 @@ import { flag, opt, rest } from "../lib/cli/args.mjs";
 import { analyzeTaskAudio, resolveAudioTracks } from "../lib/cli/audio.mjs";
 import { collectRenderErrors, decideGateFailure, failOnRenderErrors, gateFailureLines, knownCauseHeadline, reportErrors } from "../lib/cli/gates.mjs";
 import { log, warn } from "../lib/cli/log.mjs";
-import { audioMuxArgs, checkFfmpeg, checkTimestamps, checkVideoFile, ffmpegCmd, pickVideoEncoder, runFfmpeg, signedExitCode } from "../lib/cli/media.mjs";
+import { audioMuxArgs, checkFfmpeg, checkTimestamps, checkVideoFile, ffmpegCmd, pickVideoEncoder, warmVideoEncoder, runFfmpeg, signedExitCode } from "../lib/cli/media.mjs";
 import { ROOT, dirStats, mb, pickTask, taskOut } from "../lib/cli/paths.mjs";
 import { children, closeSession, getSession, lockRenderTask, openSession } from "../lib/cli/session.mjs";
 import { changedSources, engineAtoms, segmentManifest, sourceMtimes } from "../lib/cli/sources.mjs";
@@ -31,22 +31,9 @@ const FRAME_HEADER = 12;
 /**
  * `--scan-nf` 的默认值：**出片时每 N 帧扫一次浮点缓冲里的 NaN / ±Inf**（BACKLOG 1-4）。
  *
- * 30 这个数是**实测定的**（1080p / demo / 本机核显，2026-10-10）：
- *   · 一次扫描的代价 = **40ms**，与这一帧有几个子帧无关（整屏 8MB 浮点回读 + JS 扫 2M 像素）：
- *       samples=1：91.3 → 130.8 ms/帧（每帧都扫）；8 子帧：313 → 353 ms/帧（每帧都扫）
- *   · 每 30 帧扫一次 ⇒ 平均 +1.3ms/帧。实测同一段 90 帧：28.2s → 28.3s（**+0.35%**）
- *   · demo 整片 999 帧 / 14.3 分钟 ⇒ 34 次扫描 = 1.4s（+0.16%）
- * 远低于「代价可观（>5%）」，所以**默认开着**：这一类事故以前只有 `check` 才发现得了，
- * 而成片路径一旦写坏就是整段白/黑（实测夹具：NaN 段 `check` 报 3,110,400 像素）。
- * 想让出片完全不受影响就 `--scan-nf 0`；想扫得更密就 `--scan-nf 1`（≈ +44% 帧时间，只适合短片段）。
- *
- * ⚠ 代价随**像素数**线性涨 —— **2026-10-16 实测了 4K**（BACKLOG 头部 ⑧；夹具
- *   `tasks/_style-sampler`、`shot --from 0 --to 2 --samples 1`、120 帧、同一台机器）：
- *     · 1080p：`--scan-nf 0` 12.1 fps（82.6 ms/帧）→ `--scan-nf 1` 8.3 fps（120.5 ms/帧）⇒ 一次 **+38ms**
- *     · 4K（`--scale 2`）：3.6 fps（279 ms/帧）→ 2.3 fps（431 ms/帧）⇒ 一次 **+152ms**
- *     · 比值 **4.0×**（与像素数 ×4 一致）。摊到默认档（每 30 帧一次）：4K **+5.1ms/帧 = +1.8%**
- *   ⇒ 默认开着在 4K 下依然划算；`--scan-nf 1` 在 4K 是 **+55%**，只适合几秒的片段。
- *   极高帧率/极廉价场景下占比会更高，那时用 `--scan-nf 0` 关掉或加大 N。全文见 `docs/reference/PERF.md` §7.1。
+ * 保留每 30 帧一次的频率和首帧检查。默认阈值下 GPU 逐像素预检，异常时仍由 JS 逐项计数和定位。
+ * 1080p 正常帧读取 129,600 字节标记图，异常时再读 33,177,600 字节浮点图。
+ * 用 --scan-nf 1 可逐帧诊断。旧版全图读回开销见 docs/pending/reference/PERF.md §7.1，现有实测见 docs/staging/reference/PERF.md §12。
  */
 const DEFAULT_SCAN_NF = 30;
 
@@ -92,7 +79,7 @@ async function measureSpeed({ info, from, to, fps, samples, shutter, n = 10 }) {
  *
  * C-1：改成**按档预估**。老版本只测「这次手上的参数」，而用户真正要回答的问题
  * 是两档各自的价钱 —— 草稿档（`--draft`：绝对 scale 0.5 + samples 1）与
- * 成片档（任务 scale + samples auto），两者差 8–24×（docs/reference/PERF.md A1）：
+ * 成片档（任务 scale + samples auto），两者差 8–24×（docs/pending/reference/PERF.md A1）：
  * 只看成片档会被分钟数吓住、只看草稿档会被速度骗到。现在一次 dry-run 两档都测
  * （缺的档另起一个短会话，`--scale` 沿用档位定义），两行分钟数都给。
  * 非标准参数（比如 `--samples 8`）不属于任何一档时，补一行「本次参数」。
@@ -606,8 +593,11 @@ async function renderVideo(task, short) {
   const scale = draft ? (Number(opt('scale', '0')) || 0.5) : (Number(opt('scale', '0')) || undefined);
 
   const segStart = Date.now();
+  // 与浏览器初始化并行检查编码器。NVENC 等页面报告物理尺寸后再实编一帧。
+  const encoderReady = !flag('dry-run') && warmVideoEncoder(opt('vcodec', process.env.ANIM_VCODEC || 'libx264'));
   await openSession({ task, scale, only: opt('only', undefined), lockHeld: true, prepareAudio });
   try {
+    await encoderReady;
     const info = getSession().info;
     if (prepareAudio && JSON.stringify(info.audioConfig) !== JSON.stringify(audioConfig)) {
       abortVideo('变体音轨配置在加载期间发生变化，未开始渲染。');
@@ -830,6 +820,7 @@ async function renderVideo(task, short) {
       log(`  ── 分段计时（--breakdown，B0）──`);
       log(`  页面 render   avg ${f1(b.page.renderAvg)}ms  p50 ${f1(b.page.renderP50)}  p95 ${f1(b.page.renderP95)}  (${b.page.n} 帧)`);
       log(`  页面 readNV12 avg ${f1(b.page.readbackAvg)}ms  p95 ${f1(b.page.readbackP95)}`);
+      log(`  首帧 ${b.node.firstFrameMs}ms  首末帧间隔 ${b.node.receiveSpanMs}ms  收尾 ${b.node.tailMs}ms`);
       log(`  Node 收帧间隔 avg ${f1(b.node.recvGapAvg)}ms  p95 ${f1(b.node.recvGapP95)}`);
       log(`  ffmpeg 背压   总 ${f1(b.node.ffBlockedTotalMs)}ms  占整段 ${f1(b.node.ffBlockedPct)}%`);
       const renderShare = b.wallMs ? 100 * (b.page.renderAvg * b.frames) / b.wallMs : 0;
@@ -872,7 +863,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
     '-y', '-loglevel', 'error',
     // 页面推来的是 **NV12**（GPU 上已经做完 linear→sRGB→BT.709 limited 的 4:2:0，见
     // src/core/gl.js 的 `readNV12`）—— 每帧 3.11MB 而不是 RGBA 的 8.3MB，
-    // 传输（Chrome→Node 的 ws 上限 ~110MB/s）从 ~73ms/帧降到 ~28ms/帧（docs/reference/PERF.md §5.3–§5.4）。
+    // 传输（Chrome→Node 的 ws 上限 ~110MB/s）从 ~73ms/帧降到 ~28ms/帧（docs/pending/reference/PERF.md §5.3–§5.4）。
     '-f', 'rawvideo', '-pix_fmt', 'nv12', '-s', `${pw}x${ph}`, '-r', String(fps), '-i', 'pipe:0',
   ];
   if (withAudio) args.push('-ss', String(audioFrom), '-i', audioFile);
@@ -893,7 +884,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
   //   最常见的发行包）**没有 libx264**，硬写默认值的结果是 ffmpeg 打一行
   //   `Unrecognized option 'x264-params'` 就退出，而 CLI 在那儿等帧（2026-10-25 实测挂 20 分钟）。
   //   `ANIM_VCODEC` 给"这台机器固定用某个编码器"留了个口子，优先级低于 `--vcodec`。
-  const vcodec = pickVideoEncoder(opt('vcodec', process.env.ANIM_VCODEC || 'libx264'));
+  const vcodec = pickVideoEncoder(opt('vcodec', process.env.ANIM_VCODEC || 'libx264'), `${pw}x${ph}`);
   const isNvenc = vcodec.endsWith('_nvenc');
   args.push('-c:v', vcodec, '-pix_fmt', 'yuv420p');
   if (vcodec.startsWith('libx264')) {
@@ -1060,7 +1051,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
   let maxBlockedMs = 0;
   // B0 分段计时（--breakdown，只测量）：Node 侧记「收帧间隔」与「ffmpeg 背压总时长」。
   let bdFfBlockedTotal = 0;
-  let bdLastRecv = 0;
+  let bdFirstRecv = 0, bdLastRecv = 0;
   const bdGaps = [];
   const bump = (why) => { lastProgressAt = Date.now(); progressWhy = why; };
 
@@ -1138,7 +1129,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
     log(`  · 非有限值扫描：每 ${scanNf} 帧 1 帧（--scan-nf 0 关掉；--nf-stop 扫到就停）`);
   }
 
-  // 页面每帧：帧头 4 字节 = 子帧数，其后是 RGBA。收满或断连就结束。
+  // 页面每帧：12 字节帧头 + NV12。收满或断连就结束。
   wss.on('connection', (ws) => {
     client = ws;
     everConnected = true;
@@ -1192,23 +1183,25 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
        * 这些帧**不计数也不写**：产物本来就要删掉，计进去只会让人以为"帧数是齐的"。
        */
       if (finished || stdinClosed) return;
-      if (breakdown) { const now = Date.now(); if (bdLastRecv) bdGaps.push(now - bdLastRecv); bdLastRecv = now; }
+      if (breakdown) {
+        const now = Date.now();
+        if (bdLastRecv) bdGaps.push(now - bdLastRecv);
+        else bdFirstRecv = now;
+        bdLastRecv = now;
+      }
       frames++;
       consecErrFrames = 0;
       bump(`收到第 ${frames} 帧`);
       stallWatch.onFrame(frames, total, Date.now());
       try {
-        // msg 可能是 Buffer 也可能是裸 ArrayBuffer，统一成 ArrayBuffer 再取帧头
-        const ab = msg instanceof ArrayBuffer
-          ? msg
-          : msg.buffer.slice(msg.byteOffset, msg.byteOffset + msg.byteLength);
+        // ws 默认交付 Buffer。保留原始视图的偏移，直接把载荷交给 stdin，避免复制整帧。
+        const frame = Buffer.isBuffer(msg) ? msg : Buffer.from(msg);
         // ⚠ 帧头 12 字节：0 = 子帧数，4/8 = 这一帧的 post.shake（**物理像素**，见 post.js）。
         //   长度在 src/app.js 的 stream().step() 里写，两边必须一起改（搜 FRAME_HEADER）。
-        const n = new DataView(ab).getFloat32(0, true);
+        const n = frame.readFloatLE(0);
         samplesHist.set(n, (samplesHist.get(n) ?? 0) + 1);
-        const dv0 = new DataView(ab);
-        shakeSeq.push({ dx: dv0.getFloat32(4, true), dy: dv0.getFloat32(8, true) });
-        const payload = Buffer.from(ab, FRAME_HEADER);
+        shakeSeq.push({ dx: frame.readFloatLE(4), dy: frame.readFloatLE(8) });
+        const payload = frame.subarray(FRAME_HEADER);
         if (rawFile && frames <= rawLimit) rawChunks.push(Buffer.from(payload));
         // write() 返回 false = 内核缓冲已满：记住状态，drain 之后再把 ack 放出去
         if (!ff.stdin.write(payload)) {
@@ -1418,7 +1411,12 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
       bd = {
         frames, wallMs: wall,
         page: { renderAvg: avg(renders), renderP50: q(renders, 0.5), renderP95: q(renders, 0.95), readbackAvg: avg(readbacks), readbackP95: q(readbacks, 0.95), n: renders.length },
-        node: { recvGapAvg: avg(bdGaps), recvGapP95: q(bdGaps, 0.95), ffBlockedTotalMs: bdFfBlockedTotal, ffBlockedPct: wall ? 100 * bdFfBlockedTotal / wall : 0 },
+        node: {
+          firstFrameMs: bdFirstRecv ? bdFirstRecv - t0 : 0, receiveSpanMs: bdLastRecv - bdFirstRecv,
+          tailMs: t0 + wall - (bdLastRecv || t0),
+          recvGapAvg: avg(bdGaps), recvGapP95: q(bdGaps, 0.95),
+          ffBlockedTotalMs: bdFfBlockedTotal, ffBlockedPct: wall ? 100 * bdFfBlockedTotal / wall : 0,
+        },
       };
     } catch { bd = null; }
   }

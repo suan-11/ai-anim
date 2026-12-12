@@ -31,12 +31,29 @@ function walkTaskSources(dir, out) {
   return out;
 }
 
+// 只在一次签名内共享读数。每次重查都新建，避免漏掉临时新增的依赖或替换文件。
+export function dependencyReader() {
+  const sources = new Map(), resolved = new Map();
+  return {
+    read(file) {
+      if (!sources.has(file)) sources.set(file, readFileSync(file, 'utf8'));
+      return sources.get(file);
+    },
+    resolve(file, spec) {
+      if (!spec.startsWith('.')) return resolveSpecifier(file, spec);
+      const key = path.resolve(path.dirname(file), spec);
+      if (!resolved.has(key)) resolved.set(key, resolveSpecifier(file, spec));
+      return resolved.get(key);
+    },
+  };
+}
+
 /**
  * @param {string} root Repository root.
  * @param {string} task Task directory name (not an absolute path).
  * @returns {string[]} Sorted, unique repository-relative paths using `/` separators.
  */
-export function taskLocalDeps(root, task) {
+export function taskLocalDeps(root, task, reader = dependencyReader()) {
   const repoRoot = path.resolve(root);
   const tasksRoot = path.resolve(repoRoot, 'tasks');
   const taskDir = path.resolve(tasksRoot, task);
@@ -51,10 +68,10 @@ export function taskLocalDeps(root, task) {
     seen.add(file); // Also breaks cycles among task-local/shared modules.
 
     let source = '';
-    try { source = readFileSync(file, 'utf8'); } catch { continue; }
+    try { source = reader.read(file); } catch { continue; }
     for (const spec of parseImports(source).paths) {
       if (!spec.startsWith('./') && !spec.startsWith('../')) continue;
-      const resolved = resolveSpecifier(file, spec);
+      const resolved = reader.resolve(file, spec);
       if (!resolved || !SOURCE_EXT.test(resolved)) continue;
       const dep = path.resolve(resolved);
       if (isWithin(tasksRoot, dep) && !isWithin(taskDir, dep)) {

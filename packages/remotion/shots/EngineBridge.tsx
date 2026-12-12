@@ -9,7 +9,7 @@
  * 生命周期（对照 src/core/engine.js）：
  *   · 初始化：组件挂载时建离屏 canvas → new Engine() → engine.load(spec)（async，
  *     含 shader 编译 / 场景 setup / 字体加载），用 delayRender 挡住截帧直到就绪；
- *   · 每帧：engine.render(t, { samples: 1 }) → readPixels()（线性→sRGB）→ 画进可见 canvas；
+ *   · 每帧：渲染到 outRT，再用与 readPixels 相同的 sRGB 表画进可见 canvas；
  *   · 卸载：engine.dispose() + loseContext，避免 WebGL 上下文泄漏（Chrome 16 个上限）。
  *
  * 确定性：render(t) 是 t 的纯函数（AGENTS §0），samples=1 无子帧平均，
@@ -223,22 +223,15 @@ export const EngineBridge: React.FC<EngineBridgeProps> = ({
     if (!current || !engine || !cv || current.lease.released) return;
     const t = frame / fps;
     const prevErrors = engine.renderErrors?.length ?? 0;
-    engine.render(t, { samples, shutter, seeked: true, preview: false });
+    engine.render(t, { samples, shutter, seeked: true, preview: false, toScreen: false });
     if ((engine.renderErrors?.length ?? 0) > prevErrors) {
       const e = engine.renderErrors[engine.renderErrors.length - 1];
       cancelRender(new Error(`[EngineBridge] render error @t=${t.toFixed(3)}s (${e.id ?? 'scene'}): ${e.message}`));
       return;
     }
-    const buf = engine.readPixels(); // Uint8Array RGBA，行序自下而上，已 sRGB 编码
     const ctx = cv.getContext('2d');
-    if (!ctx) return;
-    const img = ctx.createImageData(width, height);
-    const row = width * 4;
-    for (let y = 0; y < height; y++) {
-      const src = (height - 1 - y) * row;
-      img.data.set(buf.subarray(src, src + row), y * row);
-    }
-    ctx.putImageData(img, 0, 0);
+    if (!ctx) return cancelRender(new Error('EngineBridge 无法创建可见画布'));
+    engine.gl.drawDisplayFrame(engine.outRT, ctx);
     current.settle?.();
   }, [frame, fps, width, height, samples, shutter, current]);
 

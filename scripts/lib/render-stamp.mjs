@@ -142,9 +142,9 @@ export function engineSig(root, hashFile = fileHash) {
  * @param {string} root
  * @param {string} task
  */
-export function taskSig(root, task, hashFile = fileHash) {
+export function taskSig(root, task, hashFile = fileHash, localDeps = taskLocalDeps(root, task)) {
   const files = walk(path.join(root, 'tasks', task), SOURCE_EXT);
-  for (const rel of taskLocalDeps(root, task)) {
+  for (const rel of localDeps) {
     const abs = path.join(root, ...rel.split('/'));
     if (!files.includes(abs)) files.push(abs);
   }

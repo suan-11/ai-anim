@@ -88,36 +88,25 @@ export function walkSources(dir, accept = SOURCE_EXT, out = []) {
  */
 export function stripComments(src) {
   const text = String(src ?? '');
-  let out = '';
-  let i = 0;
-  while (i < text.length) {
-    const c = text[i];
-    const n = text[i + 1];
-    if (c === '/' && n === '/') {
-      const end = text.indexOf('\n', i);
-      i = end < 0 ? text.length : end;
-      continue;
-    }
-    if (c === '/' && n === '*') {
-      const end = text.indexOf('*/', i + 2);
-      i = end < 0 ? text.length : end + 2;
-      continue;
-    }
-    if (c === "'" || c === '"' || c === '`') {
-      out += c;
-      i++;
+  // 只在注释边界拷贝完整区间，避免对大型场景和 GLSL 字符串逐字符拼接。
+  let out = '', start = 0;
+  for (let i = 0; i < text.length;) {
+    const c = text[i++];
+    if (c === '/' && (text[i] === '/' || text[i] === '*')) {
+      out += text.slice(start, i - 1);
+      const marker = text[i] === '/' ? '\n' : '*/';
+      const end = text.indexOf(marker, i + 1);
+      if (end < 0) return out;
+      start = i = end + (marker === '*/' ? 2 : 0);
+    } else if (c === "'" || c === '"' || c === '`') {
       while (i < text.length) {
-        if (text[i] === '\\') { out += text[i]; i++; if (i < text.length) { out += text[i]; i++; } continue; }
-        out += text[i];
-        if (text[i] === c) { i++; break; }
-        i++;
+        const ch = text[i++];
+        if (ch === '\\') i++;
+        else if (ch === c) break;
       }
-      continue;
     }
-    out += c;
-    i++;
   }
-  return out;
+  return out + text.slice(start);
 }
 
 /**
