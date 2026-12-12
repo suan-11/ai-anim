@@ -103,7 +103,22 @@ legacy 的 `--only a,b` 把选中段整体平移到时间轴开头，保留它�
 | `--keep-raw 文件` | 不保存 | 额外保留 NV12，供编码对照 |
 | `--parallel N` | 不启用 | 多浏览器并行渲染；与 segments/only/idle/force/keep-raw 等有互斥限制，冲突会报错 |
 
-编码参数包括 `--crf`、`--preset`、`--vcodec`、`--x264`、`--cq` 等，随编码器与是否带音轨分支解析；不应把某一编码器的参数原样用于其他编码器。Remotion 当前只接受 libx264。工具路径可由 `ANIM_FFMPEG / ANIM_FFPROBE` 指定；legacy 浏览器通道默认 chrome，可用 `ANIM_CHANNEL` 覆盖。
+看门狗只在四类进展都停止时累计空闲：收到新帧、页面 sent 增加、ffmpeg 输入排水、输出文件增长，任一项继续就续期。达到 idle 后检查状态，直到 `1.5*idle` 仍无进展才终止；默认 idle=300 秒时，终止判定门限为 450 秒，检查周期和状态查询还可能增加等待时间。
+
+### 编码参数
+
+下表为 legacy video/shot 在选中 libx264 时的代码默认值，按实际是否封装音轨区分；shot 始终走无音轨档，video 使用 noaudio 或没有可用音轨时也走该档。
+
+| 参数 | 封装音轨 | 不封装音轨 |
+|---|---|---|
+| `--crf` | 16 | 20 |
+| `--preset` | slow | veryfast |
+| `--x264` | aq-mode=3 | aq-mode=3 |
+| 固定 tune | grain | grain |
+
+默认请求 libx264，可由 `ANIM_VCODEC` 覆盖，再由 `--vcodec` 覆盖；不可用时会探测可用的兜底编码器。编码参数还包括 `--cq`、`--bitrate` 等，随编码器分支解析，不应把 libx264 的 crf/preset 原样用于其他编码器。带音轨的 legacy 输出使用 AAC 320k，并配对 `apad` 与 `shortest`，使音轨补静音或截断到视频末尾。
+
+Remotion 当前只接受 libx264；crf 默认为正式 video 16、shot 或 draft 20，不按是否有音轨分档。工具路径可由 `ANIM_FFMPEG / ANIM_FFPROBE` 指定；legacy 浏览器通道默认 chrome，可用 `ANIM_CHANNEL` 覆盖。
 
 渲染期间遵守 [AGENTS.md](../../AGENTS.md) §7 的文件写入纪律，避免源码变更、页面重载或不同版本帧混入同一产物。
 
@@ -120,11 +135,15 @@ legacy 的 `--only a,b` 把选中段整体平移到时间轴开头，保留它�
 | `determinism <task>` | 顺向、反向与独立 seek 是否一致，legacy | `--from`、`--frames` |
 | `audit <task>` | 交叠场景整帧覆盖，legacy | `--debug` |
 | `probe-alpha <task>` | 文字 alpha 与旁白接线，legacy | 任务名 |
-| `shake <task>` | 位移幅度、逐帧变化与收尾，legacy | `--from`、`--to`、`--json` |
-| `perf <task>` | 渲染耗时与子帧分布，legacy | `--from`、`--to`、`--samples`、`--breakdown` |
+| `shake <task>` | 位移幅度、逐帧变化与收尾，legacy | `--from 0`、`--to 全片`、`--batch 240`、`--only`、`--json`；batch 最低夹到 30 帧 |
+| `perf <task>` | 渲染耗时与子帧分布，legacy | `--from 0`、`--to min(片长,from+5)`、`--samples 1`、`--shutter 0.5`、`--encode 8`、`--only`、`--breakdown`；encode 是估算中每帧附加的编码毫秒数 |
 | `gpu [task]` | GPU/WebGL 能力，legacy | `--headed` |
 | `dumppx <task>` | 裸 RGBA 帧，legacy | `--times`、`--out` |
-| `dumpframe <task>` / `dumpframes <task>` | 帧与引擎内部诊断，legacy | 单帧 `-t`，序列 `--from/--to` |
+| `dumpframe <task>` / `dumpframes <task>` | 帧与引擎内部诊断，legacy | 单帧 `-t`，序列 `--from/--to`；dumpframe 的 `--run-up` 先从头顺序渲染到目标时刻，用来与直接 seek 对照 |
+
+hashes 用 `--times 1,2.5` 指定时刻，或用 `--every 2` 每隔 2 秒取样；都不写时取片长的 0/25%/50%/75%。可用 `--only` 选段、`--file` 指定基线文件。`--save` 遇已有基线拒绝覆盖；`--force` 可重存但会跳过原基线比对，应优先使用 `--accept --note "原因"`。accept 没有显式指定 times/every 时沿用原基线的采样时刻。
+
+legacy hashes 按 `samples:1` 比对，画面一致的判定为 **`over16 === 0 && mean < 0.002`**：over16 为 RGBA 字节通道差大于 16 的比例，mean 是 0..255 字节差的算术平均值，未归一化。max 只作读数，不单独决定通过。baseline 不一致时退出码为 1，并写 `out/<task>/hashes-diff.png` 前后对比图；accept 会保留变更原因并更新基线。判据来自 [hashes.mjs](../../scripts/cmd/hashes.mjs)。
 
 verify 的 from 是“视频文件第一帧在任务时间轴上的起点”，验截段须同时传 file。legacy verify 的 samples 默认 1，Remotion 按登记任务确定；如视频使用其他采样档，应显式匹配。
 
@@ -152,7 +171,7 @@ qa 的 warn 默认只报告，strict 才使 warn 影响退出码；显式规格�
 | `note <task>` | 添加、查看、解决评论，见下节 |
 | `clean <task>` | 清理中间产物；dry-run 仅列清单，all 扩大删除范围 |
 
-更广的制作辅助入口以 help 和 [命令分发表](../../scripts/anim.mjs) 为准；本文不复制各专题的制作流程与全部派生开关。
+更广的制作辅助入口以 help 和 [命令分发表](../../scripts/anim.mjs) 为准；本文不复制各专题的制作流程与全部派生开关。video/shot 缺分析数据时的自动预分析条件与产物规则见 [音频规格：分析产物与加载](../specs/audio.md#分析产物与加载)。
 
 ## 评论文件
 
@@ -161,6 +180,8 @@ node scripts/anim.mjs note demo "这里标注太小" --at 12.5
 node scripts/anim.mjs note demo --list --json
 node scripts/anim.mjs note demo --resolve n1
 ```
+
+正文也可写成 `note <task> --text "这里标注太小" --at 12.5`。`--list --json` 返回 exists 字段，区分“评论文件尚未创建”和“文件存在但零评论”；普通列表输出也会说明文件未建。
 
 评论落在 `out/<task>/NOTES.json`，不需要渲染。规范信封为 `{schema:'anim.notes/1',task,notes:[...]}`，条目字段如下：
 
@@ -172,7 +193,7 @@ node scripts/anim.mjs note demo --resolve n1
 | `createdAt` / `resolvedAt` | UTC ISO 时间或 null |
 | `resolved` | 是否已解决；重复解决保持原解决时间 |
 
-读取支持规范信封与裸数组；写回规范信封。空文件、损坏 JSON、无正文条目会报错，不覆盖坏文件。可修复的缺失/重复 id 与非法 at 会在 warnings 里说明；未知字段保留，但不保证它们具备业务含义。
+读取支持规范信封与裸数组；写回规范信封。空文件、损坏 JSON、无正文条目会报错，不覆盖坏文件。可修复的缺失/重复 id 与非法 at 会在 warnings 里说明；修复前先保留文件中已有的显式 id，再为缺失或重复项分配最小空闲编号，避免自动补号挤掉别人已引用的 id。未知字段保留，但不保证它们具备业务含义。
 
 clean 即使带 all 也保留评论。输出目录中的评论不能只依赖中间产物留存策略，需要长期保存时另行备份。
 
@@ -184,19 +205,27 @@ CLI 通过 [app.js](../../src/app.js) 暴露的 `window.__anim` 访问引擎，R
 |---|---|
 | `ready`、`status()` | 就绪 Promise；booting/ready/error 状态 |
 | `info()` | 尺寸、倍率、fps、时长、时间线、装载错误、警告与渲染信息 |
-| `frame(t,opts)` | 渲染并显示；返回 samples/errors 与采样结论，不返回像素 |
-| `still(t,opts)` / `png()` | 渲染后 PNG 包装对象 / 当前帧 PNG dataURL |
+| `frame(t,opts)` | 渲染并显示；返回 `{samples,errors,reason,maxSamples,cappedBy}`，不返回像素 |
+| `still(t,opts)` / `png()` | `{png,samples,errors,reason}` / 当前帧 PNG dataURL |
 | `pixels(t,opts)` | 显示空间 RGBA 字节，自下而上；不传 t 时读当前帧 |
 | `framePixels(t,opts)` | `{pixels,bytes}`，pixels 为同一 RGBA 的 base64 |
-| `stats(t,opts)` | 显示空间平均亮度、最大值、暗/过曝/三通道裁白比例 |
+| `stats(t,opts)` | `{mean,max,darkRatio,blownRatio,clippedRatio,pixels}`；不传 t 时统计当前帧 |
 | `nonFinite(t)` | 浮点缓冲中的 NaN/Inf 诊断 |
 | `stream({from,to,fps,ws,...})` | 逐帧推流，返回 total/ws |
 | `worldAudit()` | 交叠段背景覆盖审计 |
 | `renderErrors()` / `takeRenderErrors()` | 读取场景异常 / 读取并清空 |
-| `hash()`、`diffTo()`、`diffToB64()`、`hashTimes()`、`diff()`、`probe()` | 指纹、像素差与顺序诊断 |
+| `hash(t,opts={})` | `{hash,bytes,samples}`；传入 `{pixels:true}` 时另带显示空间 RGBA 的 base64，可作为下列差分接口的参考帧 |
+| `diffTo(prev,t,opts={})` | prev 为参考 RGBA 数组或 Uint8Array；与 t 时刻重渲结果逐通道比较，返回 max/mean/over8/over16/over32/bytes |
+| `diffToB64(b64,t,opts={})` | 与 diffTo 相同，但参考 RGBA 通过 base64 字符串传入 |
+| `hashTimes(t,n=4)` | 同一时刻连续以 samples:1 求值，返回哈希字符串数组，用于比较首次求值与后续求值 |
+| `diff(t1,t2,opts={})` | 比较两个时刻的 RGBA，返回 max/mean/over8/over32；其 samples 字段实际为参与比较的字节数 |
+| `probe(times)` | 按指定顺序以 samples:1 求值，返回 `{t,hash,mean,max,n}[]`；hash 是稀疏像素指纹 |
+| `debug(t)` | 返回 clock、t 时刻活跃段 id、duration、timeline、errors、lastSamples 与 stream 状态；只读状态，不触发求值 |
 | `lastSamples` / `lastErrors` | 最近一帧采样数与误差 |
 
-frame 默认 samples=1、shutter=0.5。RGBA 回读已经显示编码，翻行与 PNG 编码由各接口分别处理。NV12 编码与线性回读边界见 [渲染管线](../specs/rendering-pipeline.md#线性光与输出编码)。
+stats 的亮度为显示空间 Rec.709 加权 RGB 除以 255；darkRatio 统计亮度小于 0.02 的像素，blownRatio 统计亮度大于 0.99 的像素，clippedRatio 统计 RGB 三通道都不小于 253 的像素，pixels 为像素总数。差分接口的 max/mean 使用 0..255 的逐通道字节差；overN 为差大于 N 的字节通道占比。
+
+严格比较哈希时固定 samples:1；使用自适应采样时，采样数的变化也可能改变指纹。frame 默认 samples=1、shutter=0.5。RGBA 回读已经显示编码，翻行与 PNG 编码由各接口分别处理。NV12 编码与线性回读边界见 [渲染管线](../specs/rendering-pipeline.md#线性光与输出编码)。
 
 stream 二进制消息由 12 字节帧头（三个 float32：samples、shake.dx、shake.dy）与 NV12 载荷构成。NV12 为全尺寸 Y 平面及半尺寸交错 UV。诊断文本消息不计为帧。页面和 CLI 用 ack 实现背压；写编码器阻塞时停止 ack，排水后恢复。修改载荷须同步核对页面和视频命令的解析。
 
@@ -212,7 +241,7 @@ stream 二进制消息由 12 字节帧头（三个 float32：samples、shake.dx�
 | `hud=0` | 关闭 HUD |
 | `only` | 选择段，时间语义同上 |
 
-预览键位：空格播放/暂停，左右键 ±1 秒、Shift 加至 ±5 秒，逗号/句号 ±1 帧，方括号跳段，Home/End 到首尾，h 切换 HUD。交互运动预览使用单子帧；检查运动模糊需要对应采样档的图或短片。
+预览键位：空格播放/暂停，左右键 ±1 秒、Shift 加至 ±5 秒，逗号/句号 ±1 帧，方括号跳段，Home/End 到首尾，h 切换 HUD。交互预览通过 requestAnimationFrame 的墙钟差推进 clock；播放时若音频 currentTime 与 clock 相差超过 0.06 秒，就将音频时间校正到 clock。场景求值仍使用传入的时间，不能在 render 中读取墙钟。交互运动预览使用单子帧；检查运动模糊需要对应采样档的图或短片。
 
 任务配置、目录和任务字体归 [场景与时间线](../specs/scene-and-timeline.md)，不在命令参考中重复定义；字体加载方式以 [app.js](../../src/app.js) 的 `loadTaskFonts()` 为核实入口。
 

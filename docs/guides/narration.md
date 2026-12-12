@@ -54,7 +54,7 @@ node scripts/anim.mjs say demo --bpm 100
 
 `--dry-run` 仍会调用 TTS 或复用缓存、写逐句音频并测量时长；它省去的是时长表、旁白表、词锚诊断文件与整条旁白轨的写出。不要把它当成无写入预览。
 
-读完打印的时长表再继续：叠句就缩短文案或后移 `cue`；超过放慢上限就调整文案与内部安排；拍长来源错误就修正音乐分析或明确给 `--bpm`。没有这些警告也不代表尾部画面已静止，留白语义见[TAIL 契约](../specs/narration.md#slotstretch-与-tail-的计算)。
+读完打印的时长表再继续：叠句就缩短文案或后移 `cue`；超过放慢上限就调整文案与内部安排；拍长来源错误就修正音乐分析或明确给 `--bpm`。`say` 正常写出后的说话占比按发声句长之和除以总时长计算，超过代码提示阈值 `80%` 时会提醒加留白或砍内容；这是内容密度提示，不是所有片子的统一验收标准。`mix` 也打印占比，但其分子按摆入的完整逐句音频长度累计，可能包含文件尾部静音，不能将两者视为同一测量。没有这些警告也不代表尾部画面已静止，留白语义见[TAIL 契约](../specs/narration.md#slotstretch-与-tail-的计算)。
 
 常用覆盖方式：
 
@@ -76,6 +76,8 @@ node scripts/anim.mjs say demo --tts "python tools/tts-edge.py" --bpm 100
 ```
 
 驱动需接受 `--voice`、`--rate`、`--text`、`--write-media`；可选的 `--write-words` 输出 JSON 词表 `[{ w, start, end }]`，时间相对单句音频。仅支持音频的驱动可以继续使用，但词表会降为明确标记的近似切分，词锚随之降级。
+
+PATH 上的 `edge-tts` 7.x 裸 CLI 的 `--write-subtitles` 默认输出 `SentenceBoundary`，属于整句字幕，不能当作真词级时间戳；它也不支持本流程的 `--write-words`，因此会触发降级。仓库驱动显式使用 `edge_tts` 的 `WordBoundary` 生成词表。需要词锚时先确认日志得到真词表，而不是只确认音频合成成功。
 
 ## 3. 将生成结果接到任务
 
@@ -132,6 +134,22 @@ const t = ctx.f.lt / (ctx.params?.stretch ?? 1);
 
 字幕交给 `captions: true`，画面只放标注。需要按旁白句驱动其他逻辑时，使用 `ctx.narration.at(ctx.f.t)`；词级显示与句查询共享这张表，具体接口见[旁白规格](../specs/narration.md#运行时旁白表)。
 
+需要逐词显示时，在场景 `render(ctx)` 中直接消费词表；下面使用示例坐标与颜色，实际位置应避开自动字幕带：
+
+```js
+const { f, text, type } = ctx;
+const line = ctx.narration.at(f.t) ?? ctx.narration.recent(f.t, 1.2);
+text.clear();
+if (line?.words) {
+  type.karaoke(line.text, line.words, 200, 800, f.t, {
+    size: 84, base: '#9e9991', sung: '#ffffff',
+  });
+}
+text.upload();
+```
+
+词表与传入时间都使用整片时钟，不能把这里的 `f.t` 换成段内 `f.lt`。`recent()` 让刚结束的句子短暂保留；完整选项、词表拼接要求及不匹配警告行为见[绘图参考](../reference/drawing-api.md#显影词级高亮与多行)。
+
 没有 TTS 时也可内联手写表，例如 `narration: { lines: [{ id: 'intro', text: '示例', start: 0, dur: 2 }] }`，并写 `cut(scene, { dur: { vo: 'intro', tail: 1 } })`；这只计算段长，段起点仍须自行与旁白绝对时间对齐。
 
 ## 4. 混音并显式选择响度处理
@@ -148,7 +166,7 @@ node scripts/anim.mjs mix demo --target -16
 
 `--music` 相对任务目录；未给时先取配置中的 `music`，再尝试 `mix` 或单轨配置，找不到则报错。不要把已有带旁白的混音当音乐床再次混入，最好显式保留独立音乐轨。音乐过短不会自动循环，过长则按时长表裁掉尾部。
 
-`--duck-depth` 使用负 dB，`--bed-gain` 当前 CLI 接受大于 `0` 且不超过 `1` 的增益。它们覆盖混音默认参数；当前不要依赖脚本导出的 `DUCK` 来改变混音，入口没有接入该字段。只试听或重出纯旁白可以使用：
+`--duck-depth` 使用负 dB，`--bed-gain` 当前 CLI 接受大于 `0` 且不超过 `1` 的增益。它们覆盖[默认闪避参数](../specs/narration.md#分析源与封装源分离)；当前不要依赖脚本导出的 `DUCK` 来改变混音，入口没有接入该字段。只试听或重出纯旁白可以使用：
 
 ```sh
 node scripts/anim.mjs mix demo --vo-only
@@ -218,8 +236,23 @@ import timing from './audio/en.timing.mjs';
 
 词表可能把标点并入词条，必须以实际 `w` 为准。重跑 `say` 后检查锚点解算及叠句日志，不能直接认为这个示例间隔一定合适。若日志报告近似词表或锚点降级，当前结果仍使用手写秒数，先修驱动或词表再指望改词自动跟随；完整亲和、数量和链式锚定约束见[词锚规格](../specs/narration.md#锚点形状与约束)。
 
+## 8. 验证入口
+
+修改旁白构建或接线后，按需要选择下面的验证入口；这些是维护工具，会生成夹具或音频，严格只读复查时不要运行：
+
+| 命令 | 验证什么与前置条件 |
+|---|---|
+| `node tools/test-say.mjs` | 用假驱动离线验证求解、缓存、失败补跑、词表与词锚、混音摆位；需要 ffmpeg / ffprobe，不需要联网或 GPU |
+| `node tools/test-karaoke.mjs` | 纯 JavaScript 验证词时间与字符区间的处理，不需要 GPU |
+| `node tools/test-pin-timing.mjs` | 验证钉住旧表的纯函数条件 |
+| `node tools/test-pin-timing-e2e.mjs` | 用假驱动验证改短句子时钉表、改长句子时局部重解；需要 ffmpeg / ffprobe，会暂时修改仓库内测试任务并在收尾恢复脚本与时间表 |
+| `node tools/test-mix-loudnorm.mjs` | 验证目标解析、响度处理分支与处理后实测；需要 ffmpeg 的 loudnorm 滤镜，退出码 `2` 表示环境不满足而跳过，不算通过 |
+| `node tools/probe-tts-edge.mjs` | 联网验证真实 TTS 和词表，需要可用驱动；推荐安装 `edge-tts` Python 包并使用仓库驱动。无法完成时会说明跳过或失败，不能代替离线求解验证 |
+
+离线测试和联网探针各自回答的问题不同：假驱动验证时间计算，真实驱动探针确认当前环境能否合成并得到真词表。
+
 ## 来源
 
-- [旧 NARRATION](../archives/extracted/spec/NARRATION.md)：§3–§4（脚本、合成、混音与场景接线），§5（测时后的检查），§6–§6.3（词锚），§7.2（显式响度命令），§8–§8.1（局部重解与命名表）。
+- [旧 NARRATION](../archives/extracted/spec/NARRATION.md)：§3–§4（脚本、合成、混音与场景接线），§5（测时后的检查），§6–§6.3（词锚），§7.2、§7.5（显式响度命令与验证入口），§8–§8.1（局部重解与命名表）。
 - 核实命令与构建：[`say` 入口](../../scripts/cmd/say.mjs)、[`say.mjs`](../../scripts/lib/say.mjs)、[`mix` 入口](../../scripts/cmd/mix.mjs)、[`mix.mjs`](../../scripts/lib/mix.mjs)、[`media.mjs`](../../scripts/lib/media.mjs)、[`narration-anchors.mjs`](../../scripts/lib/narration-anchors.mjs)。
 - 核实接线与时钟：[`tasks.js`](../../src/tasks.js)、[`timeline.js`](../../src/timeline.js)、[`narration.js`](../../src/core/narration.js)；操作契约对照 [`AGENTS.md`](../../AGENTS.md) §6.5。

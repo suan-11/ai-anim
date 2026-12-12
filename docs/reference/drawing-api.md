@@ -17,6 +17,28 @@
 
 这些对象应在 setup 阶段准备、每帧复用。场景绘图使用自己的 `ctx.text / ctx.type`，不能用引擎 HUD 的文字层，也不能跨 Canvas 共享 `TextKit`。
 
+## 调色板与工具函数
+
+`ctx.P` 来自 [palette.js](../../src/core/palette.js) 的调色板对象。取色与缩放接口如下；颜色空间和 Canvas 转换的统一约定见 [渲染管线](../specs/rendering-pipeline.md#线性光与输出编码)。
+
+| 入口 | 返回与约束 |
+|---|---|
+| `P[name]` | 名称对应的线性 RGB 数组，如 `P.signal` |
+| `P.css(name, alpha=1)` | 名称对应的 CSS 色字符串；例如 `P.css('signal', 0.6)`；名称不存在时抛错 |
+| `P.dim(name, k)` | 将该颜色各 RGB 分量乘 k，返回新数组；k 小于 1 变暗，大于 1 增亮，必须使用已有颜色名 |
+
+`ctx.util` 暴露 [util.js](../../src/core/util.js) 的全部导出，`ctx.rng` 是其中 rng 的便捷引用。以下按绘图任务索引，随机与帧号的使用约束见 [确定性契约](../specs/determinism.md)。
+
+| 任务 | 可用入口 |
+|---|---|
+| 夹取、插值与映射 | `clamp / sat / lerp / mix / invLerp / remap / smoothstep` |
+| 时间曲线与解析落位 | `prog / keys / ease / spring` |
+| 周期、往复与衰减脉冲 | `cycle / pingPong / pulse / hit / window01` |
+| 稳定随机与连续噪声 | `rng / rngArray / hash1/2/3 / noise1/2/3 / fbm1/2` |
+| 旋转、距离与沿折线路径 | `rot2 / dist2 / polylineLengths / pointAtLength` |
+| 程序化颜色与颜色运算 | `hsv / mixColor / scaleColor / hexToLinear / css / srgbToLinear / linearToSrgb` |
+| 帧号、栅格与读数格式 | `frameIdx / scaleGrid / pad / timecode / bar` |
+
 ## Pass：全屏 shader
 
 ```js
@@ -49,6 +71,33 @@ this.bg.render(ctx.gl, ctx.out, ctx.f.t, ctx.f.dt);
 | `opts.blend` / `pass.blendFn` | 混合方式见 [管线规格](../specs/rendering-pipeline.md#pass-与线段批的混合边界) |
 
 独立 shader 应使用独立 key，避免不同 Pass 持有同 key 的不同程序版本。
+
+### 可 seek 的噪声背景示例
+
+以下场景只由传入时间驱动，参数为演示取值。布局坐标使用逻辑像素；颜色由当前调色板常量提供。
+
+```js
+import { Pass } from '../../../src/core/gl.js';
+
+export default {
+  id: 'noise-background',
+  setup(ctx) {
+    this.bg = new Pass(ctx.gl, `
+      uniform float speed;
+      void main() {
+        vec2 p = (FRAG_PX - 0.5 * RES_LOGICAL) / RES_LOGICAL.y;
+        float n = fbm(p * 3.0 + vec2(t * speed, -t * speed * 0.6));
+        vec3 col = mix(C_INK, C_INK2, smoothstep(0.25, 0.8, n));
+        col += C_SIGNAL * 0.06 * exp(-9.0 * dot(p, p));
+        fragColor = vec4(col, 1.0);
+      }
+    `, { speed: 0.08 }, { key: 'noise_background', blend: false });
+  },
+  render(ctx) {
+    this.bg.render(ctx.gl, ctx.out, ctx.f.t, ctx.f.dt);
+  },
+};
+```
 
 ### Uniform 值类型
 
@@ -86,6 +135,8 @@ this.bg.render(ctx.gl, ctx.out, ctx.f.t, ctx.f.dt);
 | 距离场组合 | `smin`、`smax` |
 | 3D 基础距离场 | `sdSphere`、`sdBox3`、`sdTorus`、`sdCapsule3` |
 | 装饰与颜色 | `hatch(vec2,darkness)`、`engrave`、`heat`、`toSRGB`、`toLinear` |
+
+`pxLine(d,a,b)` 用 `max(fwidth(d),1e-5) * PX_SCALE` 计算宽度尺度，再以 a/b 控制覆盖率过渡，使输出倍率变化时仍保持逻辑线宽的墨水浓度。
 
 引擎关闭硬件 MSAA，shader 应自行处理边缘。基础 `hatch(vec2, ...)` 不提供运动表面的抗锯齿；3D 表面使用 [glsl3d.js](../../src/core/glsl3d.js) 的对应工具。`GLSL_COMMON.sdfNormal()` 当前把四个方向乘同一个距离再相加，结果为零向量，不能用来计算场景法线；raymarch 使用该模块的 `marchNormal()` 或 `marchNormalCD()`。
 
@@ -143,6 +194,8 @@ text.upload();
 | `clearCache()` | 清测量和布局缓存；字体或倍率变化后使用 |
 | `setFamilies(fonts)` / `setTokens(tokens)` | 更新本实例的字体映射 / 语义字号 token |
 
+`measure()` 的结果为 `ctx.measureText(text).width + max(0, clusters.length-1)*tracking`，其中 clusters 按字素簇分割。`layout()` 中，`cum[i]`（i 小于簇数）是原生前缀累计宽度，保留字体 kerning；`x[i] = cum[i] + i*tracking` 才是该簇的绘制位置。`cum[clusters.length]` 另外计入整行 tracking，因此用 cum 的内部项排字时不能漏掉 tracking。
+
 ### write 动画选项
 
 | 字段 | 默认值（代码） | 语义 |
@@ -160,6 +213,8 @@ text.upload();
 
 位移缓动为 `e = 1-(1-k)^3`。非 none 的 from 会额外乘入 e 作为不透明度；alpha 数组按 k 线性插值，blur 数组按 e 插值。`from: 'up'` 初始位于下方，向上到达目标；`from: 'left'` 初始位于右方，向左到达目标。
 
+虚焦通过逐字设置 Canvas2D `filter = 'blur(Npx)'` 实现；计算出的 blur 值小于 0.05 时不设置 filter，达到阈值且上下文支持 filter 时才启用，每个字绘制后复位为 none。
+
 数值 alpha 与时间无关，`alpha: 0.6` 无须传 t；整行淡入用 `alpha: [0,1], t: f.lt`。当前 seed 选项未参与绘制。空格和换行仍占布局位置，但 write 不负责多行排版。
 
 ### 显影、词级高亮与多行
@@ -174,9 +229,15 @@ text.upload();
 
 reveal 的 wipe 按边缘裁切；trace 在横向时留下完整字素；light 只显示移动光束覆盖区域，扫过后消失。裁切状态仅限本次调用。
 
-karaoke 的默认参数：base 为 `css([0.62,0.6,0.57])`，sung 为白色，dim 为 0.35，lead 为 0.25 秒，sweep 为 true。空白与标点同样应保留在 words 中；拼接不匹配会警告。`wordsOf(line,times)` 可按空白切出词骨架并补入 `[start,end]`，时间给少了会警告，未补项使用 0。
+karaoke 的默认参数：base 为 `css([0.62,0.6,0.57])`，sung 为白色，dim 为 0.35，lead 为 0.25 秒，sweep 为 true。空白与标点同样应保留在 words 中；拼接不匹配时按原文 text 去重，同一 text 只 `console.warn` 一次，不抛异常。
 
-writeOnPath 的 opts：offset 默认 0，tilt 默认 0 弧度，color 默认白，alpha 默认 1；`perChar(cluster,index)` 可返回 `{dy,scale,alpha}`。路径之外的位置夹在端点，调用方应提供有效折线。
+每词在 `t >= start-lead` 时进入高亮状态；词内擦出进度为 `1-(1-clamp((t-start+lead)/max(0.04,end-start),0,1))^3`，0.04 的单位为秒。sweep 的裁切矩形为 `[x0-size, y-size*1.3, wordWidth*progress+size, size*2.6]`，左侧留一个字号的余量以免切掉斜体等伸出部分；x0 为该词起点。
+
+`wordsOf(line,times)` 可按空白切出词骨架并补入 `[start,end]`，时间给少了会警告，未补项使用 0。
+
+paragraph 除 width/lineHeight 外的 opts 也逐行传给 write；每行使用 `{...style,...opts}`，同名选项由 opts 覆盖。因此可直接传入 t、stagger、from、color 等动画与排版选项。
+
+writeOnPath 的 opts：offset 默认 0，tilt 默认 0 弧度，color 默认白，alpha 默认 1；`perChar(cluster,index)` 可返回 `{dy,scale,alpha}`。路径之外的位置夹在端点，调用方应提供有效折线。字形在路径点平移、按切线角加 tilt 旋转后，以 `fillText(cluster,0,size*0.34)` 放置基线；返回的 angle 仅为路径切线角，不含 tilt。
 
 ## LineBatch：描边与填充
 
@@ -202,7 +263,9 @@ writeOnPath 的 opts：offset 默认 0，tilt 默认 0 弧度，color 默认白�
 
 所有段共享引擎的 LineBatch，每段须及时 flush，不能留下未提交数据交给另一段。需要不同层次时可以一帧多次 begin/flush，无须每帧新建实例。
 
+胶囊线段的包围盒在半线宽外增加 1.5 逻辑像素余量以容纳抗锯齿；填充用的 band 不增加这圈余量，避免相邻扫描带重复叠色。CPU 顶点数据采用预分配的 Float32Array：每图元 6 顶点，每顶点 13 个 float。按代码布局计算，capacity=60000 时数据区约 18.72 MB（十进制字节），flush 仅用 bufferSubData 上传实际写入部分；减少图元数也会减少每次上传量。
+
 ## 来源
 
-- [旧 ENGINE](../archives/extracted/spec/ENGINE.md)：§4 Pass、§5 Layer2D/TextKit、§6 LineBatch；§4.5 的混合契约集中于渲染管线。
-- 核实实现：[gl.js](../../src/core/gl.js)、[text.js](../../src/core/text.js)、[fill.js](../../src/core/fill.js)、[tokens.js](../../src/style/tokens.js)、[engine.js](../../src/core/engine.js)。
+- [旧 ENGINE](../archives/extracted/spec/ENGINE.md)：§3.3 的调色板与工具入口、§4 Pass、§5 Layer2D/TextKit、§6 LineBatch；§4.5 的混合契约集中于渲染管线。
+- 核实实现：[gl.js](../../src/core/gl.js)、[text.js](../../src/core/text.js)、[fill.js](../../src/core/fill.js)、[tokens.js](../../src/style/tokens.js)、[engine.js](../../src/core/engine.js)、[palette.js](../../src/core/palette.js)、[util.js](../../src/core/util.js)。

@@ -46,9 +46,9 @@ subT = Math.max(0, t + step * u);
 | `static` | 第一级满足 `err * 255 < tol`；表示窗口两半差异低于容差，不保证画面数学上完全静止 |
 | `tol` | 后续一级满足严格小于容差；等于容差时继续 |
 | `cap` | 已达到当前帧采样上限；误差可能仍超标 |
-| `stall` | 最近连续两次升级中，误差都严格大于前一级的 `0.7` 倍；至少要有三次误差读数才可判定 |
+| `stall` | 最近连续两次升级的比较都计为停滞；两侧有限时，条件是本级误差严格大于前一级的 `0.7` 倍；任一侧非有限也计为停滞，至少要有三次误差读数才可判定 |
 
-停滞常量为 `STALL_LEVELS = 2`、`STALL_RATIO = 0.7`。非有限误差不会被视为收敛；循环仍受上限约束。若上限就是 8，引擎跳过误差测量，直接记录 `cap`，误差不可用。
+停滞常量为 `STALL_LEVELS = 2`、`STALL_RATIO = 0.7`。`samplingVerdict()` 首先检查最新误差是否有限；最新值非有限时返回 `more`，不视为收敛，也不进入本次 `cap` 或 `stall` 判断，引擎循环仍受采样上限约束。后续最新值恢复有限时，历史比较中留下的非有限值会按表中规则计为停滞，可能触发 `stall`。若上限就是 8，引擎跳过误差测量，直接记录 `cap`，误差不可用。
 
 自适应硬上限为 `MAX_SAMPLES = 216`，起点为 `BASE_SAMPLES = 8`。引擎按帧中心处所有活动段的 `maxSamples` 取最小值，再向下收为合法档位；正数小于 8 时抬到 8。例如 `64 → 24`、`100 → 72`。这只限制开销，不会强迫某段多采样。固定 `samples: N` 路径直接使用 N 个样本，不使用自适应档位或判停逻辑。
 
@@ -75,6 +75,8 @@ subT = Math.max(0, t + step * u);
 
 legacy CLI 的 `still` 默认单子帧，`shot` 默认 8，`video` 默认 `auto`；草稿视频默认 1。`--samples` 控制固定数量或自适应，`--shutter` 控制窗口宽度，`--tol` 控制自适应容差。精确命令入口分别见 [`still.mjs`](../../scripts/cmd/still.mjs)、[`video.mjs`](../../scripts/cmd/video.mjs)。
 
+legacy 页面首帧与常规实时播放显式使用 `samples: 1`，不显示多子帧时间平均的运动模糊；不能据此评估成片的拖影质量，应查看采用目标采样参数的导出样本。`Engine.render(t, { preview: true })` 只在未指定 `samples` 时默认取 1，显式采样值仍可覆盖，不能把 preview 当成无条件关闭采样的开关。
+
 拖影出现台阶时，先检查是否把时间直接当作高频随机种子；需要按帧稳定的噪声使用 `f.seed`。之后可降低 `tol`，或增加固定采样数；缩小 `shutter` 会缩短拖影。`cap` 和 `stall` 都不能当成质量已收敛的证明。
 
 多子帧对场景纯函数的要求统一见[确定性约束](determinism.md)，不因固定采样或自适应而放宽。
@@ -83,5 +85,5 @@ legacy CLI 的 `still` 默认单子帧，`shot` 默认 8，`video` 默认 `auto`
 
 - [旧 ENGINE §11](../archives/extracted/spec/ENGINE.md)：§11.1–11.6；§11.3 的场景约束统一归入[确定性渲染](determinism.md)。
 - 核实实现：[`engine.js`](../../src/core/engine.js)、[`sampling.js`](../../src/core/sampling.js)、[`gl.js`](../../src/core/gl.js)。
-- 核实命令默认值：[`still.mjs`](../../scripts/cmd/still.mjs)、[`video.mjs`](../../scripts/cmd/video.mjs)。
+- 核实命令与预览默认值：[`still.mjs`](../../scripts/cmd/still.mjs)、[`video.mjs`](../../scripts/cmd/video.mjs)、[`app.js`](../../src/app.js)。
 - 核实算法边界：[`test-sampling.mjs`](../../tools/test-sampling.mjs)。

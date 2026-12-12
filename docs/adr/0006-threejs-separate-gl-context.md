@@ -26,6 +26,7 @@
 ### 现行实现核对
 
 - [桥实现](../../src/core/three-bridge.js)：`loadThree()` 动态加载依赖；构造器创建独立 canvas 与 `WebGLRenderer`，启用 `preserveDrawingBuffer`，设置 sRGB 输出及 `NoToneMapping`。渲染尺寸跟随引擎物理分辨率。
+- 动态加载让未使用 Three.js 的任务不必立即加载该依赖；[Vite 配置](../../vite.config.mjs)同时在 `optimizeDeps.include` 中预先登记 `three`。保留该登记，避免开发服务在渲染中首次发现依赖、重新优化并刷新页面，导致 legacy 推流中断。此约束针对 Vite 开发服务，不是对所有构建器的通用要求。
 - 同一实现首次以 RGBA8 分配上传纹理，随后用 `texSubImage2D()` 更新；shader 处理解码、alpha 和 Y 方向。`cover` 不透明铺满，`over` 用 alpha，`add` 使用加法混合。不能将未经解码的裸桥纹理直接视为通用线性图层。
 - `getThreeBridge()` 的 WeakMap 按 GL 实例保存桥集合，再按 alpha、抗锯齿和阴影配置区分；因此不是无条件“每个引擎永远只有一个额外上下文”。`dispose()` 调用 renderer 释放并主动丢弃上下文，[GL 清理入口](../../src/core/gl.js)执行注册的回调。
 - [镜头骨架](../../src/kit/three.js)先调用 `update`，再 `bridge.render()` 和 `composite()`，随后叠引擎前景；`over` / `add` 在段自己的 render 内重画共享背景，使背景守门能记到该笔绘制。

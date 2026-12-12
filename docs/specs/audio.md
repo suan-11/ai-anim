@@ -34,9 +34,21 @@ CLI 将包络保留三位小数，分析器将拍时刻与打击事件时间、�
 
 `MusicData.load(url, { analysisUrl, onProgress })` 优先读取预计算 JSON；读取失败或缺少 `beats` 字段时，退回浏览器取音频、解码为单声道并分析。任务可用 `analysis` 指定 JSON 路径；未指定时页面尝试分析轨同名的 `.analysis.json`。生产渲染应共用同一份预计算数据，避免重复解码产生输入差异。
 
+legacy `video` 与 `shot` 共用 [`prepareRenderAudio()`](../../scripts/cmd/video.mjs)：有可分析音轨且目标分析文件不存在时，先调用分析器补一次；文件已经存在时直接沿用。自动分析可能失败并发出警告，不能仅因命令尝试过分析就认定 JSON 已生成；没有预计算数据时，页面仍会尝试浏览器加载。
+
+脚本拼装的 WAV 不一定能被浏览器解码。`MusicData.load()` 在解码失败时会报错；可先运行 `analyze` 生成预计算 JSON，或换为浏览器可解码的 mp3/m4a。预计算 JSON 路径有效时无需浏览器解码原音频，仍须确保封装所用音轨可用。
+
 ## 查询契约
 
 `ctx.music` 为 `MusicData`；无音频时使用 `SILENT`，可以安全调用下表接口。`MusicData` 的包络为 `Float32Array`，拍表为时刻数组，打击与段落为对象数组；不能把所有字段都当作类型化数组。
+
+| 元数据 | 语义 |
+|---|---|
+| `url` | 构造时提供的音频 URL，未提供时为空串 |
+| `hasAudio` | `!!url`；`SILENT` 为 `false`，不表示是否检测到非静音内容，也不验证封装轨是否可用 |
+| `frameDt` | `1 / music.fps`，特征帧之间的秒数，与视频帧步长不同 |
+
+判断是否配置了音频可读 `music.hasAudio`，不要用 `if (!ctx.music)`；无音频时仍有安全对象。包络不插值，如需连续响应，可对包络数据做固定时间窗平滑后按 `t` 查询，保持与调用历史无关。
 
 | 接口 | 当前实现的返回语义 |
 |---|---|
@@ -76,4 +88,4 @@ CLI 将包络保留三位小数，分析器将拍时刻与打击事件时间、�
 
 - [旧 ENGINE §10](../archives/extracted/spec/ENGINE.md)：§10.1–10.3。
 - 核实实现：[`audio.js`](../../src/core/audio.js)、[`audio-analysis.js`](../../src/core/audio-analysis.js)、[`tasks.js`](../../src/tasks.js)、[`app.js`](../../src/app.js)、[`engine.js`](../../src/core/engine.js)。
-- 核实 CLI：[`audio.mjs`](../../scripts/lib/cli/audio.mjs)、[`analyze.mjs`](../../scripts/cmd/analyze.mjs)。
+- 核实 CLI：[`audio.mjs`](../../scripts/lib/cli/audio.mjs)、[`analyze.mjs`](../../scripts/cmd/analyze.mjs)、[`video.mjs`](../../scripts/cmd/video.mjs)。

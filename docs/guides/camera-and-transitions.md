@@ -11,7 +11,8 @@
 | 需求 | 接入方式 |
 |---|---|
 | 世界中的点和线按机位移动，需要分层视差 | 用 `makeCam` 求机位，再用 `project/projectLine` 投影各层几何 |
-| 已排好版的整层一起运动或做平面透视 | 用 `camXform` 生成参数，交给 `ctx.setXform` |
+| 已排好版的整层一起平移、缩放或旋转 | 用 `ctx.setXform`；当前入口不支持 `camXform` 返回的透视矩阵 |
+| 平面几何需要近大远小 | 用 `project/projectLine` 的 `k` 参数逐点投影；文字等整层内容不能据此自动透视 |
 | 手写前景，需要统一背景与段间交接 | 用 `makeShot` 镜头骨架 |
 | 两个透视 3D 镜头之间连续飞行 | 两侧提供纯函数机位，使用 relay 接力 |
 
@@ -20,6 +21,8 @@
 ## 用关键帧定义一台 2D 世界摄影机
 
 [`makeCam`](../../src/core/cam.js) 的关键帧形状为 `[t, { x, y }, zoom, rot?, ease?]`。`rot` 按弧度使用；缓动写在到达的关键帧上，控制前一关键帧到这一帧的插值。缩放按对数插值，段外保持端点机位。
+
+缩放变化超过起点倍率乘 `pivotMin` 时，插值自动绕不动点进行，使平移与推近读成一次朝目标的运动。代码默认 `pivotMin: 0.04`、`zoomBase: 1`；后者统一乘到关键帧倍率上。需要混合两台机位时用 `mixCam(a, b, k)`：zoom 仍走对数插值，中心先归一到同一缩放尺度，避免推近途中漂移。
 
 ```js
 import { makeCam, projectLine, handheld } from '../../../src/core/cam.js';
@@ -46,13 +49,21 @@ export default {
 
 全片共用的相机用 `f.t` 取机位；要让段内动作重新开始，才另行使用段内时间。`project` 投单点，`projectLine` 投折线；需要从屏幕位置反找世界点时，使用 `unproject`，它只对应无透视的可逆投影。
 
-要让文字与图形一起变换，可在绘制完成时调用：
+要让文字与图形整层平移、缩放或旋转，可在每次绘制时调用：
 
 ```js
-ctx.setXform(camXform(cam, ctx.W, ctx.H, 0.0003));
+ctx.setXform({
+  x: Math.sin(ctx.f.t * 0.4) * 12,
+  y: 0, scale: 1.04, rot: 0,
+  anchor: [ctx.W / 2, ctx.H / 2], edge: 'clamp',
+});
 ```
 
-这里需从相机模块导入 `camXform`。最后一个数是本例的平面透视强度；为 `0` 时是相似变换。它不是实体 3D，也不提供深度遮挡。更强的透视可能使地平线穿进画面，需按实际内容控制。
+以上数值是演示取值。变换包含已铺入 `ctx.out` 的背景和随后提交的文字。`edge: 'clamp'` 会重复边缘像素，位移较大时可能出现拉丝；`edge: 'black'` 越界留黑。预留放大后的画面余量、限制位移与旋转范围，再检查运动两端，避免边缘进入可见区；余量大小取决于画幅与运动范围。
+
+**当前不能用 `ctx.setXform(camXform(..., k))` 接入整层透视。** `camXform` 的透视分支返回 `proj`，但引擎 setter 没有传入它；`p/q` 也不足以实现旧文所述透视，见[整段变换限制](../specs/scene-and-timeline.md#整段变换)。底层矩阵函数支持 `proj` 不等于场景入口已经接通。`camXform` 自身还会在地平线进入保护范围、数值求解或自检失败时退回平面变换。
+
+需要平面几何透视时，直接使用 `project(cam, W, H, x, y, k)` 或 `projectLine(cam, W, H, pts, k)`。正 `k` 使下缘放大、上缘缩小；分母接近零时投影会夹取，强度应按内容控制。这不提供实体遮挡，也不能自动变换已排好的文字层。
 
 ## 给运动添加拖影与手持
 
@@ -67,9 +78,11 @@ for (const tt of ts) {
 }
 ```
 
-此片段替换主例的单次 `polyline`，并从相机模块导入 `smearTimes/smearAlpha`。`smearAlpha` 的输入是样本份数；不要传当前索引。`f.dt` 由引擎提供，其子帧语义见[时间与场景契约](../specs/scene-and-timeline.md)，不要硬编码成显示帧间隔。
+此片段替换主例的单次 `polyline`，并从相机模块导入 `smearTimes/smearAlpha`。`smearAlpha` 的输入是样本份数；不要传当前索引。`camVelocity(this.cam, f.t, f.dt)` 用中心差分返回 `{ vx, vy, speed, dir }`，速度单位为世界单位/秒，可用于决定拖影或冲击方向。`f.dt` 由引擎提供，其子帧语义见[时间与场景契约](../specs/scene-and-timeline.md)，不要硬编码成显示帧间隔。
 
-`handheld` 的平滑模式读取连续时间，`amp` 使用世界坐标单位。需要直接设置后处理抖动时用 `shakeSmooth(t, amp)`，其幅度是物理像素。二者不能直接共用同一幅度数值。逐帧白噪声只用于刻意的冲击，使用帧号播种；不要拿它模拟持续手持。镜头停稳时由调用方减小幅度。
+`handheld` 的平滑模式读取连续时间，`amp` 使用世界坐标单位。需要直接设置后处理抖动时用 `shakeSmooth(t, amp)`，其幅度是物理像素。二者不能直接共用同一幅度数值。镜头停稳时由调用方减小幅度。
+
+刻意做震屏、砸字或故障冲击时，可使用 `handheld(cam, f.t, f.idx, { mode: 'grain', amp })`。该模式用 `f.idx` 播种，使同一输出帧的子帧共享抖动值；幅度仍是世界单位。它会逐帧跳变，不用于持续手持。
 
 ## 把手写前景交给镜头骨架
 
@@ -108,7 +121,18 @@ export default makeShot('moving-mark', {
 
 文字密集时，让旧内容先离开再引入新内容，避免长时间叠两屏字。`mix` 是两张完整画面的交叉溶解；`wipe/iris` 适合按遮罩显露；`split/slats` 让画面分片退出；`turn` 是条片翻面。完整模式集合由[转场模块](../../src/core/trans.js)维护，不在本页复制登记表。
 
-底层 `transitionPass(gl, opts)` 应在 `setup` 中创建并复用。旧帧退出进度可用 `fadeAt` 或 `victimRatio`，**两者互斥**，同时提供会抛错。不要对按遮罩退出的转场再手动叠一层全局淡出，避免中段发灰。条片平移的 `bands` 与条片翻面的 `cols/stagger` 是不同参数，不互相代用。
+底层 `transitionPass(gl, opts)` 应在 `setup` 中创建并复用。其默认值均来自 legacy 实现：
+
+| 参数或入口 | 含义与代码默认值 |
+|---|---|
+| `push` / `blur` | 位移与方向拖尾强度，默认 `0.36` / `0.085`；实际效果取决于模式 shader |
+| `fadeAt` | 旧帧退出的交叠进度；由 `transitionFadeAt(mode)` 给默认值，push 为 `0.55`，其他模式不同 |
+| `victimRatio` | 同一退出进度的比例写法；夹到 `0.40..0.50`，计划与夹取说明在 `pass.collision`。该区间是外部经验值，不代表本项目实测最优值 |
+| `bands` | slats 平移条数，默认 `8` |
+| `cols` / `stagger` | turn 翻面竖条数与错峰，默认 `10` / `0.35` |
+| `cameraDir(t, dt)` | 相机运动的屏幕方向单位向量；差分步长默认 `0.05` 秒，用于对齐退出与入场方向 |
+
+`fadeAt` 与 `victimRatio` **互斥**，同时提供会抛错；模式和退出比例可以一起指定。转场 shader 的 alpha 表示旧帧剩余覆盖量。`split/slats` 依靠几何边界退出，不读取 `fadeAt`；不要对掩码或几何退出再叠全局淡出，避免中段发灰。`bands` 与 `cols/stagger` 各管平移和翻面，不互相代用。
 
 ## 让两个 3D 镜头共用一次相机接力
 
@@ -144,6 +168,8 @@ export default {
 
 `makeThreeShot` 自动提供探针；动态相机应写 `cameraPose(ctx)` 返回同一形状的纯函数机位，保证探针与 `update` 的 home 状态一致。接力期间桥会在 `update` 后用混合位姿驱动相机，因此该时刻相机的最终位置由接力决定。
 
+探针上下文只有 `f: { t, lt, p, idx }`、`W/H/P/params`，不是完整的渲染上下文。`relayPose/cameraPose` 不应依赖 `gl/out/music`，也不能在探针中绘制或修改相机状态；共享的纯函数 `homeAt(t)` 可同时供探针和绘制使用。
+
 在后一段的时间线设置：
 
 ```js
@@ -158,6 +184,8 @@ cut(next, {
 时长为演示值；`move: 'glide'` 与换手窗 `[0.35, 0.65]` 是代码默认设置，换手窗使用交叠进度。另有 `move: 'whip'` 的加速曲线；未知名字会抛错。不要缓存两端探针结果，机位应在每个子帧按当前时间重新计算。
 
 公开接入返回的是相机入参形状；底层 `Pose` 使用 `look/dist/yaw/pitch/fov/roll`，需经 `poseFromCamera3/poseToCamera3` 换算。角度约定为 yaw、pitch、fov 用度，roll 用弧度；不要把底层 Pose 直接传给 `camera3`。
+
+`blendPose(a, b, e)` 对 look 三轴做线性插值，对 dist 与 `tan(fov/2)` 做几何插值，对 yaw 走最短角路径，对 pitch/roll 做线性插值。相机位置由混合后的注视点、距离和朝向反推，使飞行能绕主体摆动；例如 dist 从 1 到 4 的中点为 2，yaw 从 170° 到 −170° 经 180° 一侧经过。`e` 越界夹到 `[0,1]`，非有限值抛错。内容权重由 `relayHandover` 在换手窗内做 smoothstep，与相机运动曲线分别计算。
 
 接力只处理两段交叠。缺一侧探针或出现更深的重叠层时，会记录警告并回落；没有上一段成帧时无法执行内容换手。文字仍跟随所属画面一起混合，后处理也不会逐字段插值；不要期待 relay 自动接管文字排版或正交与透视相机互转。
 

@@ -35,7 +35,9 @@
 
 字幕盒高度由行数、字号、行高与内边距计算；实现没有把盒子裁剪或夹取在 `[y0, y1]` 内。多行、长词或溢出句可能伸出保留矩形，不能把“带内定位”理解为“保证完全装入带内”。其他图形和文字应为实际字幕留出空间。
 
-需要移动字幕时，应同时配置风格栅格与定位方向，并腾出对应区域。仅改变 `position` 不会把保留带移动到画面另一端。
+需要移动字幕时，应同时配置风格栅格与定位方向，并腾出对应区域。仅改变 `position` 不会把保留带移动到画面另一端。正文下沿由[版面规格](layout.md)中的 `contentBottom` 约束；六条带、`bandsOf(ctx)` 与 `assertInBand()` 的完整接口见[条带参考](../reference/bands.md)。
+
+竖屏下，引擎公布的字幕带与 `assertInBand()` 所用条带横向宽度不同；具体计算与判断条件见[两种字幕矩形](../reference/bands.md#两种字幕矩形并不总一致)。不能将任一矩形当作实际字幕盒的完整边界。
 
 ### 画幅适配的范围
 
@@ -78,6 +80,21 @@
 
 未指定 `family` 时，绘制采用 `'sans'`。字幕 `fade` 是秒数，与画面后处理同名参数的语义不同。
 
+以下为基础风格在画幅适配与任务覆盖前的字幕外观差异，数值为[风格实现](../../src/style/index.js)中的代码配置；未列出的字段沿用上述基础值。
+
+| 风格 | 字幕外观覆盖 |
+|---|---|
+| `print` | 风格默认关闭；任务显式开启时使用基础值 |
+| `blueprint` | `size: 42, bg: 0.44` |
+| `paper` | `size: 46, bg: 0, dim: 0.5` |
+| `terminal` | `size: 40, bg: 0.62, weight: 500` |
+| `flat` | `size: 44, bg: 0.5` |
+| `noir` | `size: 44, weight: 500, bg: 0.34` |
+
+MG 与版式风格还各有局部覆盖，分别查[MG 风格配置](../../src/style/mg15.js)与[版式风格配置](../../src/style/panels.js)的 `captions` 字段；其局部基线并不等于引擎完整默认对象，未提供字段仍由 `resolveCaptionStyle()` 补齐。最终结果读取 `ctx.captions.style`。
+
+默认关闭逐词高亮的设计来源及其未核实范围见[字幕证据记录](../research/captions-evidence.md)。
+
 ### 3.3 显示窗口
 
 所有字幕时间使用整片时间 `t`，单位为秒。每句的 `end = start + dur`。
@@ -98,6 +115,8 @@
 | `ctx.captions.lines` | 旁白句子列表 |
 
 关闭字幕时，核心引擎仍提供安全空实现：`active()` 返回 `null`、`lines` 为空、`style` 为 `null`，同时给出占位 `band`。占位带不表示有字幕正在显示，也不等同于启用时的风格保留带。
+
+需要查询正在说或刚说完的句子、按 id 取句或时长时，使用[旁白查询接口](narration.md#运行时旁白表)；词表与查询都使用整片时钟。场景标注和局部自绘接口见[条带与字幕元件参考](../reference/bands.md)。
 
 ### 3.5 断行规则
 
@@ -125,10 +144,10 @@
 
 工具不追踪变量和数据流：把 `cur.text` 直接传给场景说明条、拼接字符串、同义改写都可能漏检；字面量匹配也不证明文字实际出现在画面上。`--near` 只提示包含关系形成的部分复述，不能判断语义同义。零命中不能证明没有双字幕、没有拥挤或没有文字遮挡。
 
-[保留带检查](../../src/kit/bands.js)的 `assertInBand()` 是运行时几何估算，须有元件或场景调用，且同时比较横向与纵向范围。命中时优先写入 `ctx.warnings`，没有该通道才使用控制台警告，不会自动搬移元件或抛异常。它也不会测量完整字幕盒，不能替代最终画面检查。
+`assertInBand()` 是须主动调用的运行时几何估算，不测量完整字幕盒；完整签名、警告通道及漏检边界集中见[条带参考](../reference/bands.md#assertinband检查文字是否压进字幕带)，不能替代最终画面检查。
 
 ## 来源
 
-- [待提炼 CAPTIONS](../archives/extracted/spec/CAPTIONS.md)：§2 信息分工；§3.1–§3.4 字幕层与接口；§3.5 断行；§4 保留带；§5 静态检查。
+- [归档 CAPTIONS](../archives/extracted/spec/CAPTIONS.md)：§2 信息分工；§3.1–§3.4 字幕层与接口；§3.5 断行；§4 保留带；§5 静态检查。
 - 现行事实核对：[字幕层](../../src/core/captions.js)、[CJK 断行](../../src/core/cjk.js)、[核心引擎](../../src/core/engine.js)、[风格与画幅适配](../../src/style/index.js)、[保留带检查](../../src/kit/bands.js)、[复述检查](../../tools/lint-narration-dup.mjs)、[EngineBridge](../../packages/remotion/shots/EngineBridge.tsx)。
 - 操作契约核对：[AGENTS](../../AGENTS.md) §6.5、§10。

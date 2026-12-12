@@ -86,6 +86,18 @@ node scripts/anim.mjs analyze <任务>
 
 没有音频时，音频响应不会产生预期变化，不能理解为“模板无法加载”或“整帧一定黑”。波形按整片时间读对应位置的音乐。交叠依赖要在时间线中检查，仅在源码中见到 `overlap` 字样不足以证明成立。
 
+运行 `node scripts/anim.mjs check <任务>` 后，按判定阶段读结果：
+
+| 情况 | 当前检查行为 |
+|---|---|
+| 模板声明 music，但任务没有 audio | 浏览器启动前的静态依赖检查记 error，进入失败项 |
+| 已配 audio，但缺预计算分析 | 记 hint/skipped；默认不改变退出码，不能当成已经验过；音频加载回退见[音频规格](../specs/audio.md#分析产物与加载) |
+| under 模板与前段没有实际交叠 | 展开时间线后的段级审计记硬问题 |
+| under 模板在展开后的首段，或被 `--only` 单独选出 | 没有上一段可比，记 skipped，属于“没判” |
+| 有交叠，但有效 handlesTransition 为 false | 段级审计提示转场职责问题；引擎会接管衔接，默认模式见[时间线契约](../specs/scene-and-timeline.md#交叠与转场) |
+
+静态检查主要识别 `shot('名字')` 和 `{ type: '名字' }` 的字面量使用；动态取名与直接工厂调用不能仅凭这一步证明依赖完整。`under` 的审计发生在时间线展开后，报告没有出现时也不能推定已验收。
+
 ## 按条件选择，再写进时间线
 
 不确定用哪一款时，可先筛候选、再按权重作确定性选择：
@@ -97,15 +109,21 @@ node scripts/anim.mjs shots --pick --slot content --no-music --n 3 --seed 7
 
 示例中的点数、序列长度和 seed 是查询输入。对同一份镜头库与同一查询，结果一致；改变 seed 或用 `--exclude chart` 可以重选。`--n` 请求同一序列内不重复，候选不足会报错。
 
-角色槽使用 `opening/content/ending/transition`。未给角色槽时，收尾与转场模板不会进入候选池；`--tags` 中多个标签任一命中即可。`--music/--no-music` 声明音频条件，`--shot/--no-shot` 声明是否有真截图。缺省条件通常不设限，因此未配置音频时应主动给 `--no-music`。
+角色、标签、字数、行数、数据点与能量等查询字段，见[选型 brief 参考](../reference/shot-catalog.md#选型-brief-与结果)。未配置音频时主动给 `--no-music`；有真截图时给 `--shot`，以排除模拟界面的 device。
 
 选型只返回名字和候选依据，不创建场景、不修改时间线。选完仍须写成 `{ type: '名字', ... }` 或 `shot('名字', opts)`；候选为空时按错误里的筛空步骤放宽条件。
 
 ## 让工具读取目录
 
-使用 `node scripts/anim.mjs shots --json` 读取 `anim.shots/1` 载荷；选型加 `--json` 则得到 `anim.shots.pick/1`。机器调用按退出码判断成功，不解析人读表格。
+使用 `node scripts/anim.mjs shots --json` 读取目录，选型加 `--json` 读取选择结果。完整字段、顺序、默认值与缺字段语义、失败输出，以及 `SHOTS/listShots/pickShot/pickSequence` 的 JS 入口统一见[镜头目录与选型接口](../reference/shot-catalog.md)。机器调用按退出码判断成功，不解析人读表格。
 
-参数的 `required: true` 表示没有默认值。它与视觉上是否重要无关。`requires/outputs` 缺字段表示尚未声明，不能当成空依赖；`fitsNote` 是人读条件摘要，真正筛选函数不会进入 JSON。模板工厂的 `.defaults/.meta/.spec` 分别提供默认值、说明与声明，不在指南中复制这些表。
+## 扩展或维护模板
+
+镜头库只收反复出现、与具体片子无关的整镜头。单片特有的母题留在该任务自己的 `scenes/_kit.js`；全新视觉仍应手写场景，再判断是否值得通用化。
+
+新增模板时，在[入口登记](../../src/shots/index.js)增加显式 import 和 `REGISTRY` 条目；名字来自工厂 `meta.name`。新增参数同步维护 defaults、meta.params 和 spec.params，因为参数键白名单、帮助说明和类型声明各自消费它们。不要直接换成 `import.meta.glob`：该入口同时由浏览器与裸 Node 工具 import，glob 是 Vite API，会破坏 Node 侧使用。
+
+改模板前明确目标是保持画面还是有意调整画面：前者按既有基线比对，后者保留前后对照并用 `--accept --note` 记录原因。具体命令与 legacy 基线容差统一见 [CLI 参考](../reference/cli.md#检查与诊断命令)。基线用于发现变化，不能替代对新画面质量的判断。
 
 ## 来源
 

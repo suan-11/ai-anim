@@ -43,7 +43,55 @@ narration: './audio/narration.json',
 
 画面文字按[信息分工](../specs/captions.md#1-信息分工)改为名词、数字、单位或出处。删除把 `cur.text` 等旁白原文直接送入说明条的写法；同义重写一整句仍会形成第二套字幕。
 
-场景排版通过 `ctx.captions.band` 避让字幕，并核对实际多行字幕占用的空间。基础定位与画幅适配见[保留带规则](../specs/captions.md#2-绘制顺序与保留带)，不要单靠改 `position` 迁移位置。
+### 场景标注与局部字幕
+
+大多数场景只需启用引擎字幕。需要说明条时，从统一出口导入 `captionNote()`，让它使用当前风格栅格：
+
+```js
+import { captionNote } from '../../../src/kit/index.js';
+
+// 放在 render 中；背景已由场景或 world 铺好。
+ctx.text.clear();
+ctx.lines.begin();
+captionNote(ctx, { text: '区块重建 · 16³', src: 'optifine.net/faq' });
+ctx.lines.flush(ctx.out);
+ctx.text.upload();
+```
+
+`captionNote()` 会提示超出默认长度的正文，但不判断语义复述，也不会自动检查字幕碰撞。长度单位、参数与默认值集中见[条带参考](../reference/bands.md#captionnote短标注与出处)。说明条应只做短标注，不能把长度警告当作复述检查。
+
+### 只在部分场景画字幕
+
+只有确实需要让字幕只在某一段出现或制作场景特有字幕效果时，才使用 `subLine()`：
+
+```js
+import { subLine } from '../../../src/kit/index.js';
+
+// render 中使用整片时间；任务显式设置 captions: false。
+ctx.text.clear();
+subLine(ctx, { t: ctx.f.t });
+ctx.text.upload();
+```
+
+使用它前应确认没有同时显示同一句的引擎字幕，并人工检查完整文字。它的断行与引擎字幕层不同，长句有截断风险；完整参数、默认值和绘制差异见[条带参考](../reference/bands.md#subline场景内的局部语音字幕)。
+
+### 检查场景避让
+
+启用引擎字幕时，场景排版通过 `ctx.captions.band` 避让字幕，并核对实际多行字幕占用的空间。基础定位与画幅适配见[保留带规则](../specs/captions.md#2-绘制顺序与保留带)，不要单靠改 `position` 迁移位置。需要检查居中标签时，先测量宽度并换算左边界：
+
+```js
+import { assertInBand } from '../../../src/kit/index.js';
+
+// render 中，在现有 text.clear() 与 text.upload() 之间。
+const label = '结构示意';
+const x = ctx.W / 2, y = ctx.grid.top;
+const st = { size: 30, family: 'sans', weight: 600 };
+const width = ctx.type.measure(label, st);
+assertInBand('结构标签', x - width / 2, y, ctx, st.size, width);
+ctx.type.writeLine(label, x, y, { ...st, anchor: 'center' });
+```
+
+这里的字号是调用示例，不是判据阈值；检查只警告，不会替你移动标签。引擎的保留矩形与 `assertInBand()` 都不是实际字形测量，竖屏下两者横向宽度还不同；判断公式与完整参数见[条带参考](../reference/bands.md#两种字幕矩形并不总一致)，仍须检查多行和底衬。
 
 ## 3. 导出 SRT 与 ASS
 
@@ -75,7 +123,16 @@ node scripts/anim.mjs subs <任务> -o out/sub
 
 导出和引擎[断行规则](../specs/captions.md#35-断行规则)不同；调节 `--per` 不会改变引擎内字幕，改引擎样式也不会改变导出的 ASS 样式。
 
-每条导出字幕从 `start` 开始，到 `start + dur + 0.5` 秒结束，尾留时间固定，不采用引擎的 `hold`；实现未把句尾裁到下一句起点，间隔较短时可能重叠，应检查导出时间轴。ASS 时间按百分秒向上取整，文本中的反斜杠和花括号会作字面量保护；ASS 使用固定的底部居中样式，不继承任务的风格或画幅。
+每条导出字幕从 `start` 开始，到 `start + dur + 0.5` 秒结束，尾留时间固定，不采用引擎的 `hold`；实现未把句尾裁到下一句起点，间隔较短时可能重叠，应检查导出时间轴。ASS 时间按百分秒向上取整，文本中的反斜杠和花括号会作字面量保护；ASS 不继承任务的风格或画幅。其固定代码配置为：
+
+| 项目 | 导出 ASS 的固定值 |
+|---|---|
+| 逻辑画布 | `PlayResX=1920, PlayResY=1080` |
+| 字体与字号 | `Microsoft YaHei`、`46` 号、非粗体 |
+| 字色与描边 | 白字、深色描边；`Outline=3, Shadow=1` |
+| 定位与边距 | `Alignment=2`（底部居中）；`MarginL=80, MarginR=80, MarginV=64` |
+
+这些是导出文件参数，不是引擎内字幕的风格样式。导出命令还会以 Unicode 码点数除以 `max(0.1, dur)` 估算语速，对超过 `9` 字/秒的句子发出提示；不计尾留时间，也不按全角宽度加权。这是诊断建议，不会拒绝导出。
 
 ## 4. 检查复述与常见错误
 
@@ -108,10 +165,10 @@ node tools/lint-narration-dup.mjs <任务> --near
 | `subs` 导出的语言或内容不对 | 核对固定默认旁白文件；导出不会跟随配置中的自定义旁白路径 |
 | 导出提示“每行 ≤16 字”，实际更长 | 以按标点装行的实现为准，检查长片段；CLI 的汇总文案不构成硬限制 |
 
-复述检查、保留带警告和人工看图各自覆盖不同问题。按 [AGENTS](../../AGENTS.md) 的交付要求，在正常做片时检查最终画面与文字位置；静态工具无法判断画面信息是否过量。
+复述检查、保留带警告和人工看图各自覆盖不同问题。说明条若与字幕同时出现，建议在视觉审查中让两者形成明显的字号层级差；这是人工审查建议，不是代码阈值，也不能替代删掉重复句。按 [AGENTS](../../AGENTS.md) 的交付要求，在正常做片时检查最终画面与文字位置；静态工具无法判断画面信息是否过量。
 
 ## 来源
 
-- [待提炼 CAPTIONS](../archives/extracted/spec/CAPTIONS.md)：§3.1 启用；§3.2 时钟；§3.3 场景元件；§5 检查命令；§6 平台字幕；§7 常见错误；§8 交付检查。
+- [归档 CAPTIONS](../archives/extracted/spec/CAPTIONS.md)：§3.1 启用；§3.2 时钟；§3.3 场景元件；§5 检查命令；§6 平台字幕；§7 常见错误；§8 交付检查。
 - 现行操作核对：[字幕解析与绘制](../../src/core/captions.js)、[导出命令](../../scripts/cmd/subs.mjs)、[命令注册](../../scripts/anim.mjs)、[任务加载](../../src/tasks.js)、[旁白数据](../../src/core/narration.js)、[复述检查](../../tools/lint-narration-dup.mjs)、[场景字幕元件](../../src/kit/bands.js)。
 - 操作契约核对：[AGENTS](../../AGENTS.md) §6.5、§10。

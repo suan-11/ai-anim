@@ -26,7 +26,7 @@
 | `audio`、`analysis` | 分析与成片音轨、预计算特征路径；选择规则统一见[音频规格](audio.md) |
 | `lyrics` | 可选歌词 JSON 路径；无配置时为 `null`，加载失败也退回 `null` |
 | `narration` | 可选内联旁白表或 JSON 路径；加载后向场景提供查询对象 |
-| `captions` | 省略时关闭引擎字幕；启用时由引擎生成信息层 |
+| `captions` | 省略时沿用风格的字幕默认；默认 `print` 风格关闭，其他风格可默认启用；任务覆盖规则见[字幕层契约](captions.md) |
 | `fonts` | 可选任务字体声明，支持下文的字符串、对象或混合数组 |
 
 资源路径相对任务目录解析，包括音频、分析文件、歌词、旁白表和字体。不要把相对路径当成相对场景模块或当前页面地址。任务配置还可具名导出 `variants`，加载时选择的变体覆盖默认配置；普通对象逐键深合并，数组与原始值整体替换。
@@ -54,7 +54,11 @@ legacy 页面在 `engine.load()` 和第一帧绘制之前 `await` 字体加载�
 - 每次求值调用 `render(ctx)`，将完整画面绘制进 `ctx.out`。必须允许任意 seek、重复和乱序求值，见[确定性契约](determinism.md)。
 - `dispose()` 用于释放资源，引擎销毁时调用。
 
-支持 `() => import('./scenes/x.js')` 的懒加载入口，并会解包模块 `default`。可直接传场景实例。不要把场景对象的 `post` 属性当成生效入口：引擎读取的是时间线 `item.post` 和 `render()` 返回对象。
+支持 `() => import('./scenes/x.js')` 的懒加载入口，并会解包模块 `default`；解包后若是类构造器，再以 `new` 实例化。也可直接传场景实例。[`scene.js`](../../src/core/scene.js) 导出可选的 `Scene` 基类，不要求继承。当前加载器先把函数入口当作普通函数调用，因此不要直接传 ES class 构造器；应传实例，或让懒加载模块默认导出该类。
+
+每个时间线条目都分配独立文字层，条目数量增加时，Canvas 与已上传纹理的存储开销随之增长；层的物理尺寸还随 `scale` 增大。复用同一个场景对象不会让这些文字层共用一份存储，单份 RGBA 像素大小也不能当成 Canvas 与 GPU 的总内存。
+
+不要把场景对象的 `post` 属性当成生效入口：引擎读取的是时间线 `item.post` 和 `render()` 返回对象。
 
 ## 帧上下文
 
@@ -80,21 +84,21 @@ legacy 页面在 `engine.load()` 和第一帧绘制之前 `await` 字体加载�
 
 | 成员 | 用途与边界 |
 |---|---|
-| `gl`、`comp`、`P` | GL、合成器和线性调色板 |
+| `gl`、`comp`、`P` | GL、合成器和线性调色板；`P.css()`、`P.dim()` 等颜色辅助接口见[绘图 API 参考](../reference/drawing-api.md) |
 | `out`、`clear(color)` | 当前 HDR 输出目标；`clear()` 默认清成 `[0, 0, 0]` |
 | `W`、`H` | 逻辑宽高，亦可读 `gl.w`、`gl.h` |
 | `text`、`type` | 本条目的文字图层与排版工具；每次求值先 `text.clear()` |
 | `lines` | 引擎共享的线段批；每次绘制遵守 `begin()`、绘制、`flush(out)` 顺序 |
 | `music`、`lyrics` | 音乐查询与可选歌词数据 |
-| `narration`、`captions` | 旁白查询与字幕避让信息；空配置时提供安全查询对象 |
+| `narration`、`captions` | 旁白查询与字幕避让信息；空配置时提供安全查询对象；旁白方法与返回字段见[旁白规格](narration.md#运行时旁白表)，字幕接口见[字幕层契约](captions.md) |
 | `style`、`grid` | 已解析风格与按画幅适配的栅格 |
 | `focus` | 段上的声明优先于场景声明，无声明为 `null` |
 | `world` | 当前段解析出的背景对象；已在主渲染路径的场景绘制前铺入 |
 | `params`、`item`、`start`、`end` | 段参数、时间线条目及范围 |
 | `under` | 与 `f.under` 相同 |
-| `util`、`rng` | 工具模块及稳定随机流入口 |
-| `warnings` | 运行期警告数组，工具可向其中追加信息 |
-| `setXform(o)` | 本次求值的整段变换，见下文 |
+| `util`、`rng` | 全部数学工具导出及稳定随机流入口；插值、解析运动、路径、噪声和颜色能力见[绘图 API 参考](../reference/drawing-api.md) |
+| `warnings` | 与 `engine.warnings` 共用的运行期警告数组；需要按帧诊断时向此处追加，避免每帧 `console.warn`；`anim check` 会在试渲染后收集并去重报告 |
+| `xform`、`setXform(o)` | 主合成路径中的段级变换对象及 setter，见下文 |
 | `renderShot(id, t2, o)` | 渲染另一段在整片时间 `t2` 的画面，并贴入本段 |
 
 引擎会在场景返回后自动提交已上传的 `ctx.text` 图层。最小绘制只需 `text.clear()` → 排版 → `text.upload()`；若场景又手动 `comp.draw()` 同一层，引擎仍会再次合成，半透明文字和图形会重复叠加。绘图接口另查 [`gl.js`](../../src/core/gl.js) 与 [`text.js`](../../src/core/text.js)。
@@ -103,7 +107,9 @@ legacy 页面在 `engine.load()` 和第一帧绘制之前 `await` 字体加载�
 
 ## 整段变换
 
-主合成路径每次场景求值前关闭变换。需要变换的每次求值都调用 `ctx.setXform()`；引擎在文字层提交后用外部目标重采样整张 `ctx.out`，包含已经铺好的共享背景，因此它本身不能制造分层视差。
+主合成路径在每个条目上复用一个变换对象，并以 `ctx.xform` 暴露；`ctx.setXform(o)` 更新并返回这个对象。每次场景求值前，引擎把 `on` 设为 `false`、`edge` 设为 `'clamp'`，其余字段可能仍保留前次值，不能把读到旧数值视为本次已启用变换。需要变换的每次求值都调用 setter，它会为省略参数重新填默认值；仅修改对象字段不能代替这个启用步骤。该接口不在 `setup()` 或段间引用的单段渲染路径中提供。
+
+引擎在文字层提交后用外部目标重采样整张 `ctx.out`，包含已经铺好的共享背景，因此它本身不能制造分层视差。
 
 | 参数 | 默认值 | 已实现语义 |
 |---|---|---|
@@ -115,7 +121,7 @@ legacy 页面在 `engine.load()` 和第一帧绘制之前 `await` 字体加载�
 
 `p`、`q` 虽被 setter 接收和校验，但当前矩阵实现不足以支持旧文档所述透视契约；`proj` 没有被 setter 传入。不要以它们作为可用的场景透视接口。非法位移、缩放、旋转或锚点会记入 `engine.errors`，这不等于引擎一定中止绘制。
 
-镜头设计、分层位移与自定义转场做法见[摄影机与转场指南](../guides/camera-and-transitions.md)。
+镜头设计、分层位移、自定义转场以及变换越界时的画面余量处理见[摄影机与转场指南](../guides/camera-and-transitions.md)。
 
 ## 时间线构造与展开
 
@@ -150,6 +156,8 @@ legacy 页面在 `engine.load()` 和第一帧绘制之前 `await` 字体加载�
 对象含字符串 `type` 且 `scene == null` 时为配置档节点。它调用 `shot(type, 模板参数)` 产生场景，再按同一时间线规则布局。模板参数名或模板名错误会抛出包含节点位置的错误。
 
 保留给时间线的键是：`type`、`id`、`dur`、`at`、`overlap`、`params`、`post`、`maxSamples`、`handlesTransition`、`note`、`world`、`worldPass`、`focus`、`carry`、`transition`、`transitionOpts`、`state`、`relayTo`。其余键都是模板参数；显式 `params` 中的同名值优先，`id` 也会传给模板。这里的 `params` 被模板消费，不会原样成为展开段的 `ctx.params`。
+
+新增时间线字段时，必须同步维护 [`timeline.js`](../../src/timeline.js) 的 `TIMELINE_KEYS`，并检查 `cut()`、`configToCut()` 和 `build()` 是否完整透传。白名单遗漏会把字段当作模板参数而报错；透传遗漏则可能让声明在展开后静默消失。
 
 配置档可与 `cut()`、`seq()`、`par()` 混用，但不能与无 `kind`、带 `scene/start/end` 的已展开段混写，否则 `build()` 抛错。模板清单与参数应通过 `node scripts/anim.mjs shots [名字]` 查询，不在本页固定数量。
 

@@ -16,7 +16,9 @@
 node tools/video-frames.mjs input.mp4 assets/my-clip/frames --fps 24 --width 960
 ```
 
-工具生成编号从 `frame_0001.png` 开始的图片和元数据。代码默认设置为 `fps: 24`、`width: 960`、PNG；也支持 `--format jpg`。元数据已存在时默认跳过，指定 `--force` 才重新抽取；重抽会清理输出目录中旧的编号帧，所以每个素材使用独立目录。
+工具生成编号从 `frame_0001.png` 开始的图片和同目录的 `frames.json`；该文件名是加载器固定请求的契约。代码默认设置为 `fps: 24`、`width: 960`、PNG；也支持 `--format jpg`。元数据已存在时默认跳过，指定 `--force` 才重新抽取；重抽会清理输出目录中旧的编号帧，所以每个素材使用独立目录。
+
+已有[批量素材管线](../../tools/pipeline/batch.mjs)任务时，可用 `node tools/pipeline/batch.mjs run <job> --stage frames` 抽帧；该阶段从已存在的 MP4 生成每个 clip 的帧目录，缺 MP4 时跳过。管线还会按自身运行流程处理 reel、任务与素材清单回写，具体配置见[管线说明](../../tools/pipeline/README.md)。
 
 在[素材清单](../../assets/manifest.json)的 `assets` 数组中登记一条记录：
 
