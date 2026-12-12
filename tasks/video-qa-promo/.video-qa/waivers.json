@@ -1,0 +1,11 @@
+{
+  "schema": "video-qa.waivers/1",
+  "waivers": [
+    {
+      "judge": "black.mid_film",
+      "guard": "S04 演示用纯黑 0.52s",
+      "reason": "S04 病灶演示刻意插入半秒纯黑，并非渲染事故",
+      "createdAt": "2026-12-11T13:30:41.585Z"
+    }
+  ]
+}

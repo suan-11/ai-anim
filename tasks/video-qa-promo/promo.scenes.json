@@ -1,0 +1,90 @@
+{
+  "fps": 30,
+  "scenes": [
+    {
+      "id": "s01_hook",
+      "from": 0,
+      "to": 180
+    },
+    {
+      "id": "s02_xray",
+      "from": 180,
+      "to": 375
+    },
+    {
+      "id": "s03_static",
+      "from": 375,
+      "to": 525
+    },
+    {
+      "id": "s04_blackflash",
+      "from": 525,
+      "to": 690
+    },
+    {
+      "id": "s05_fakenum",
+      "from": 690,
+      "to": 885
+    },
+    {
+      "id": "s06_offbeat",
+      "from": 885,
+      "to": 1065
+    },
+    {
+      "id": "s07_gate",
+      "from": 1065,
+      "to": 1200
+    },
+    {
+      "id": "s08_qa_video",
+      "from": 1200,
+      "to": 1470
+    },
+    {
+      "id": "s09_qa_rhythm",
+      "from": 1470,
+      "to": 1710
+    },
+    {
+      "id": "s10_qa_captions",
+      "from": 1710,
+      "to": 1980
+    },
+    {
+      "id": "s11_qa_facts",
+      "from": 1980,
+      "to": 2265
+    },
+    {
+      "id": "s12_blind",
+      "from": 2265,
+      "to": 2535
+    },
+    {
+      "id": "s13_govern",
+      "from": 2535,
+      "to": 2820
+    },
+    {
+      "id": "s14_ci",
+      "from": 2820,
+      "to": 3075
+    },
+    {
+      "id": "s15_rc1_gate",
+      "from": 3075,
+      "to": 3390
+    },
+    {
+      "id": "s16_rc1_blind",
+      "from": 3390,
+      "to": 3660
+    },
+    {
+      "id": "s17_cta",
+      "from": 3660,
+      "to": 3900
+    }
+  ]
+}
