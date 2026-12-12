@@ -66,14 +66,21 @@ export async function openRemotionSession({ compositionId, inputProps = {}, bina
     }
   };
   try {
-    const serveUrl = await bundle({
-      entryPoint: path.join(pkgDir, 'index.ts'), outDir,
-      publicDir: path.join(ROOT, 'public'),
-      webpackOverride: createWebpackOverride({ pkgDir, rootDir: ROOT }),
-      enableCaching: true,
-    });
-    // 与 Remotion CLI 一样在启动时设置像素比。只传 renderMedia.scale 会改变小字号的栅格化。
-    browser = await openBrowser('chrome', { browserExecutable, forceDeviceScaleFactor, logLevel: 'warn' });
+    // 打包和浏览器互不依赖。失败时先等两边结束，保证临时目录和浏览器都可回收。
+    // Chrome 启动时同步设置像素比。只传 renderMedia.scale 会改变小字号的栅格化。
+    const [built, opened] = await Promise.allSettled([
+      bundle({
+        entryPoint: path.join(pkgDir, 'index.ts'), outDir,
+        publicDir: path.join(ROOT, 'public'),
+        webpackOverride: createWebpackOverride({ pkgDir, rootDir: ROOT }),
+        enableCaching: true,
+      }),
+      openBrowser('chrome', { browserExecutable, forceDeviceScaleFactor, logLevel: 'warn' }),
+    ]);
+    if (opened.status === 'fulfilled') browser = opened.value;
+    if (built.status === 'rejected') throw built.reason;
+    if (opened.status === 'rejected') throw opened.reason;
+    const serveUrl = built.value;
     const shared = {
       serveUrl, inputProps, puppeteerInstance: browser, browserExecutable, binariesDirectory,
       timeoutInMilliseconds: renderSettings.timeoutInMilliseconds, logLevel: /** @type {const} */ ('warn'),
@@ -114,9 +121,12 @@ export async function openRemotionSession({ compositionId, inputProps = {}, bina
       /** @param {{ output: string, start: number, end: number, scale: number, crf: number, onFrame?: (n: number) => void }} p */
       renderVideo({ output, start, end, scale, crf, onFrame }) {
         // 与 packages/remotion/remotion.config.ts 同档。音轨由 CLI 在所有片段拼完后统一封装。
+        // 短片和短分块的页面初始化占比较高。长片保留原有并发度。
+        const concurrency = end - start + 1 <= 2 * composition.fps
+          ? Math.min(2, renderSettings.concurrency) : renderSettings.concurrency;
         return renderMedia({
           ...shared, composition, outputLocation: output, frameRange: [start, end], scale, crf,
-          imageFormat: renderSettings.imageFormat, concurrency: renderSettings.concurrency,
+          imageFormat: renderSettings.imageFormat, concurrency,
           codec: 'h264', muted: true, overwrite: true,
           onProgress: ({ renderedFrames }) => onFrame?.(renderedFrames),
         });

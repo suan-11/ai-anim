@@ -73,6 +73,7 @@ const isCiEligible = (it) => !it.ciExclude && CI_GROUPS.some((g) => it.name.star
 
 /** @type {Item[]} */
 const ITEMS = [
+  { name: 'unit:private-vite', cmd: ['tools/test-private-vite.mjs'], note: '私有服务端口避让、当前任务和跨任务模块变更检测' },
   { name: 'unit:cli-layout', cmd: ['tools/test-cli-layout.mjs'], note: 'CLI 入口小于 400 行、命令文件与分发表双向覆盖、会话私有与旧导出兼容' },
   { name: 'unit:env-probe', cmd: ['tools/test-env-probe.mjs'], note: 'A5 浏览器判定：装了驱动包 ≠ 有浏览器；「只有安装包、没有浏览器」必须判 false（5 项离线夹具）' },
   { name: 'unit:board', cmd: ['tools/test-board.mjs'], note: 'C2 分镜板排版纯函数：段中点采样 / id·时长·note 标注 / at 夹取 / 长 note 截断' },
@@ -276,6 +277,7 @@ const ITEMS = [
   { name: 'probe:three', needs: ['chrome'], cmd: ['tools/probe-three.mjs'], note: '第 3 种 3D 的桥：朝向 / 两条颜色管线一致 / 线性 alpha（10 项）', timeout: 20 * 60e3 },
   { name: 'probe:film-playback', needs: ['chrome'], cmd: ['tools/probe-film-playback.mjs'], note: 'HTML 内联、外置与静音播放的字幕拍点、音画跳转和重播', timeout: 2 * 60e3 },
   { name: 'probe:canvas-upload', needs: ['chrome'], cmd: ['tools/probe-canvas-upload.mjs'], note: 'Canvas2D 上传与原生 sRGB 字节对照、透明度、清空、缩放、跨层隔离与回退', timeout: 2 * 60e3 },
+  { name: 'probe:finite-scan', needs: ['chrome'], cmd: ['tools/probe-finite-scan.mjs'], note: '逐像素预检和 FLOAT 全图扫描对照，覆盖 NaN、±Inf、阈值和非整块边界', timeout: 2 * 60e3 },
   { name: 'probe:frame-output', needs: ['chrome'], cmd: ['tools/probe-frame-output.mjs'], note: 'Remotion 桥逐像素对照、legacy 帧头与 NV12 字节、在途帧上限', timeout: 2 * 60e3 },
   { name: 'probe:nv12', needs: ['chrome'], cmd: ['tools/probe-nv12.mjs', '_calib'], note: '出片推流的新编码路径：GPU 的 NV12 vs CPU 参考实现（判据 ±1）', timeout: 20 * 60e3 },
   { name: 'probe:r8', needs: ['chrome'], cmd: ['tools/probe-r8.mjs'], note: 'NV12 回读的 R8/RG8 路径：ANGLE 的 readPixels(RED/RG) 支持度 + PACK_ALIGNMENT（含非 4 对齐宽度；全绿才退出 0）', timeout: 20 * 60e3 },

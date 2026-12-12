@@ -1,10 +1,17 @@
 // @ts-check
 /** node tools/probe-frame-output.mjs — 验证 Remotion 显示像素、legacy 推流帧头和在途帧上限。 */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { WebSocketServer } from 'ws';
 import { openProbePage } from './lib/probe-page.mjs';
 
 const { page, close } = await openProbePage({ task: 'demo', port: 5428 });
+const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+const options = { inflight: 2, from: 1, to: 1.1, fps: 60, samples: 'auto', worker: true };
 try {
-  await page.evaluate(async () => {
+  await once(server, 'listening');
+  const expected = await page.evaluate(async (options) => {
     const engine = window.__animEngine;
     const { gl } = engine;
     const { ctx: g, pw: w, ph: h } = gl;
@@ -40,11 +47,14 @@ try {
     assert(g.getError() === g.NO_ERROR, '显示路径出现 GL 错误');
 
     // 保留真实的渲染和回读，仅用手动 ack 的接收方模拟慢编码器。
-    const WebSocketImpl = window.WebSocket;
+    const WebSocketImpl = window.WebSocket, WorkerImpl = window.Worker;
+    const hashes = [];
     const read = engine.readNV12;
     const messages = [], frames = [];
     let socket;
     try {
+      // 模拟禁止 Worker 的网页，验证回退仍受 ACK 约束。
+      window.Worker = class { constructor() { throw new Error('Worker unavailable'); } };
       window.WebSocket = class {
         constructor() { socket = this; }
         send(message) { messages.push(message); }
@@ -55,7 +65,7 @@ try {
         frames.push({ header: [this.lastSamples, dx, dy], pixels: pixels.slice() });
         return pixels;
       };
-      window.__anim.stream({ ws: 'ws://localhost', inflight: 2, from: 1, to: 1.1, fps: 60, samples: 'auto' });
+      window.__anim.stream({ ...options, ws: 'ws://localhost' });
       socket.onopen();
       assert(messages.length === 2, '初始在途帧数应为 2');
       socket.onmessage({ data: 'other' });
@@ -68,6 +78,7 @@ try {
       // 延后读取，确保复用的帧头和 NV12 缓冲不会改写已排队的数据。
       for (const [i, { header, pixels }] of frames.entries()) {
         const data = await new Response(messages[i]).arrayBuffer();
+        hashes.push([...new Uint8Array(await crypto.subtle.digest('SHA-256', data))]);
         const view = new DataView(data);
         assert(data.byteLength === 12 + w * h * 1.5, `帧 ${i} 长度错误`);
         header.forEach((v, k) => assert(view.getFloat32(4 * k, true) === Math.fround(v), `帧 ${i} 头字段 ${k} 错误`));
@@ -78,11 +89,42 @@ try {
       }
       assert(!engine.renderErrors.length, '场景渲染有异常');
     } finally {
+      window.Worker = WorkerImpl;
       window.WebSocket = WebSocketImpl;
       engine.readNV12 = read;
     }
+    return hashes;
+  }, options);
+
+  // 真实 Worker 在独立全局中使用 WebSocket。主线程禁止直连，确保这次没有回退。
+  const received = [];
+  const finished = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Worker 推流超时')), 30000).unref();
+    server.once('connection', client => {
+      client.on('error', reject);
+      client.on('message', (data, binary) => {
+        if (binary) {
+          received.push([...createHash('sha256').update(data).digest()]);
+          client.send('ack');
+        } else {
+          clearTimeout(timer);
+          client.close();
+          resolve(String(data));
+        }
+      });
+      client.on('close', () => { clearTimeout(timer); reject(new Error('Worker 提前结束')); });
+    });
   });
-  console.log('✓ 显示画布与读回像素一致，256 级色阶、6 帧 NV12、帧头和在途上限通过');
+  const ws = 'ws://127.0.0.1:' + server.address().port;
+  const [done] = await Promise.all([finished, page.evaluate(o => {
+    window.WebSocket = class { constructor() { throw new Error('意外回退到主线程'); } };
+    window.__anim.stream(o);
+  }, { ...options, ws })]);
+  assert.deepEqual(JSON.parse(done), { done: 6 });
+  assert.deepEqual(received, expected, 'Worker 输出帧头、NV12 和顺序应与回退路径一致');
+  console.log('✓ 显示画布、256 级色阶、6 帧 Worker 和回退路径的 NV12、帧头与在途上限通过');
 } finally {
+  for (const client of server.clients) client.terminate();
+  server.close();
   await close();
 }

@@ -528,8 +528,12 @@ async function renderRemotion(command, { task, id, meta, options }, getSession) 
   log(`Remotion ${draft ? '草稿 ' : ''}${from}→${to}s，${size.join('×')} @${fps}fps，共 ${total} 帧`);
   progress(0);
   const verify = async (file, count, timestamps = false) => {
-    const issues = await checkVideoFile(file, count, { what: 'Remotion 出片', count: true, fps, width: size[0], height: size[1] });
-    return issues.length || !timestamps ? issues : checkTimestamps(file, fps, count, { all: true });
+    // PTS 只需解包，和逐帧解码计数并行，仍逐项检查每个缓存块和拼接结果。
+    const [issues, timing] = await Promise.all([
+      checkVideoFile(file, count, { what: 'Remotion 出片', count: true, fps, width: size[0], height: size[1] }),
+      timestamps ? checkTimestamps(file, fps, count, { all: true }) : [],
+    ]);
+    return issues.length ? issues : timing;
   };
   // 音轨在暂存目录内封装完再原子发布到 output，失败时不破坏旧成片、也不留 .silent.mp4。
   // 两条路径返回后，renderFile 都会在 rename 前调用 assertForPublish 重读全部内容。

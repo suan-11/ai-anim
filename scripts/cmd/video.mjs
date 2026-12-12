@@ -31,22 +31,9 @@ const FRAME_HEADER = 12;
 /**
  * `--scan-nf` 的默认值：**出片时每 N 帧扫一次浮点缓冲里的 NaN / ±Inf**（BACKLOG 1-4）。
  *
- * 30 这个数是**实测定的**（1080p / demo / 本机核显，2026-10-10）：
- *   · 一次扫描的代价 = **40ms**，与这一帧有几个子帧无关（整屏 8MB 浮点回读 + JS 扫 2M 像素）：
- *       samples=1：91.3 → 130.8 ms/帧（每帧都扫）；8 子帧：313 → 353 ms/帧（每帧都扫）
- *   · 每 30 帧扫一次 ⇒ 平均 +1.3ms/帧。实测同一段 90 帧：28.2s → 28.3s（**+0.35%**）
- *   · demo 整片 999 帧 / 14.3 分钟 ⇒ 34 次扫描 = 1.4s（+0.16%）
- * 远低于「代价可观（>5%）」，所以**默认开着**：这一类事故以前只有 `check` 才发现得了，
- * 而成片路径一旦写坏就是整段白/黑（实测夹具：NaN 段 `check` 报 3,110,400 像素）。
- * 想让出片完全不受影响就 `--scan-nf 0`；想扫得更密就 `--scan-nf 1`（≈ +44% 帧时间，只适合短片段）。
- *
- * ⚠ 代价随**像素数**线性涨 —— **2026-10-16 实测了 4K**（BACKLOG 头部 ⑧；夹具
- *   `tasks/_style-sampler`、`shot --from 0 --to 2 --samples 1`、120 帧、同一台机器）：
- *     · 1080p：`--scan-nf 0` 12.1 fps（82.6 ms/帧）→ `--scan-nf 1` 8.3 fps（120.5 ms/帧）⇒ 一次 **+38ms**
- *     · 4K（`--scale 2`）：3.6 fps（279 ms/帧）→ 2.3 fps（431 ms/帧）⇒ 一次 **+152ms**
- *     · 比值 **4.0×**（与像素数 ×4 一致）。摊到默认档（每 30 帧一次）：4K **+5.1ms/帧 = +1.8%**
- *   ⇒ 默认开着在 4K 下依然划算；`--scan-nf 1` 在 4K 是 **+55%**，只适合几秒的片段。
- *   极高帧率/极廉价场景下占比会更高，那时用 `--scan-nf 0` 关掉或加大 N。全文见 `docs/reference/PERF.md` §7.1。
+ * 保留每 30 帧一次的频率和首帧检查。默认阈值下 GPU 逐像素预检，异常时仍由 JS 逐项计数和定位。
+ * 1080p 正常帧读取 129,600 字节标记图，异常时再读 33,177,600 字节浮点图。
+ * 用 --scan-nf 1 可逐帧诊断。旧版全图读回开销见 docs/pending/reference/PERF.md §7.1，现有实测见 docs/staging/reference/PERF.md §12。
  */
 const DEFAULT_SCAN_NF = 30;
 
@@ -92,7 +79,7 @@ async function measureSpeed({ info, from, to, fps, samples, shutter, n = 10 }) {
  *
  * C-1：改成**按档预估**。老版本只测「这次手上的参数」，而用户真正要回答的问题
  * 是两档各自的价钱 —— 草稿档（`--draft`：绝对 scale 0.5 + samples 1）与
- * 成片档（任务 scale + samples auto），两者差 8–24×（docs/reference/PERF.md A1）：
+ * 成片档（任务 scale + samples auto），两者差 8–24×（docs/pending/reference/PERF.md A1）：
  * 只看成片档会被分钟数吓住、只看草稿档会被速度骗到。现在一次 dry-run 两档都测
  * （缺的档另起一个短会话，`--scale` 沿用档位定义），两行分钟数都给。
  * 非标准参数（比如 `--samples 8`）不属于任何一档时，补一行「本次参数」。
@@ -872,7 +859,7 @@ async function renderToFile({ task, info, out, from, to, fps, samples, shutter, 
     '-y', '-loglevel', 'error',
     // 页面推来的是 **NV12**（GPU 上已经做完 linear→sRGB→BT.709 limited 的 4:2:0，见
     // src/core/gl.js 的 `readNV12`）—— 每帧 3.11MB 而不是 RGBA 的 8.3MB，
-    // 传输（Chrome→Node 的 ws 上限 ~110MB/s）从 ~73ms/帧降到 ~28ms/帧（docs/reference/PERF.md §5.3–§5.4）。
+    // 传输（Chrome→Node 的 ws 上限 ~110MB/s）从 ~73ms/帧降到 ~28ms/帧（docs/pending/reference/PERF.md §5.3–§5.4）。
     '-f', 'rawvideo', '-pix_fmt', 'nv12', '-s', `${pw}x${ph}`, '-r', String(fps), '-i', 'pipe:0',
   ];
   if (withAudio) args.push('-ss', String(audioFrom), '-i', audioFile);
