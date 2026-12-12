@@ -11,6 +11,7 @@ import { EventEmitter } from 'node:events';
 import * as adapters from '../scripts/lib/render-output.mjs';
 import { resolveAudioTracks as readAudioTracks } from '../scripts/lib/cli/audio.mjs';
 import { blockSignature } from '../scripts/lib/blocksig.mjs';
+import { renderStills } from '../scripts/lib/cli/remotion-api.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-export-fidelity-'));
 const noop = () => {};
@@ -293,14 +294,14 @@ try {
   const meta={composition:'fixture-comp',eval:'task-eval',samples:1};
   const rmContext=vm.createContext({
     ...fs,...adapters,path,os,createHash,ROOT:root,process,console,Buffer,log:noop,warn:noop,lockRenderTask:()=>noop,
-    localBrowser: () => undefined,
+    localBrowser: () => undefined, renderStills,
     openRemotionSession: async (options) => {
       const run = { options, frames: [], videos: [], closed: 0 };
       sessions.push(run);
       return {
-        async renderFrame({ output, frame, scale }) {
+        async renderFrame({ frame, scale }) {
           run.frames.push([frame, scale]);
-          fs.writeFileSync(output, 'still');
+          return { buffer: Buffer.from(`frame-${frame}`) };
         },
         async renderVideo({ output, start, end, scale, crf, onFrame }) {
           run.videos.push([start, end, scale, crf]);
@@ -355,6 +356,28 @@ try {
   check(sessions.length === beforeStills + 1 && stills.options.inputProps.samples === 8 && stills.options.forceDeviceScaleFactor === .5,
     'Remotion 多张图复用一次打包和浏览器，保留采样与启动像素比');
   assert.deepEqual(stills.frames, [[24,.5],[0,.5],[95,.5]]);
+  assert.equal(fs.readFileSync(path.join(root, 'stills', 'f_0004.000.png'), 'utf8'), 'frame-95');
+  const jobs = [3, 1, 3, 0, 6, 2, 4, 7, 5].map(frame => ({ frame, scale: .5 }));
+  let active = 0, peak = 0;
+  const written = [];
+  const renderFrame = async ({ frame }) => {
+    peak = Math.max(peak, ++active);
+    await new Promise(resolve => setTimeout(resolve, 8 - frame));
+    active--;
+    return { buffer: Buffer.from([frame]) };
+  };
+  await renderStills({ renderFrame }, jobs, (request, bytes) => {
+    assert.equal(request.frame, bytes[0]);
+    written.push(request.frame);
+  });
+  assert.deepEqual(written, jobs.map(job => job.frame));
+  check(peak > 1 && peak <= 4, '非连续时刻有界并行，乱序完成和重复帧按请求顺序写入');
+  await assert.rejects(renderStills({ renderFrame: async item => {
+    if (item.frame === 1) throw new Error('bad still');
+    return renderFrame(item);
+  } }, jobs, noop), /bad still/);
+  check(active === 0, '出错时等待同批渲染完成再关闭会话');
+  await assert.rejects(renderStills({ renderFrame: async () => ({ buffer: null }) }, jobs, noop), /空 PNG/);
   await rmContext.runRemotion('video', [...rmArgs, '--draft', '--dry-run']);
   assert.deepEqual(sessions.at(-1).videos, [[0,9,.5,20]]);
   check(sessions.at(-1).options.inputProps.samples === 1 && fs.readFileSync(rmOutput,'utf8') === 'approved old', '测速沿用草稿档且不覆盖成片');

@@ -1,6 +1,6 @@
 # PERF.md —— 渲染要多久、瓶颈在哪、怎么加快（实测数据）
 
-> **§10 记录了批量出图、分段导出和推流的提速**，基线已包含 §9 的 Canvas2D 上传优化。§1–8 记录 legacy 的历史实测。Remotion 迁移另见 [`docs/status/HANDOVER-remotion.md`](../status/HANDOVER-remotion.md)。复跑旧引擎命令时显式加 `--renderer legacy`，性能结论只用于对应机器、任务与采样参数。
+> **§11 记录了评审片段和多时刻截图的提速**。§10 记录了分段导出和推流，基线已包含 §9 的 Canvas2D 上传优化。§1–8 记录 legacy 的历史实测。Remotion 迁移另见 [`docs/status/HANDOVER-remotion.md`](../status/HANDOVER-remotion.md)。复跑旧引擎命令时显式加 `--renderer legacy`，性能结论只用于对应机器、任务与采样参数。
 
 > **A1 · 草稿档 `--draft`（2026-10-25）**：半分辨率（960×540）+ `samples=1`。同一台机器、
 > `_calib --from 0 --to 1`（60 帧，`samples=1`）：**1080p 13.5 fps / 4.4s → 540p 33.5 fps / 1.8s = 2.5×**。
@@ -521,5 +521,27 @@ node scripts/anim.mjs video demo --renderer legacy --draft --from 1 --to 5 --sam
 node scripts/anim.mjs video demo --renderer legacy --draft --scale 1 --from 1 --to 3 --samples 1 --breakdown --noaudio -o out/_bench/fullsize.mp4
 node tools/probe-frame-output.mjs
 node tools/smoke-backpressure.mjs demo 0.5 30 12
+node tools/test-export-fidelity.mjs
+```
+
+## 11. 评审短片和多时刻截图
+
+2026-12-12 在 §9 的机器上，以合入 PR #23 的 `290dea2` 为基线。两轮均用 Remotion、`--scale 0.5 --samples 1`，独立输出，按原帧率计时。`still` 从进程启动量到退出。评审采集只计 `captureOpening`，包含写 PNG、编码、混音轨封装和验片，另列计入启动会话的时间。下表是单次实测。
+
+| 工作量 | 改前 | 改后 | 提速 |
+|---|---:|---:|---:|
+| `j-lens` 开头和兑现处两段短片、22 张定点图 | 92.42 s | 14.20 s | 6.51× |
+| 同一项计入打包和打开浏览器 | 94.45 s | 16.25 s | 5.81× |
+| `still reuleaux` 12 个时刻 | 11.28 s | 7.39 s | 1.53× |
+| `still example-config-only` 12 个时刻 | 9.79 s | 6.59 s | 1.48× |
+
+原先每张 PNG 都单独调用 `renderStill`，即便浏览器已经启动，页面仍会重新加载。连续片段现在每段调用一次 `renderFrames`，复用两个页面，按原片帧号写出无损 PNG。两种渲染器都直接从这些 PNG 中保留定点图。`j-lens` 从渲染 150 张降到 128 张，短片仍为 90 帧和 38 帧。非连续时刻沿用 `renderStill`，每批最多 4 张，按请求顺序写入，遇到错误先等同批结束再关闭浏览器。
+
+两组 `still` 共 24 张 PNG 前后逐字节相同。`j-lens` 两段短片各自的 AAC 音轨、帧数和时长相同。22 张定点图的 34,214,400 个 RGB 通道值中有 138 个发生变化，最大差 2 级（满量程 255）。两段 H.264 解码后的 RGB 平均绝对差分别为 0.149 和 0.027。`video` 的渲染与编码逻辑没有改动，整片导出不能套用上表的评审提速倍数。
+
+```sh
+node scripts/anim.mjs still reuleaux -t 1,1.3,1.6,2.2,2.7,3.03,3.6,4.25,5.1,5.7,6.1,6.9 --samples 1 --scale 0.5 -o out/_bench/bridge-stills
+node scripts/anim.mjs still example-config-only -t 0,0.2,0.7,1.25,1.6,2.1,3.8,4.1,5.9,8,9,10.2 --samples 1 --scale 0.5 -o out/_bench/native-stills
+node tools/test-opening-capture.mjs --media
 node tools/test-export-fidelity.mjs
 ```

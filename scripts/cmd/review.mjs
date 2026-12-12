@@ -9,7 +9,7 @@ import { collectRenderErrors, reportErrors } from "../lib/cli/gates.mjs";
 import { die, log, warn } from "../lib/cli/log.mjs";
 import { ROOT, pickTask, taskOut } from "../lib/cli/paths.mjs";
 import { getRegisteredTask } from "../lib/cli/remotion.mjs";
-import { openRemotionSession } from "../lib/cli/remotion-api.mjs";
+import { openRemotionSession, renderStills } from "../lib/cli/remotion-api.mjs";
 import { closeSession, getSession, openSession } from "../lib/cli/session.mjs";
 import { writeContactSheet } from "../lib/cli/sheet.mjs";
 import { evaluateRegisteredTask } from "../lib/remotion-registry.mjs";
@@ -84,7 +84,7 @@ async function cmdReview(opts = {}) {
   const openingOptions = { renderer, variant: opt('variant', ''), style: opt('style', ''), noaudio, fps: fpsOverride, samples, shutter, scale, tol };
   // Mark a new full review before loading/bundling. A failed load cannot reuse an older pass.
   if (!only) prepareOpeningEvidence(outDir, { ...openingOptions, source: beforeSession });
-  const recordOpening = async (timeline, fps, duration, renderFrame, sampleMode, renderScale, runtimeErrors = []) => {
+  const recordOpening = async (timeline, fps, duration, { renderFrame, renderSequence, sampleMode, renderScale, runtimeErrors = [] }) => {
     if (beforeSession !== openingContentSignature(ROOT, task, { renderer })) {
       throw new Error('加载场景期间源码/素材已变化，请停止编辑后重跑review');
     }
@@ -96,7 +96,7 @@ async function cmdReview(opts = {}) {
     log('  · 采集原片开头0–3s与兑现处固定时间帧、连续短片');
     openingEvidence = await captureOpening({ outDir, only, selectedTimeline: timeline, originalTimeline: only ? openingGate.context?.timeline : timeline,
       duration, fps, source: openingGate.source, ...openingOptions, events: openingGate.opening?.events ?? [],
-      renderFrame, audio: resolveAudioTracks(task).packaging, samples: sampleMode, scale: renderScale, shutter,
+      renderFrame, renderSequence, audio: resolveAudioTracks(task).packaging, samples: sampleMode, scale: renderScale, shutter,
       tol: openingOptions.tol, errors: runtimeErrors });
     if (openingEvidence.status === 'skipped') warn('  · 开头审查 skipped：' + openingEvidence.reason);
     if (openingGate.contentSource !== openingContentSignature(ROOT, task, { renderer })) {
@@ -147,9 +147,13 @@ async function cmdReview(opts = {}) {
       inputProps,
     });
     try {
-      await recordOpening(timeline, evalRes.fps, evalRes.durationInFrames / evalRes.fps,
-        (frame, output) => remSession.renderFrame({ frame, scale: remScale, output }), remSamples, remScale);
+      await recordOpening(timeline, evalRes.fps, evalRes.durationInFrames / evalRes.fps, {
+        sampleMode: remSamples, renderScale: remScale,
+        renderSequence: range => remSession.renderSequence({ ...range, scale: remScale }),
+      });
       // 1) 每段 0.15 / 0.50 / 0.85 三帧
+      const frameAt = t => Math.min(evalRes.durationInFrames - 1, Math.round(t * evalRes.fps));
+      const stills = [];
       for (let i = 0; i < timeline.length; i++) {
         const s = timeline[i];
         const dur = Math.max(0.05, s.end - s.start);
@@ -157,28 +161,29 @@ async function cmdReview(opts = {}) {
         const row = { id: String(s.id ?? `seg${i + 1}`), start: s.start, end: s.end, dur, frames: [] };
         for (const frac of [0.15, 0.5, 0.85]) {
           const t = s.start + dur * frac;
-          const frame = Math.min(evalRes.durationInFrames - 1, Math.round(t * evalRes.fps));
+          const frame = frameAt(t);
           const tag = String(Math.round(frac * 100)).padStart(2, '0');
           const fname = `${String(i + 1).padStart(2, '0')}_${safeId}_p${tag}.png`;
           const fpath = path.join(framesDir, fname);
-          await remSession.renderFrame({ frame, scale: remScale, output: fpath });
+          stills.push({ frame, scale: remScale, file: fpath, id: row.id, tag, t });
           row.frames.push({ frac, t, file: fpath });
-          log(`  [${row.id}] p=${tag}% t=${t.toFixed(2)}s (f=${frame}) → ${path.relative(ROOT, fpath)}`);
         }
         segRows.push(row);
       }
+      await renderStills(remSession, stills, ({ file, id, tag, t, frame }, buffer) => {
+        writeFileSync(file, buffer);
+        log(`  [${id}] p=${tag}% t=${t.toFixed(2)}s (f=${frame}) → ${path.relative(ROOT, file)}`);
+      });
 
       // 2) board.png（ffmpeg tile，不用 drawtext）
+      const sheetFrames = async (times, scale, prefix) => {
+        const jobs = times.map((time, i) => ({ frame: frameAt(time), scale, file: path.join(tmpDir, `${prefix}_${i}.png`) }));
+        await renderStills(remSession, jobs, ({ file }, buffer) => writeFileSync(file, buffer));
+        return jobs.map(job => job.file);
+      };
       const { times: bTimes } = planBoard(timeline, { at: 0.5 });
       if (bTimes.length) {
-        const bFiles = [];
-        const bScale = Math.min(1, 480 / evalRes.width);
-        for (let idx = 0; idx < bTimes.length; idx++) {
-          const frame = Math.min(evalRes.durationInFrames - 1, Math.round(bTimes[idx] * evalRes.fps));
-          const tmpFile = path.join(tmpDir, `board_${idx}.png`);
-          await remSession.renderFrame({ frame, scale: bScale, output: tmpFile });
-          bFiles.push(tmpFile);
-        }
+        const bFiles = await sheetFrames(bTimes, Math.min(1, 480 / evalRes.width), 'board');
         boardFile = path.join(outDir, 'board.png');
         await makeTileSheet(bFiles, boardFile, { cols: Math.min(4, timeline.length), cellWidth: 420 });
         log(`  ✓ board → ${path.relative(ROOT, boardFile)}`);
@@ -198,13 +203,7 @@ async function cmdReview(opts = {}) {
           const before = timeline.filter((it) => c - 0.001 >= it.start && c - 0.001 < it.end).map((it) => it.id);
           const after = timeline.filter((it) => Math.abs(it.start - c) < 0.02).map((it) => it.id);
           const times = Array.from({ length: n }, (_, idx) => Math.max(0, c - win + step * idx));
-          const cFiles = [];
-          for (let j = 0; j < times.length; j++) {
-            const frame = Math.min(evalRes.durationInFrames - 1, Math.round(times[j] * evalRes.fps));
-            const tmpFile = path.join(tmpDir, `cut_${ci}_${j}.png`);
-            await remSession.renderFrame({ frame, scale: cScale, output: tmpFile });
-            cFiles.push(tmpFile);
-          }
+          const cFiles = await sheetFrames(times, cScale, `cut_${ci}`);
           const cfile = path.join(cutsDir, `cut_${c.toFixed(3)}s.png`);
           await makeTileSheet(cFiles, cfile, { cols: n, cellWidth: 320 });
           cutRows.push({ t: c, label: `${before.join('+') || '—'} → ${after.join('+') || '—'}`, file: cfile });
@@ -249,10 +248,13 @@ async function cmdReview(opts = {}) {
 
       log(`生成评审包：${task} · round-${roundNum}（${timeline.length} 段，samples=${samples}）→ ${path.relative(ROOT, outDir)}`);
       const reviewFps = fpsOverride ?? info.fps;
-      await recordOpening(timeline, reviewFps, info.duration, async (frame, output) => {
-        const r = await renderReviewStill(getSession().page, frame / reviewFps, { samples, shutter, tol });
-        writeFileSync(output, Buffer.from(String(r.png).split(',')[1], 'base64'));
-      }, samples, info.scale, reportErrors(info));
+      await recordOpening(timeline, reviewFps, info.duration, {
+        sampleMode: samples, renderScale: info.scale, runtimeErrors: reportErrors(info),
+        async renderFrame(frame, output) {
+          const r = await renderReviewStill(getSession().page, frame / reviewFps, { samples, shutter, tol });
+          writeFileSync(output, Buffer.from(String(r.png).split(',')[1], 'base64'));
+        },
+      });
 
       // 1) 每段 0.15 / 0.50 / 0.85 三帧
       for (let i = 0; i < timeline.length; i++) {

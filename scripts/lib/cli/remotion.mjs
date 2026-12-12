@@ -11,7 +11,7 @@ import { checkTimestamps, checkVideoFile, ffmpegCmd, runFfmpeg } from './media.m
 import { ROOT, taskOut } from './paths.mjs';
 import { extractRenderer, REMOTION_SUPPORTED_CMDS } from './renderer.mjs';
 import { lockRenderTask } from './session.mjs';
-import { localBrowser, openRemotionSession } from './remotion-api.mjs';
+import { localBrowser, openRemotionSession, renderStills } from './remotion-api.mjs';
 import { assertOpeningForRender } from '../opening-gate.mjs';
 import { openingContentSignature } from '../opening.mjs';
 import { createRenderSourceGuard, stageRenderOutput } from '../render-output.mjs';
@@ -451,17 +451,16 @@ async function renderRemotion(command, { task, id, meta, options }, getSession) 
     const progress = frameProgress(times.length);
     progress(0);
     const session = await getSession(inputProps, scale);
-    for (const [index, time] of times.entries()) {
-      const frame = Math.min(durationInFrames - 1, Math.round(time * fps));
+    const requests = times.map((time, index) => ({ time, index, scale,
+      frame: Math.min(durationInFrames - 1, Math.round(time * fps)),
+    }));
+    await renderStills(session, requests, async ({ frame, index, time }, buffer) => {
       const suffix = options.has('out') ? '' : '.remotion';
       const output = path.join(outDir, `f_${time.toFixed(3).padStart(8, '0')}${suffix}.png`);
-      await renderFile(output, async (pending) => {
-        await session.renderFrame({ frame, scale, output: pending });
-        if (statSync(pending).size === 0) throw new Error('Remotion 生成了空 PNG');
-      });
+      await renderFile(output, pending => writeFileSync(pending, buffer));
       progress(index + 1);
       log(`  t=${time.toFixed(3)}s  帧 ${frame}  ${path.relative(ROOT, output)}`);
-    }
+    });
     return;
   }
 
