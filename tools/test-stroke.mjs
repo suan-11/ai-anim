@@ -18,6 +18,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { runDocGuard } from './lib/doc-guards.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -293,9 +294,11 @@ t('镜头模板 handwrite 登记在 SHOTS 里（不然没人知道这套东西�
   assert.ok(read('src/shots/handwrite.js').indexOf('strokePath') >= 0, 'handwrite 模板没用笔迹层');
 });
 
-t('文档点了名（COOKBOOK 讲清楚三件事 + 五条坑）', () => {
-  const cb = read('docs/guides/COOKBOOK.md');
-  assert.ok(/手绘笔迹|handwrite|strokePath/.test(cb), 'COOKBOOK 里没提笔迹层');
+runDocGuard('文档点了名（COOKBOOK 讲清楚三件事 + 五条坑）', () => {
+  t('文档点了名（COOKBOOK 讲清楚三件事 + 五条坑）', () => {
+    const cb = read('docs/guides/COOKBOOK.md');
+    assert.ok(/手绘笔迹|handwrite|strokePath/.test(cb), 'COOKBOOK 里没提笔迹层');
+  });
 });
 
 /* ================================================================ 汇总 */

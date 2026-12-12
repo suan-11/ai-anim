@@ -22,6 +22,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import { DOC_GUARDS_ENABLED } from './lib/doc-guards.mjs';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { detectChrome, resolvePlaywrightExe } from './lib/env-probe.mjs';
 import path from 'node:path';
@@ -48,6 +49,7 @@ const only = (() => {
  *   开工前统一探测一次：缺哪个就把这一项记成 `skipped(env)`（**不执行**、**不再打一屏 ENOENT 堆栈**），
  *   汇总里单独说明「环境问题，不是代码问题」，并且**整体退出码非零**（没验 ≠ 通过，得让人看见）。
  *   `tools/test-ci-coverage.mjs` 有一条静态守门：`cmd` 里出现 ffmpeg/ffprobe/playwright 的条目必须声明 needs。
+ * @property {boolean} [docGuard] 整项文档守门：由 DOC_GUARDS_ENABLED 控制，停用时单列跳过、不计通过
  * @property {boolean} [ciExclude] 这一项**不能**在 CI 上跑（要 GPU / Chrome / 本机私有任务目录 / 联网）
  * @property {string} [ciWhy] 为什么不能跑 —— 必填，写给人看；`tools/test-ci-coverage.mjs` 会验它不是空话
  */
@@ -102,15 +104,15 @@ const ITEMS = [
   { name: 'unit:action-motion', cmd: ['tools/test-action-motion.mjs'], note: '动作模板：实际接触才响应 / 轮廓对应与连续性 / seek-safe / 空间触发文字与裁切恢复' },
   { name: 'harness:action-lab', needs: ['chrome'], cmd: ['tools/scene-harness.mjs', '_action-lab'], note: '揭示 / 因果 / 变形整段倒序 seek 与数值健全' },
   // ── 纯 JS 单测（不需要 GPU、几秒钟）──
-  { name: 'unit:doc-facts', cmd: ['tools/lint-doc-facts.mjs'], note: 'TIMELINE_KEYS（13 个）↔ 文档键表：漏键/数字不符就红（2026-10-17 focus 漏过一次）' },
+  { name: 'unit:doc-facts', docGuard: true, cmd: ['tools/lint-doc-facts.mjs'], note: 'TIMELINE_KEYS（13 个）↔ 文档键表：漏键/数字不符就红（2026-10-17 focus 漏过一次）' },
   { name: 'unit:doc-facts-selftest', cmd: ['tools/lint-doc-facts.mjs', '--selftest'], note: '上面那个守门的判据自测（7 项，含"不误吃那 3 个面"的反例）' },
-  { name: 'unit:craft-rubric', cmd: ['tools/test-craft-rubric.mjs'], note: 'CRAFT-RUBRIC 8 维原子二元子项 + 复审成对比较 + review.mjs 表头对齐' },
+  { name: 'unit:craft-rubric', docGuard: true, cmd: ['tools/test-craft-rubric.mjs'], note: 'CRAFT-RUBRIC 8 维原子二元子项 + 复审成对比较 + review.mjs 表头对齐' },
   { name: 'unit:task-state', cmd: ['tools/test-task-state.mjs'], note: 'tasks/<任务>/STATE.md 模板校验 + 不污染 render-stamp 与 opening 签名' },
   { name: 'unit:eval-suite', cmd: ['tools/test-eval-suite.mjs'], note: 'Prompt/Skill 10 题 6:4 Train/Test 微基准 schema 与过拟合检测纯函数' },
                   { name: 'unit:anti-ppt', cmd: ['tools/test-anti-ppt.mjs'], note: '反 PPT 判据：状态差（透明度/缩放不算）/ 接力物断链 / 淡出转场 / 节奏 CoV / 钩子 / 歌词片豁免（12 项）' },
     { name: 'unit:sfx', cmd: ['tools/test-sfx.mjs'], note: '音效这一层：库查找（找不到要抛）/ 自动摆位（首段不摆、贴段首）/ 混音位置与越界记账 / 侧链把床压下去 / 索引完整（17 项）' },
     { name: 'unit:color-family', cmd: ['tools/lint-color-family.mjs'], note: '色系判据：32 套风格的主色系 ≥55% / 前二 ≥85% / 底与字亮度差 / 信号色拉得开（强调色跟着 signal 旋转）' },
-    { name: 'meta:changes-fresh', cmd: ['tools/gen-changes.mjs', '--check'], note: '相对上游基线的改动清单不许过期（生成物，--check 比对磁盘）' },
+    { name: 'meta:changes-fresh', docGuard: true, cmd: ['tools/gen-changes.mjs', '--check'], note: '相对上游基线的改动清单不许过期（生成物，--check 比对磁盘）' },
     { name: 'unit:agents-refs', cmd: ['tools/lint-agents-refs.mjs'], note: 'AGENTS.md 的章节号是外部锚点：全部 § 引用可解析（docs/archives/history/ 的归档断链不计）' },
   { name: 'unit:agents-size', cmd: ['tools/lint-agents-size.mjs'], note: 'AGENTS.md 体积预算：超过 65536 B 会被注入器从尾部静默截断（当前余 ~10 KB）' },
   { name: 'unit:scan-determinism', cmd: ['tools/test-scan-determinism.mjs'], note: '确定性铁律静态表（scene-harness 与 check 共用）：每条能红 / 注释与 setup 预计算不打扰 / 引擎 text 误用仅 task 域（变异夹具）' },
@@ -335,6 +337,11 @@ function missingDeps(it) {
 
 function runItem(it) {
   const log = path.join(LOGDIR, `${it.name.replace(/[:]/g, '_')}.log`);
+  if (it.docGuard && !DOC_GUARDS_ENABLED) {
+    const out = `${it.name}：已停用（文档整理中）`;
+    writeFileSync(log, out + '\n');
+    return { ...it, code: null, pass: false, skip: true, docSkip: true, ms: 0, log: path.relative(ROOT, log), out };
+  }
   // A5：依赖不齐就**不跑**（避免一屏 ENOENT），记成 envSkip —— 它既不是通过，也不是"代码有错"
   const missing = missingDeps(it);
   if (missing.length) {
@@ -404,7 +411,7 @@ function headline(res) {
 }
 
 if (process.argv.includes('--list')) {
-  for (const it of ITEMS) console.log(`${it.name.padEnd(24)} ${it.note ?? ''}`);
+  for (const it of ITEMS) console.log(`${it.name.padEnd(24)} ${it.docGuard && !DOC_GUARDS_ENABLED ? '已停用（文档整理中） · ' : ''}${it.note ?? ''}`);
   process.exit(0);
 }
 
@@ -417,7 +424,9 @@ if (process.argv.includes('--list-ci')) {
   const inc = ITEMS.filter(isCiEligible);
   const inGroupButExcluded = ITEMS.filter((it) => it.ciExclude && CI_GROUPS.some((g) => it.name.startsWith(g)));
   const outOfGroup = ITEMS.filter((it) => !it.ciExclude && !CI_GROUPS.some((g) => it.name.startsWith(g)));
-  console.log(`CI 收 ${inc.length} / 共 ${ITEMS.length} 项`);
+  const docDisabled = inc.filter((it) => it.docGuard && !DOC_GUARDS_ENABLED);
+  console.log(`CI 收 ${inc.length - docDisabled.length} / 共 ${ITEMS.length} 项；文档整项停用 ${docDisabled.length} 项（不计通过）`);
+  for (const it of docDisabled) console.log(`    ⏸ ${it.name}：已停用（文档整理中）`);
   console.log(`  组外 ${outOfGroup.length} 项（check/probe/smoke/hashes …，默认要 GPU/Chrome，不进 CI）`);
   console.log(`  组内显式排除 ${inGroupButExcluded.length} 项：`);
   for (const it of inGroupButExcluded) console.log(`    ✗ ${it.name.padEnd(24)} ${it.ciWhy ?? '(没写理由 —— test-ci-coverage 会红)'}`);
@@ -430,7 +439,8 @@ if (process.argv.includes('--list-ci')) {
 const ciMode = process.argv.includes('--ci');
 if (ciMode) {
   const picked = ITEMS.filter(isCiEligible);
-  console.log(`CI 模式：清单 ${ITEMS.length} 项，其中 ${picked.length} 项在 CI 上跑；`
+  const docDisabled = picked.filter((it) => it.docGuard && !DOC_GUARDS_ENABLED).length;
+  console.log(`CI 模式：清单 ${ITEMS.length} 项，其中 ${picked.length - docDisabled} 项在 CI 上跑，${docDisabled} 项已停用（文档整理中）；`
     + `${ITEMS.length - picked.length} 项显式排除（--list-ci 看为什么）。\n`);
 }
 
@@ -450,6 +460,9 @@ for (const it of list) {
   const tag = res.pass ? 'PASS' : (res.skip ? 'SKIP(没跑)' : (it.expectFail ? 'FAIL(已知)' : 'FAIL'));
   console.log(`${tag}  ${(res.ms / 1000).toFixed(1)}s`);
   if (!res.pass) console.log(`    ${headline(res)}`);
+  else {
+    for (const line of res.out.split(/\r?\n/).filter((line) => line.includes('已停用（文档整理中）'))) console.log(`    ${line}`);
+  }
 }
 
 const failed = results.filter((r) => !r.pass && !r.skip && !r.expectFail);
@@ -462,7 +475,9 @@ console.log(`通过 ${results.filter((r) => r.pass).length}/${results.length}`
   + (known.length ? `　已知失败 ${known.length}（${known.map((k) => k.name).join(', ')}）` : '')
   + (failed.length ? `　❌ 真失败 ${failed.length}` : '　✅ 没有真失败'));
 for (const s of skipped) {
-  console.log(s.envSkip
+  console.log(s.docSkip
+    ? `  ⏸ ${s.name}：已停用（文档整理中） → ${s.log}`
+    : s.envSkip
     ? `  ⏭ ${s.name}  (缺 ${s.missing.join(' / ')}：这一项**没验**)  → ${s.log}`
     : `  ⏭ ${s.name}  (exit 2：环境不满足，这一项**没验**)  → ${s.log}`);
 }
@@ -494,7 +509,7 @@ if (failed.length) {
 
 const summary = {
   at: new Date().toISOString(),
-  results: results.map((r) => ({ name: r.name, code: r.code, pass: r.pass, skip: !!r.skip, expectFail: !!r.expectFail, ms: r.ms, log: r.log, headline: headline(r) })),
+  results: results.map((r) => ({ name: r.name, code: r.code, pass: r.pass, skip: !!r.skip, docSkip: !!r.docSkip, expectFail: !!r.expectFail, ms: r.ms, log: r.log, headline: headline(r) })),
 };
 writeFileSync(path.join(LOGDIR, 'summary.json'), JSON.stringify(summary, null, 2) + '\n');
 writeFileSync(

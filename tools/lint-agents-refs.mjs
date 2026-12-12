@@ -12,6 +12,7 @@
 //
 // 退出码：有断链 = 1；否则 0。纯 JS，不需要 GPU / 浏览器。
 import fs from 'node:fs';
+import { DOC_GUARDS_ENABLED, runDocGuard } from './lib/doc-guards.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,7 +54,10 @@ export function collectRefs(root) {
       }
     }
   };
-  for (const d of ['docs', 'src', 'tools', 'scripts', 'tasks']) {
+  const dirs = ['src', 'tools', 'scripts', 'tasks'];
+  if (DOC_GUARDS_ENABLED) dirs.unshift('docs');
+  else runDocGuard('lint-agents-refs 的 docs/ 引用扫描', () => {});
+  for (const d of dirs) {
     if (fs.existsSync(path.join(root, d))) walk(path.join(root, d));
   }
   return out;

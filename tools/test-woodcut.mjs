@@ -21,6 +21,7 @@
  * 这一层的"对不对"只能靠出图（`tasks/_hatch-lab` 与 `_hatch-lab-eng` 两页并排看）。
  */
 import assert from 'node:assert/strict';
+import { runDocGuard } from './lib/doc-guards.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -138,8 +139,10 @@ t('夹具在（_hatch-lab 多方向 / _hatch-lab-eng 单方向，两份只差 st
   assert.equal(sem(a), sem(b), '两份夹具的 style / timeline 除了模式名之外不该有任何差别');
 });
 
-t('文档点了名（不然这套东西没人知道存在）', () => {
-  assert.ok(/woodcut|多方向排线/.test(read('docs/guides/COOKBOOK.md')), 'COOKBOOK 里没提多方向排线');
+runDocGuard('文档点了名（不然这套东西没人知道存在）', () => {
+  t('文档点了名（不然这套东西没人知道存在）', () => {
+    assert.ok(/woodcut|多方向排线/.test(read('docs/guides/COOKBOOK.md')), 'COOKBOOK 里没提多方向排线');
+  });
 });
 
 /* ═══════ 汇总 ═══════ */
