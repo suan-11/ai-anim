@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { makeNarration } from '../../src/core/narration.js';
 import { evaluateTask, normalizeAudio } from '../../packages/remotion/task-eval.mjs';
+import { compileTheater } from '../../packages/remotion/theater/compiler/compile.mjs';
 import { ROOT } from './cli/paths.mjs';
 import { lintBrief } from './brief-lint.mjs';
 import { parseConfigTextFallback } from './remotion-registry.mjs';
@@ -54,17 +55,23 @@ export async function loadBriefContext(task, opts = {}) {
   }
   if (!timeline && mod) {
     try {
-      const audio = normalizeAudio(spec?.audio);
-      const candidates = [spec?.analysis];
-      if (audio.analysis) {
-        candidates.push(audio.analysis.replace(/\.[^./\\]+$/, '.analysis.json'));
-        candidates.push(path.join('audio', path.basename(audio.analysis).replace(/\.[^./\\]+$/, '.analysis.json')));
+      if (spec?.engine === 'theater') {
+        const compiled = compileTheater(spec);
+        fps = compiled.fps;
+        timeline = compiled.segments.map((s) => ({ ...s, start: s.startSec ?? s.startFrame / compiled.fps, end: s.endSec ?? s.endFrame / compiled.fps }));
+      } else {
+        const audio = normalizeAudio(spec?.audio);
+        const candidates = [spec?.analysis];
+        if (audio.analysis) {
+          candidates.push(audio.analysis.replace(/\.[^./\\]+$/, '.analysis.json'));
+          candidates.push(path.join('audio', path.basename(audio.analysis).replace(/\.[^./\\]+$/, '.analysis.json')));
+        }
+        const af = candidates.filter((f) => typeof f === 'string').map((f) => path.resolve(dir, f)).find(existsSync);
+        const analysis = af ? json(af) : null;
+        const evaluated = evaluateTask(task, mod, { narrationData: makeNarration(narration), music: analysis });
+        fps = evaluated.fps;
+        timeline = evaluated.segments.map((s) => ({ ...s, start: s.startSec ?? s.startFrame / evaluated.fps, end: s.endSec ?? s.endFrame / evaluated.fps }));
       }
-      const af = candidates.filter((f) => typeof f === 'string').map((f) => path.resolve(dir, f)).find(existsSync);
-      const analysis = af ? json(af) : null;
-      const evaluated = evaluateTask(task, mod, { narrationData: makeNarration(narration), music: analysis });
-      fps = evaluated.fps;
-      timeline = evaluated.segments.map((s) => ({ ...s, start: s.startSec ?? s.startFrame / evaluated.fps, end: s.endSec ?? s.endFrame / evaluated.fps }));
     } catch (e) { diagnostics.push({ code: 'BRIEF-CONTEXT-TIMELINE', seg: null, msg: `实际时间线求值失败，未验证时序：${e.message}` }); }
   }
   if (!timeline) diagnostics.push({ code: 'BRIEF-TIMELINE-UNVERIFIED', seg: null, msg: '尚无可求值的实际时间线；当前只验证分镜声明，不能当成交付时序通过' });

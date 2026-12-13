@@ -1,6 +1,7 @@
 // @ts-check
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { flag, opt } from "../lib/cli/args.mjs";
 import { resolveAudioTracks } from "../lib/cli/audio.mjs";
 import { checkVerdictLine, collectRenderErrors, firstLine, focusReading, formatSkipped, pushSkipped, reportErrors } from "../lib/cli/gates.mjs";
@@ -1058,6 +1059,33 @@ async function cmdCheck(opts = {}) {
   if (renderer === 'remotion' && remMeta) {
     remEval = await evaluateRegisteredTask(task, remMeta);
   }
+  const isTheaterCheck = renderer === 'remotion' && remMeta?.kind === 'theater' && Boolean(remEval?.compiled);
+  if (isTheaterCheck) {
+    const { lintTheater } = await import('../../packages/remotion/theater/compiler/lint.mjs');
+    const cfgMod = await import(pathToFileURL(path.join(ROOT, 'tasks', task, 'task.config.mjs')).href);
+    const theaterSpec = cfgMod.default ?? cfgMod;
+    const tLint = lintTheater(theaterSpec, remEval.compiled, {
+      taskDir: path.join(ROOT, 'tasks', task),
+      sfxDir: path.join(ROOT, 'assets', 'sfx', 'theater'),
+    });
+    log(`\n小剧场静态体检（${remEval.width}×${remEval.height} @${remEval.fps}fps · ${(remEval.durationInFrames / remEval.fps).toFixed(2)}s · ${remEval.compiled.beats.length} 节拍）：`);
+    for (const w of tLint.warnings) warn('  ⚠ ' + w);
+    for (const e of tLint.errors) {
+      warn('  ✗ ' + e);
+      errs.push('[theater] ' + e);
+    }
+    for (const seg of remEval.segments) {
+      const startSec = seg.startSec ?? (seg.startFrame / remEval.fps);
+      const endSec = seg.endSec ?? (seg.endFrame / remEval.fps);
+      for (const t of segmentCheckTimes({ start: startSec, end: endSec }, {
+        duration: remEval.durationInFrames / remEval.fps, fps: remEval.fps,
+        quick, events: [],
+      })) {
+        const frame = Math.min(remEval.durationInFrames - 1, Math.round(t * remEval.fps));
+        remSamples.push({ segId: seg.id, frame, refT: frame / remEval.fps, legacyRgba: null });
+      }
+    }
+  } else {
   await openSession({ task, only: opt('only', undefined) });
   try {
     const info = getSession().info;
@@ -1828,12 +1856,15 @@ async function cmdCheck(opts = {}) {
       }
     }
   } finally { await closeSession(); }
+  }
 
   if (renderer === 'remotion' && remMeta && remEval) {
     log(`\nRemotion 渲染检验（${remMeta.composition} · ${remSamples.length} 个采样点）…`);
     const tol = Number(opt('tol', '6'));
     if (!Number.isFinite(tol) || tol <= 0) die(`--tol 要给正数（收到 ${opt('tol', '')}）`);
-    const remProps = remMeta.eval === 'config-only' ? {} : { samples: 1 };
+    const remProps = remMeta.kind === 'theater'
+      ? { previewAudio: false }
+      : (remMeta.eval === 'config-only' ? {} : { samples: 1 });
     const remSession = await openRemotionSession({
       compositionId: remMeta.composition,
       inputProps: remProps,

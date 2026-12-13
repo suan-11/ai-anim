@@ -63,6 +63,7 @@
     "index.ts",
     "Root.tsx",
     "bridges.generated.tsx",
+    "theaters.generated.tsx",
     "webpack-override.d.mts",
     "audio-assets.ts",
     "media-assets.ts",
@@ -83,5 +84,9 @@
     "shots/KaraokeCaption.tsx",
     "shots/PostFx.tsx",
     "remotion.config.ts"
+  ],
+  "include": [
+    "theater/**/*.ts",
+    "theater/**/*.tsx"
   ]
 }

@@ -135,11 +135,13 @@ async function cmdVerify(opts = {}) {
       rejectVerify('成片帧率或帧区间与 Remotion 任务不匹配。');
     }
     const scale = verifyScale(evaluated.width, evaluated.height, video, Math.floor, 0, requestedScale);
-    const raw = opt('samples', String(meta.samples ?? (meta.eval === 'config-only' ? 1 : 'auto')));
+    const raw = opt('samples', String(meta.samples ?? ((meta.eval === 'config-only' || meta.kind === 'theater') ? 1 : 'auto')));
     const samples = raw === 'auto' ? raw : Number(raw);
-    if (meta.eval === 'config-only' && samples !== 1) rejectVerify('该 Remotion 任务只支持 --samples 1');
+    if ((meta.eval === 'config-only' || meta.kind === 'theater') && samples !== 1) rejectVerify('该 Remotion 任务只支持 --samples 1');
     const probes = pickVerifyFrames(evaluated.segments, { fps: evaluated.fps, origin: originFrame / evaluated.fps, frames, times });
-    const inputProps = meta.eval === 'config-only' ? {} : { samples };
+    const inputProps = meta.kind === 'theater'
+      ? { previewAudio: false }
+      : (meta.eval === 'config-only' ? {} : { samples });
     const session = await openRemotionSession({ compositionId: meta.composition, inputProps });
     try {
       await compareFrames(file, video, probes, async ({ index }) => {
