@@ -134,10 +134,12 @@ async function cmdReview(opts = {}) {
     rhythmNotes.push(...rhythmStructure(timeline, { strict: flag('strict') }).lines);
 
     const remScale = scale || 1;
-    const defaultSamples = meta.samples ?? (meta.eval === 'config-only' ? 1 : 'auto');
+    const defaultSamples = meta.samples ?? ((meta.eval === 'config-only' || meta.kind === 'theater') ? 1 : 'auto');
     const remSamplesRaw = opt('samples', String(defaultSamples));
-    const remSamples = meta.eval === 'config-only' ? 1 : (remSamplesRaw === 'auto' ? 'auto' : Number(remSamplesRaw));
-    const inputProps = meta.eval === 'config-only' ? {} : { samples: remSamples, shutter };
+    const remSamples = (meta.eval === 'config-only' || meta.kind === 'theater') ? 1 : (remSamplesRaw === 'auto' ? 'auto' : Number(remSamplesRaw));
+    const inputProps = meta.kind === 'theater'
+      ? { previewAudio: false }
+      : (meta.eval === 'config-only' ? {} : { samples: remSamples, shutter });
     log(`生成评审包（Remotion）：${task} · round-${roundNum}（${timeline.length} 段，samples=${remSamples}）→ ${path.relative(ROOT, outDir)}`);
 
     const tmpDir = path.join(outDir, '.tmp-sheets');

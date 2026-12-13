@@ -1,6 +1,13 @@
 {
   "schema": "remotion.registry/1",
   "tasks": {
+    "_theater-demo": {
+      "composition": "Task-theater-demo",
+      "kind": "theater",
+      "eval": "theater",
+      "audio": false,
+      "samples": 1
+    },
     "_three-lab": {
       "composition": "Task-three-lab",
       "kind": "bridge",
@@ -62,6 +69,13 @@
       "kind": "bridge",
       "eval": "task-eval",
       "audio": false,
+      "samples": "auto"
+    },
+    "voice-pin-proof": {
+      "composition": "Task-voice-pin-proof",
+      "kind": "bridge",
+      "eval": "task-eval",
+      "audio": true,
       "samples": "auto"
     },
     "world-execute-me": {

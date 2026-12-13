@@ -196,3 +196,126 @@ test('lintTheater reports missing pose file as warning and undeclared actor as e
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('expired caption and bubbles auto-clear on subsequent beats', () => {
+  const compiled = compileTheater(baseConfig([
+    { type: 'scene', stage: 'main' },
+    { type: 'caption', text: '短暂解说', dur: 1.0 },
+    { type: 'say', actor: 'claude', text: '短暂气泡', dur: 1.0 },
+    { type: 'cutIn', actor: 'claude', label: 'Claude', dur: 1.0 },
+    { type: 'wait', dur: 1.0 },
+  ]));
+
+  const cutInBeat = compiled.beats.find((b) => b.action.type === 'cutIn');
+  assert.ok(cutInBeat);
+  assert.equal(cutInBeat.state.caption, null, 'expired caption must clear before cutIn');
+  assert.deepEqual(cutInBeat.state.bubbles, {}, 'expired bubbles must clear before cutIn');
+
+  const finalSnap = findFrameState(compiled, compiled.durationInFrames - 1);
+  assert.equal(finalSnap.state.caption, null);
+  assert.deepEqual(finalSnap.state.bubbles, {});
+});
+
+import { safeFadeInOut, safeFadeOutStart, safeMusicFadeSec } from '../packages/remotion/theater/compiler/timing.mjs';
+
+test('nested parallel blocks preserve all mutations, tracks, and lint checks', () => {
+  const compiled = compileTheater(baseConfig([
+    { type: 'scene', stage: 'main' },
+    { type: 'actor.enter', actor: 'claude', slot: 'right', pose: 'idle' },
+    {
+      type: 'parallel',
+      events: [
+        { type: 'caption', text: '外层解说', dur: 1.5 },
+        {
+          type: 'parallel',
+          events: [
+            { type: 'actor.pose', actor: 'claude', pose: 'cry', fx: 'petrify' },
+            { type: 'say', actor: 'claude', text: '内层并行说话', vo: { id: 'nested-vo', dur: 2.0 } },
+            { type: 'sfx', id: 'pop' },
+            { type: 'camera.focus', anchor: 'missing-nested-anchor', zoom: 1.5, dur: 1.0 },
+          ],
+        },
+      ],
+    },
+  ]));
+
+  const pBeat = compiled.beats.find((b) => b.action.type === 'parallel');
+  assert.ok(pBeat, 'nested parallel beat should exist');
+  assert.equal(pBeat.frames, 60, 'nested parallel should span max child (2.0s = 60f)');
+  assert.equal(pBeat.state.actors.claude.pose, 'cry');
+  assert.equal(pBeat.state.actors.claude.fx, 'petrify');
+  assert.equal(pBeat.state.bubbles.claude.text, '内层并行说话');
+  assert.equal(compiled.voWindows.length, 1);
+  assert.equal(compiled.voWindows[0].id, 'nested-vo');
+  assert.ok(compiled.sfxEvents.some((e) => e.id === 'pop'));
+
+  const lint = lintTheater(baseConfig([
+    { type: 'scene', stage: 'main' },
+    {
+      type: 'parallel',
+      events: [
+        { type: 'parallel', events: [{ type: 'camera.focus', anchor: 'missing-nested-anchor', zoom: 1.5, dur: 1.0 }] },
+      ],
+    },
+  ]), compiled);
+  assert.ok(lint.warnings.some((w) => w.includes('missing-nested-anchor')), 'lint must catch nested camera.focus invalid anchor');
+});
+
+test('multi-speaker say inside parallel preserves both bubbles', () => {
+  const cfg = baseConfig(
+    [
+      { type: 'scene', stage: 'main' },
+      { type: 'actor.enter', actor: 'claude', slot: 'left' },
+      { type: 'actor.enter', actor: 'doubao', slot: 'right' },
+      {
+        type: 'parallel',
+        events: [
+          { type: 'say', actor: 'claude', text: '真的吗？', dur: 1.0 },
+          { type: 'say', actor: 'doubao', text: '当然！', dur: 2.0 },
+        ],
+      },
+    ],
+    {
+      cast: {
+        claude: { name: 'Claude', themeColor: '#e07a3f', defaultPose: 'idle', poses: {} },
+        doubao: { name: '豆包', themeColor: '#eab308', defaultPose: 'idle', poses: {} },
+      },
+    },
+  );
+  const compiled = compileTheater(cfg);
+  const pBeat = compiled.beats.find((b) => b.action.type === 'parallel');
+  assert.ok(pBeat.state.bubbles.claude, 'first speaker bubble must be preserved');
+  assert.ok(pBeat.state.bubbles.doubao, 'second speaker bubble must be preserved');
+  assert.equal(pBeat.state.bubbles.claude.endFrame, pBeat.startFrame + 30);
+  assert.equal(pBeat.state.bubbles.doubao.endFrame, pBeat.startFrame + 60);
+});
+
+test('short chapter/cutIn/BGM fade guards always produce strictly increasing ranges', () => {
+  for (const dur of [1, 2, 4, 8, 12, 60]) {
+    const fadeInOut = safeFadeInOut(dur, 8);
+    assert.ok(fadeInOut.fadeInEnd > 0 || dur <= 1);
+    if (dur > 1) {
+      assert.ok(fadeInOut.fadeOutStart < dur, `dur=${dur}: fadeOutStart must be < dur`);
+    }
+    const cutStart = safeFadeOutStart(dur, 6);
+    if (dur > 1) assert.ok(cutStart < dur);
+  }
+  const shortBgm = safeMusicFadeSec(0.8, 0.5, 0.8);
+  assert.ok(shortBgm.fadeIn + shortBgm.fadeOut < 0.8, 'fadeIn + fadeOut must be < duration');
+});
+
+test('lintTheater warns on non-bundleable asset subdirectories', () => {
+  const cfg = baseConfig(
+    [{ type: 'scene', stage: 'main' }, { type: 'actor.enter', actor: 'claude', pose: 'idle' }],
+    {
+      bgm: { src: './audio/theme.mp3' },
+      cast: {
+        claude: { name: 'Claude', themeColor: '#e07a3f', defaultPose: 'idle', poses: { idle: './assets/claude.png' } },
+      },
+    },
+  );
+  const compiled = compileTheater(cfg);
+  const report = lintTheater(cfg, compiled);
+  assert.ok(report.warnings.some((w) => w.includes('assets/chars') || w.includes('./assets/claude.png')), 'should warn on non-bundleable sprite path');
+  assert.ok(report.warnings.some((w) => w.includes('./audio/theme.mp3')), 'should warn on non-bundleable bgm path');
+});

@@ -71,6 +71,16 @@ export function applyAtomicEvent(state, event, ctx) {
   if (event.type !== 'cutIn' && next.cutIn && next.cutIn.endFrame <= startFrame) {
     next.cutIn = null;
   }
+  if (event.type !== 'caption' && next.caption && next.caption.endFrame <= startFrame) {
+    next.caption = null;
+  }
+  if (event.type !== 'say' && next.bubbles && Object.keys(next.bubbles).length > 0) {
+    const kept = {};
+    for (const [k, b] of Object.entries(next.bubbles)) {
+      if (b && b.endFrame > startFrame) kept[k] = b;
+    }
+    next.bubbles = kept;
+  }
 
   switch (event.type) {
     case 'chapter': {
@@ -227,7 +237,12 @@ export function applyAtomicEvent(state, event, ctx) {
           },
         };
       }
+      const keptBubbles = {};
+      for (const [k, b] of Object.entries(next.bubbles ?? {})) {
+        if (b && b.endFrame > startFrame) keptBubbles[k] = b;
+      }
       next.bubbles = {
+        ...keptBubbles,
         [actorId]: {
           actor: actorId,
           text: String(event.text ?? ''),
@@ -399,7 +414,17 @@ export function foldTimeline(config, opts) {
     const stageLogic = activeStageSpec ? getStageLogic(activeStageSpec.kind ?? 'custom') : null;
 
     if (ev.type === 'parallel') {
-      const children = Array.isArray(ev.events) ? ev.events : [];
+      const collectParallelLeaves = (node, out = []) => {
+        if (!node || typeof node !== 'object') return out;
+        if (node.type === 'parallel' && Array.isArray(node.events)) {
+          for (const sub of node.events) collectParallelLeaves(sub, out);
+        } else {
+          out.push(node);
+        }
+        return out;
+      };
+
+      const children = collectParallelLeaves(ev);
       if (children.length === 0) continue;
 
       const startFrame = cursor;
@@ -410,20 +435,17 @@ export function foldTimeline(config, opts) {
         return resolveEventFrames(child, { fps, pacing, stageLogic: cLogic, narrationMap });
       });
 
-      let maxFrames = 0;
-      for (const t of childTimings) if (t.frames > maxFrames) maxFrames = t.frames;
-      const holdFrames = Number.isFinite(ev.hold) ? Math.round(Number(ev.hold) * fps) : 0;
-      const blockFrames = Number.isFinite(ev.dur)
-        ? Math.max(0, Math.round(Number(ev.dur) * fps))
-        : maxFrames + holdFrames;
+      const blockTiming = resolveEventFrames(ev, { fps, pacing, stageLogic, narrationMap });
+      const blockFrames = blockTiming.frames;
 
       for (let c = 0; c < children.length; c++) {
         const child = children[c];
         const t = childTimings[c];
+        const effFrames = t.frames || blockFrames;
         world = applyAtomicEvent(world, child, {
           config,
           startFrame,
-          frames: t.frames || blockFrames,
+          frames: effFrames,
           typingFrames: t.typingFrames,
           fps,
         });
@@ -435,13 +457,21 @@ export function foldTimeline(config, opts) {
             end: startFrame / fps + t.voWindow.dur,
           });
         }
-        if (child.type === 'caption' && child.text) {
-          captions.push({ text: child.text, startFrame, endFrame: startFrame + (t.frames || blockFrames) });
+        if (child.type === 'chapter') {
+          chapters.push({
+            kicker: child.kicker ?? '',
+            title: child.title ?? '',
+            startFrame,
+            endFrame: startFrame + effFrames,
+          });
         }
-        if (child.type === 'camera.focus' || child.type === 'camera.reset') {
+        if (child.type === 'caption' && child.text) {
+          captions.push({ text: child.text, startFrame, endFrame: startFrame + effFrames });
+        }
+        if (child.type === 'camera.focus' || child.type === 'camera.reset' || child.type === 'scene') {
           cameraKeys.push({
             frame: startFrame,
-            durFrames: Math.max(1, t.frames || blockFrames),
+            durFrames: Math.max(1, effFrames),
             stageId: world.activeStageId,
             anchor: world.camera.anchor,
             zoom: world.camera.zoom,
@@ -452,7 +482,7 @@ export function foldTimeline(config, opts) {
         sfxEvents.push(
           ...extractSfxForEvent(child, {
             startFrame,
-            frames: t.frames || blockFrames,
+            frames: effFrames,
             typingFrames: t.typingFrames,
             actorSpec: child.actor ? config.cast?.[child.actor] : null,
             fps,

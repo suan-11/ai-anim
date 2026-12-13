@@ -159,3 +159,44 @@ export function resolveEventFrames(event, opts) {
   const frames = Math.max(0, Math.round((baseSec + holdSec) * fps));
   return { frames, typingFrames: 0, voWindow: null };
 }
+
+/**
+ * Guard Remotion interpolate() fade-in/fade-out frame boundaries so inputRange is strictly increasing even for short beats.
+ * @param {number} durFrames
+ * @param {number} [maxFade]
+ */
+export function safeFadeInOut(durFrames, maxFade = 8) {
+  const d = Math.max(1, Math.floor(durFrames));
+  if (d <= 1) return { fadeInEnd: 0, fadeOutStart: 1, canFade: false };
+  const fade = Math.max(1, Math.min(maxFade, Math.floor(d / 2)));
+  const fadeOutStart = Math.min(d - 1, Math.max(fade, d - fade));
+  return { fadeInEnd: fade, fadeOutStart, canFade: true };
+}
+
+/**
+ * Guard a single fade-out start frame so `start < durFrames` whenever `durFrames > 1`.
+ * @param {number} durFrames
+ * @param {number} [maxFade]
+ */
+export function safeFadeOutStart(durFrames, maxFade = 6) {
+  const d = Math.max(1, Math.floor(durFrames));
+  if (d <= 1) return 0;
+  return Math.max(0, Math.min(d - 1, d - Math.min(maxFade, Math.floor(d / 2))));
+}
+
+/**
+ * Clamp BGM fadeIn / fadeOut seconds so `fadeIn + fadeOut < durationSec` (prevents non-monotonic MusicLayer inputRange).
+ * @param {number} durationSec
+ * @param {number} [fadeIn]
+ * @param {number} [fadeOut]
+ */
+export function safeMusicFadeSec(durationSec, fadeIn = 0.5, fadeOut = 0.8) {
+  const dur = Math.max(0.05, Number(durationSec) || 0.05);
+  const sum = fadeIn + fadeOut;
+  if (sum < dur * 0.9) return { fadeIn, fadeOut };
+  const ratio = (dur * 0.8) / Math.max(0.001, sum);
+  return {
+    fadeIn: Number((fadeIn * ratio).toFixed(4)),
+    fadeOut: Number((fadeOut * ratio).toFixed(4)),
+  };
+}

@@ -1,0 +1,67 @@
+{
+  "schema": "theater.sfx-catalog/1",
+  "license": "MIT",
+  "source": "procedural (tools/gen-theater-sfx.mjs)",
+  "items": [
+    {
+      "id": "type-blip",
+      "file": "type-blip.wav",
+      "sampleRate": 44100,
+      "durationSec": 0.055
+    },
+    {
+      "id": "mouse-click",
+      "file": "mouse-click.wav",
+      "sampleRate": 44100,
+      "durationSec": 0.045
+    },
+    {
+      "id": "knock",
+      "file": "knock.wav",
+      "sampleRate": 44100,
+      "durationSec": 0.32
+    },
+    {
+      "id": "door-open",
+      "file": "door-open.wav",
+      "sampleRate": 44100,
+      "durationSec": 0.28
+    },
+    {
+      "id": "cutin-whoosh",
+      "file": "cutin-whoosh.wav",
+      "sampleRate": 44100,
+      "durationSec": 0.32
+    },
+    {
+      "id": "alert-error",
+      "file": "alert-error.wav",
+      "sampleRate": 44100,
+      "durationSec": 0.28
+    },
+    {
+      "id": "pop",
+      "file": "pop.wav",
+      "sampleRate": 44100,
+      "durationSec": 0.09
+    },
+    {
+      "id": "confetti",
+      "file": "confetti.wav",
+      "sampleRate": 44100,
+      "durationSec": 0.42
+    },
+    {
+      "id": "fast-forward",
+      "file": "fast-forward.wav",
+      "sampleRate": 44100,
+      "durationSec": 0.36
+    },
+    {
+      "id": "petrify",
+      "file": "petrify.wav",
+      "sampleRate": 44100,
+      "durationSec": 0.35
+    }
+  ]
+}

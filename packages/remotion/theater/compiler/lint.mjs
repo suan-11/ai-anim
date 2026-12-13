@@ -72,10 +72,9 @@ export function lintTheater(config, compiled, opts = {}) {
     }
   }
 
-  // Check named camera anchors against resolved stage logic
+  // Check named camera anchors against resolved stage logic (including nested parallel)
   for (const b of compiled?.beats ?? []) {
-    const act = b.action;
-    const list = act.type === 'parallel' ? (act.events ?? []) : [act];
+    const list = flattenEvents([b.action]);
     for (const ev of list) {
       if (ev.type === 'camera.focus' && ev.anchor) {
         const sid = b.state.activeStageId;
@@ -92,6 +91,23 @@ export function lintTheater(config, compiled, opts = {}) {
         }
       }
     }
+  }
+
+  // Validate asset paths against assets.ts webpack require.context subdirectories
+  const BUNDLEABLE_IMG_RE = /^(?:\.\/)?assets\/(?:chars|props)\/.+\.(?:png|webp|jpg|jpeg|svg)$/i;
+  const BUNDLEABLE_AUDIO_RE = /^(?:\.\/)?audio\/(?:(?:bgm|sfx|theater-vo)\/.+|bgm)\.(?:mp3|wav|ogg|m4a)$/i;
+  for (const [actorId, spec] of Object.entries(cast)) {
+    for (const [poseId, rel] of Object.entries(spec?.poses ?? {})) {
+      if (typeof rel === 'string' && !/^(?:https?:|data:|blob:)/.test(rel) && !BUNDLEABLE_IMG_RE.test(rel.replace(/\\/g, '/'))) {
+        warnings.push(`角色 "${actorId}" 的立绘路径 "${rel}" (${poseId}) 不在可打包目录 assets/chars/ 或 assets/props/ 下，Remotion 预览会降级为 SVG 占位`);
+      }
+    }
+    if (typeof spec?.fullArt === 'string' && !/^(?:https?:|data:|blob:)/.test(spec.fullArt) && !BUNDLEABLE_IMG_RE.test(spec.fullArt.replace(/\\/g, '/'))) {
+      warnings.push(`角色 "${actorId}" 的全身立绘路径 "${spec.fullArt}" 不在可打包目录 assets/chars/ 或 assets/props/ 下`);
+    }
+  }
+  if (typeof config?.bgm?.src === 'string' && !/^(?:https?:|data:|blob:)/.test(config.bgm.src) && !BUNDLEABLE_AUDIO_RE.test(config.bgm.src.replace(/\\/g, '/'))) {
+    warnings.push(`BGM 路径 "${config.bgm.src}" 不在可打包目录 audio/bgm.* 或 audio/bgm/ 下，Remotion 预览将静音`);
   }
 
   // Optional disk existence checks for sprites, bgm, and shared SFX

@@ -4,6 +4,8 @@
  */
 import { DEFAULT_PACING } from './timing.mjs';
 import { foldTimeline } from './folder.mjs';
+import '../stages/desktop-app.logic.mjs';
+import '../stages/corridor.logic.mjs';
 
 /**
  * Derive coarse scene/chapter segments compatible with `scripts/lib/cli/remotion.mjs`.

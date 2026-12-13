@@ -456,7 +456,7 @@ async function renderRemotion(command, { task, id, meta, options }, getSession) 
   const sourceGuard = createRenderSourceGuard(hashFile => openingContentSignature(ROOT, task, { renderer: 'remotion', hashFile }));
   // parseArgs reads the registry before the baseline; reject a meta value from an older version.
   if (JSON.stringify(getRegisteredTask(task).meta) !== JSON.stringify(meta)) throw new Error('Remotion登记信息在加载期间变动，未开始渲染。');
-  const { fps, width, height, durationInFrames, segments, audio: parsedAudio } = await evaluateRegisteredTask(task, meta);
+  const { fps, width, height, durationInFrames, segments, audio: parsedAudio, compiled: theaterCompiled } = await evaluateRegisteredTask(task, meta);
   const still = command === 'still';
   const draft = options.has('draft');
   const scale = Number(options.get('scale') ?? (draft ? 0.5 : 1));
@@ -471,7 +471,9 @@ async function renderRemotion(command, { task, id, meta, options }, getSession) 
   if (options.has('fps') && Number(options.get('fps')) !== fps) throw new Error(`该 Remotion 任务固定为 ${fps} fps`);
   if (options.has('vcodec') && options.get('vcodec') !== 'libx264') throw new Error('该 Remotion 任务只支持 libx264');
   const duration = durationInFrames / fps;
-  const inputProps = meta.eval !== 'config-only' && samples !== 'auto' ? { samples } : {};
+  const inputProps = meta.kind === 'theater'
+    ? { previewAudio: false }
+    : (meta.eval !== 'config-only' && samples !== 'auto' ? { samples } : {});
   const out = (...parts) => path.resolve(ROOT, options.get('out') ?? taskOut(task, ...parts));
   if (still) {
     const values = String(options.get('t') ?? '1').split(',');
@@ -549,7 +551,17 @@ async function renderRemotion(command, { task, id, meta, options }, getSession) 
 
   let audioTrack = null;
   let audioMuxArgs = null;
-  if (!short && (meta.audio || parsedAudio?.packaging) && !options.has('noaudio')) {
+  if (meta.kind === 'theater' && theaterCompiled && !options.has('noaudio')) {
+    const hasTheaterAudio = Boolean(theaterCompiled.bgm?.src) || (theaterCompiled.sfxEvents?.length ?? 0) > 0 || (theaterCompiled.voWindows?.length ?? 0) > 0;
+    if (hasTheaterAudio) {
+      const { mixTheaterAudio } = await import('../theater-mix.mjs');
+      const mixOut = path.resolve(ROOT, taskOut(task, 'theater-mix.wav'));
+      const mixRes = await mixTheaterAudio({ task, compiled: theaterCompiled, outPath: mixOut, root: ROOT });
+      audioTrack = mixRes.outPath;
+      ({ audioMuxArgs } = await import('./media.mjs'));
+      log(`  小剧场离线混音完成：${mixRes.placedSfx} 条音效 → ${path.relative(ROOT, mixRes.outPath)}`);
+    }
+  } else if (!short && (meta.audio || parsedAudio?.packaging) && !options.has('noaudio')) {
     const { resolveAudioTracks } = await import('./audio.mjs');
     const tracks = resolveAudioTracks(task);
     if (tracks.packaging) {
@@ -591,8 +603,8 @@ async function renderRemotion(command, { task, id, meta, options }, getSession) 
     }
   };
   if (segmentSeconds !== undefined) {
-    // config-only 硬切用 nativeChunkRanges；task-eval 任务有交叠 → 避开转场窗
-    const ranges = meta.eval === 'config-only'
+    // config-only 与 theater 硬切用 nativeChunkRanges；task-eval 任务有交叠 → 避开转场窗
+    const ranges = (meta.eval === 'config-only' || meta.eval === 'theater')
       ? nativeChunkRanges(first, last, segmentSize, segments)
       : overlapAwareChunkRanges(first, last, segmentSize, segments);
     const concurrency = Math.min(ranges.length, pageBudget, 3);
