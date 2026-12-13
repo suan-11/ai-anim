@@ -96,6 +96,18 @@ tasks/cognitive-noise/
 tasks/cognitive-noise-cover/
 # · 语音锚定/配音验证片（本地验证任务，只留本地）
 tasks/voice-pin-proof/
+# · 本地科普片与选题分镜草稿（只留本地）
+tasks/block-decode/
+tasks/blue-noise/
+tasks/braess/
+tasks/cat-liquid/
+tasks/hnsw/
+tasks/inspection-paradox/
+tasks/loop-the-room/
+tasks/no-splash-spiral/
+tasks/pure-function/
+# · GPT 龙娘渲染提速科普片（44s 配音成片，含非商用二创角色立绘，只留本地）
+tasks/render-sprint/
 
 # 只服务上面那几支片子的配乐脚本，跟着片子一起留在本地。
 scripts/make-sodium-audio.mjs
@@ -109,6 +121,7 @@ docs/images/sodium-feedback-2026-10.png
 # · 本地成片的选题方案/复盘交接（同上，随片子留本地）
 docs/archives/history/HANDOFF-bikeshed-proposal.md
 docs/archives/history/HANDOFF-bikeshed-postmortem.md
+docs/staging/reference/render-sprint.md
 
 # ── 调试残留 ─────────────────────────────────────────────────
 *.log
