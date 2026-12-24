@@ -23,6 +23,10 @@
  *   node scripts/anim.mjs chapters <task> [--min 4] [--json]
  *                                                        章节时间码（`mm:ss 段名`）→ out/<task>/chapters.txt
  *                                                        首段必是 00:00；短于 --min 的段并进上一章
+
+ * 【外部工具桥接（可选导出，离线、不渲染、不开浏览器；docs/guides/bridges.md】——「可选」= 渲染路径完全不变
+ *   node scripts/anim.mjs ae <task> [--plate <视频|帧序列目录>] [--no-beats] [-o dir] [--json]     AE 桥接：out/<task>/ae/{handoff.json,build.jsx,README.md}
+ *   node scripts/anim.mjs blender <task> [--plate …] [--audio 文件] [--no-beats] [-o dir] [--json]  Blender 桥接：out/<task>/blender/{handoff.json,build_scene.py,README.md}
  *   node scripts/anim.mjs sheet <task> --from 0 --to 10 -n 12  出接触表（一张图看一段）
  *   node scripts/anim.mjs board <task> [--at 0.5]          分镜板：每段一格 + id·时长·note（C2）
  *   node scripts/anim.mjs ref <外片.mp4> [--fps 8]         参考片拆解：切点表/BPM候选/每段运动量/运动热图（1-76）
@@ -248,6 +252,8 @@ import { run as cmdCues } from "./cmd/cues.mjs";
 import { run as cmdMix } from "./cmd/mix.mjs";
 import { run as cmdAnalyze } from "./cmd/analyze.mjs";
 import { run as cmdMusic } from "./cmd/music.mjs";
+import { run as cmdAe } from "./cmd/ae.mjs";
+import { run as cmdBlender } from "./cmd/blender.mjs";
 import { run as help } from "./cmd/help.mjs";
 
 const argv = process.argv.slice(2);
@@ -282,6 +288,8 @@ const commands = {
   still: cmdStill,
   cover: cmdCover,
   chapters: cmdChapters,
+  ae: cmdAe,
+  blender: cmdBlender,
   sheet: cmdSheet,
   board: cmdBoard,
   ref: cmdRef,
