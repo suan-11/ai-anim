@@ -17,14 +17,14 @@
  * ## 这一段同时演示了三件事
  *
  * 1. **`style` 一行换整片观感**（调色板 / 字体栈 / 背景母题 / 后处理基线 / 版面栅格 /
- *    字幕样式一起换，见 `src/style/index.js` 与 `docs/STYLE.md`）；
+ *    字幕样式一起换，见 `src/style/index.js` 与 `docs/spec/STYLE.md`）；
  * 2. **引擎级字幕层**（`captions: true`）—— 场景里**一行都不用写**，引擎每帧自动画
- *    当前那句旁白，位置来自风格包的**字幕保留带**（`docs/CAPTIONS.md`）；
+ *    当前那句旁白，位置来自风格包的**字幕保留带**（`docs/spec/CAPTIONS.md`）；
  * 3. **不写 `audio` 也能有旁白**：`narration` 可以直接内联（这里就是），
  *    所以字幕层可以在**零素材**的任务里验证 —— 不需要 TTS、不需要 mp3。
  *
  * ⚠ 这里的旁白表是**手写的时长**（不是 TTS 量出来的），所以它只适合当演示：
- *   真实片子的段长必须由旁白决定（`anim say`，见 `docs/NARRATION.md` §5）。
+ *   真实片子的段长必须由旁白决定（`anim say`，见 `docs/spec/NARRATION.md` §5）。
  */
 export default {
   title: '风格采样器 · 五套风格',
@@ -36,7 +36,7 @@ export default {
   // 默认风格（出对比图时用 `--style paper` 这类参数临时覆盖，不改这个文件）
   style: 'print',
 
-  // 引擎字幕层（docs/CAPTIONS.md）。风格包若自带 captions 样式，这一行可以省 ——
+  // 引擎字幕层（docs/spec/CAPTIONS.md）。风格包若自带 captions 样式，这一行可以省 ——
   // print 是唯一一套"默认不开字幕"的风格（它的定义就是"引擎从前的观感"）。
   captions: true,
 
@@ -86,7 +86,7 @@ export default {
       dur: 4.0,
       note: '动态大字 · 字体栈换了，字形就换了',
       headline: ['换一套风格', '换一张脸'],
-      sub: 'STYLE PACK  ·  docs/STYLE.md',
+      sub: 'STYLE PACK  ·  docs/spec/STYLE.md',
     },
 
     // ④ 片尾 3.4s

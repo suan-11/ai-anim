@@ -256,12 +256,12 @@ async function cmdProbeAlpha() {
       process.exitCode = 1;
     }
     if (!(c5 && c6)) {
-      warn('\n✗ 数值型 alpha 语义不对（docs/history/IMPROVEMENTS-1-3.md P0-1）—— 它必须是常量不透明度，');
+      warn('\n✗ 数值型 alpha 语义不对（docs/archives/history/IMPROVEMENTS-1-3.md P0-1）—— 它必须是常量不透明度，');
       warn('  且 alpha:1 必须画得出来。检查 text.js 里 `alphaIsRamp` / `constAlpha` 两行。');
       process.exitCode = 1;
     }
     if (!(c7 && c8 && c9)) {
-      warn('\n✗ 旁白层接线有问题（docs/history/IMPROVEMENTS-1-3.md P1-5）—— 检查 engine.load 有没有收到 narration、');
+      warn('\n✗ 旁白层接线有问题（docs/archives/history/IMPROVEMENTS-1-3.md P1-5）—— 检查 engine.load 有没有收到 narration、');
       warn('  _ctxFor 有没有把 this.narration 挂到 ctx 与 f 上。');
       process.exitCode = 1;
     }

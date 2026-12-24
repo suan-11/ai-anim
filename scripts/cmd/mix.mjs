@@ -7,7 +7,7 @@ import { die, log } from "../lib/cli/log.mjs";
 import { ROOT, pickTask } from "../lib/cli/paths.mjs";
 /**
  * `anim mix` —— 旁白摆位 + 用旁白自己的包络给音乐做闪避，混成**一条**交给引擎的音轨。
- * 引擎只有一条音轨、没有 sidechain（`docs/NARRATION.md` §1），所以这一步必须在外面做。
+ * 引擎只有一条音轨、没有 sidechain（`docs/spec/NARRATION.md` §1），所以这一步必须在外面做。
  */
 
 /**

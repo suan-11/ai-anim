@@ -70,7 +70,7 @@ export function footer(type, lines, P, left, right, t, delay, W, H, grid = null)
 
 /**
  * 准星：四根十字臂 + 四角括号 + 中心点。
- * 全片反复出现的一个母题，是观众眼睛的把手（见 `docs/ENGINE.md` 的转场配方）。
+ * 全片反复出现的一个母题，是观众眼睛的把手（见 `docs/spec/ENGINE.md` 的转场配方）。
  * @param {number} k 0..1 张开程度（做入场动画）
  */
 export function reticle(lines, x, y, r, col, w = 2, k = 1, gap = 0.34) {

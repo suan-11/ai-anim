@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * `_config-lab` —— **配置档（B 档）** 的技术夹具：把三个"以前没人用过"的时间线字段
- * 真的用起来，作为 [`docs/CONFIG-ONLY.md`](../../docs/CONFIG-ONLY.md) §3 的真实例子。
+ * 真的用起来，作为 [`docs/guides/CONFIG-ONLY.md`](../../docs/guides/CONFIG-ONLY.md) §3 的真实例子。
  *
  *   `post`        后处理（第 4 段是 AgX + 降曝光，与其余四段的默认观感形成对比）
  *   `world`       `'auto'`（引擎铺共享背景）+ `false`（整帧底由这一段自己负责）
@@ -13,7 +13,7 @@
  *
  * 这个目录里**只有这一个文件**：没有 `scenes/`、没有 `audio/`、没有一个 `import`。
  * 用的是 8 个模板里**不需要音乐**的五个 —— `wave` / `pulse` / `grid` 读 `ctx.music` 的包络数组，
- * 没配 `audio`、没跑过 `analyze` 时画面会黑（`docs/CONFIG-ONLY.md` §7），
+ * 没配 `audio`、没跑过 `analyze` 时画面会黑（`docs/guides/CONFIG-ONLY.md` §7），
  * 那会引入一堆二进制依赖，不值得。
  *
  * ── 三个字段各自的坑（都不是报错，而是"结果不对 / 变慢"）──

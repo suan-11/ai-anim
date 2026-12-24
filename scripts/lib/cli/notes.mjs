@@ -6,7 +6,7 @@
  * `out/<任务>/NOTES.json` 的**规范形状**（`anim note` 读写的那份文件）。
  *
  * 为什么评论要是一个**普通项目文件**（而不是某个 UI 的数据库）：外部参考项目
- * （`docs/REFERENCE-hypit.md` §5.5 的 `FEEDBACK.json`、`docs/REFERENCE-agent-video-projects.md`）
+ * （`docs/reference/REFERENCE-hypit.md` §5.5 的 `FEEDBACK.json`、`docs/reference/REFERENCE-agent-video-projects.md`）
  * 的 Studio 就是这么做的 —— 读写都走文件、不轮询、不重编译。于是：
  * agent 和你都能用一条命令往里写"第 12.5 秒这里字幕太小"，而**不需要**跑一次渲染。
  *

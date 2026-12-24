@@ -6,7 +6,7 @@
  * 这一层能做的是：色板 / 字体 / 后处理基线 / 版面栅格 / 字幕样式 / 字号阶梯。
  * 背景母题仍用引擎现有的 6 个（grid / blueprint / paper / scan / noir / flat）。
  * 真正的骨（cel 线沸腾、等距、3D 渲染、拼贴、液体）需要新 Pass 或模板，
- * 记在 docs/STYLE-mg15.md 的「还差什么」里，不在这里假装做到。
+ * 记在 docs/reference/STYLE-mg15.md 的「还差什么」里，不在这里假装做到。
  *
  * 用法： export default { style: 'mg-flat-vector', ... }
  */

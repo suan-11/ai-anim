@@ -3,7 +3,6 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rhythmAt } from '../../src/core/rhythm.js';
 import { renderAttentionReport } from './attention-report.mjs';
-import { ATTENTION_ISSUE_LABELS, evaluateAttentionRhythm } from './attention-rhythm.mjs';
 
 export const DEFAULT_ATTENTION_STEP = 0.25;
 const MOTION_LAG = 0.15;
@@ -51,22 +50,17 @@ export async function collectAttention(session, { task, step }) {
       samples.push({ ...row, sourceTime, role: event?.beat_role ?? null });
     }
   }
-  const report = { schema: 'anim.attention/1', task, duration, step, motionLag: MOTION_LAG,
-    sourceOffset, only: session.info.only ?? null, profile: session.info.attentionProfile ?? 'bit', events, samples };
-  return { ...report, rhythmScore: evaluateAttentionRhythm(report) };
+  const timeline = (session.info.timeline ?? []).map(({ id, start, end }) => ({ id, start, end }));
+  return { schema: 'anim.attention/1', task, duration, step, motionLag: MOTION_LAG,
+    sourceOffset, only: session.info.only ?? null, profile: session.info.attentionProfile ?? 'bit', timeline, events, samples };
 }
 
-export function attentionSummary({ samples, rhythmScore }) {
+export function attentionSummary({ samples }) {
   const measured = samples.filter((row) => row.concentration !== null).length;
   const focused = samples.filter((row) => row.focusShare !== null);
   const meanFocus = focused.length ? focused.reduce((sum, row) => sum + row.focusShare, 0) / focused.length : null;
-  const rhythm = rhythmScore && Number.isFinite(rhythmScore.score)
-    ? ` · 注意力节奏 ${rhythmScore.score}/100（${rhythmScore.status === 'observed' ? '代理波形达线' : '待复看'}）`
-      + (rhythmScore.hook?.issues?.length ? ` · 开头：${rhythmScore.hook.issues.map((code) => ATTENTION_ISSUE_LABELS[code] ?? code).join('、')}` : '')
-    : rhythmScore ? ` · 注意力节奏未评（${ATTENTION_ISSUE_LABELS[rhythmScore.reason] ?? '数据不足'}）` : '';
   return `${measured}/${samples.length} 个采样点有显著性信号`
-    + (meanFocus === null ? ' · 无可测的单主体框' : ` · 主体内显著性平均 ${Math.round(meanFocus * 100)}%（${focused.length} 个采样点）`)
-    + rhythm;
+    + (meanFocus === null ? ' · 无可测的单主体框' : ` · 主体内显著性平均 ${Math.round(meanFocus * 100)}%（${focused.length} 个采样点）`);
 }
 
 export function summarizeAttentionBlocks(events, samples) {

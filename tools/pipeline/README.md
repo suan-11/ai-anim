@@ -13,7 +13,7 @@
 | 产物 | 谁用 | 为什么 |
 |---|---|---|
 | `assets/comfy/<job>/<clip>.mp4` | ffmpeg 拼 `reel.mp4` | 成片/交付用；也可以被 ffmpeg 继续加工 |
-| `assets/comfy/<job>/frames/<clip>/` | `tasks/<task>/` 里的视频 plate 场景 | 引擎不播 `<video>`，但**播帧序列**：`i = floor(t*fps)` 取一张（`src/kit/video.js`，见 `docs/ENGINE.md` §7.5）。**生成物，`.gitignore` 挡住** |
+| `assets/comfy/<job>/frames/<clip>/` | `tasks/<task>/` 里的视频 plate 场景 | 引擎不播 `<video>`，但**播帧序列**：`i = floor(t*fps)` 取一张（`src/kit/video.js`，见 `docs/spec/ENGINE.md` §7.5）。**生成物，`.gitignore` 挡住** |
 | `assets/comfy/<job>/<clip>.png` | 没有帧序列时退回的静帧 plate | 静态贴图 + Ken Burns（`f.p` 解出来的缓推） |
 
 ## 用法
@@ -35,7 +35,7 @@ node tools/pipeline/batch.mjs status tools/pipeline/jobs/desert-reel.mjs
 `--stage all`（默认）按这个顺序全跑，每一步都「产物已存在就跳过」。
 
 **为什么要有 `frames` 这一档**：引擎不播 `<video>` —— 播放由墙钟驱动、seek 是异步的，都破坏「每帧是 `f.t` 的纯函数」
-（`docs/ENGINE.md` §1）。摊成 PNG 序列之后每一帧都是常数：可任意 seek、多子帧求平均 = 真运动模糊、预览与成片逐像素一致。
+（`docs/spec/ENGINE.md` §1）。摊成 PNG 序列之后每一帧都是常数：可任意 seek、多子帧求平均 = 真运动模糊、预览与成片逐像素一致。
 代价是**显存**（帧数 × 分辨率 × 4B）；`job.frames.width`（默认 960）就是控这个的旋钮。
 
 ```js

@@ -31,7 +31,7 @@ async function cmdWaivers() {
   if (!waivers.length) {
     log(`${task}：没有豁免记录。要豁免某条判据：anim waivers ${task} --add --judge <id> --guard <证据> --reason <理由> [--segments 段1,段2]`);
     log("已知豁免点：" + Object.entries(WAIVER_JUDGES).map(([k, v]) => `${k}（${v}）`).join("；"));
-    log("check 已接线的判定点：layout.overlap（layout.allowOverlap）/ background.coverage（world: false）；其余登记项尚未接线，见 docs/WAIVERS.md");
+    log("check 已接线的判定点：layout.overlap（layout.allowOverlap）/ background.coverage（world: false）；其余登记项尚未接线，见 docs/workflow/WAIVERS.md");
     return;
   }
   log(`${task} 的豁免（${waivers.length} 条）：`);

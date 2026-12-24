@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * `src/kit/carry.js` —— **衔接（carry）** 的纯函数词表（拆解报告：`docs/REFERENCE-onetake.md` §2.4 / §4）。
+ * `src/kit/carry.js` —— **衔接（carry）** 的纯函数词表（拆解报告：`docs/reference/REFERENCE-onetake.md` §2.4 / §4）。
  *
  * ## 这层解决什么
  *
@@ -8,7 +8,7 @@
  * **世界不跳**；这里解决的是另一半 —— **内容衔接**：切点上有东西**活下来并变成下一个画面**
  * （按下的按钮展开成窗口、卡片推近成场景、一群元素收拢成标志）。onetake 的验收数据：
  * 同一条片子 v1 carry 0.00 被否 → v3 0.75 通过，而**节奏腿在四版里全都通过** ——
- * 连贯是节奏看不见的另一个维度（判据与盲区见 `docs/REFERENCE-onetake.md` §2）。
+ * 连贯是节奏看不见的另一个维度（判据与盲区见 `docs/reference/REFERENCE-onetake.md` §2）。
  *
  * ## 抄的是什么、不抄什么（许可证红线）
  *
@@ -28,7 +28,7 @@ import { lerp, remap, sat, spring, ease, keys, hash1 } from '../core/util.js';
 
 /**
  * carried 判据：移动 ≥ **画面对角线的 2%**（probe 的口径，【外部经验值】，
- * `docs/REFERENCE-onetake.md` §2.2）。给 `anim carry` 的块匹配阈值用。
+ * `docs/reference/REFERENCE-onetake.md` §2.2）。给 `anim carry` 的块匹配阈值用。
  */
 export const CARRY_MOVE_FRAC = 0.02;
 
@@ -66,7 +66,7 @@ function needRect(who, r) {
  * 这是「按下的东西变成结果」那类边界（按钮 → 窗口、卡片 → 页面）的骨架。onetake 用它
  * 做成**一层**（`morphRect` 返回的是同一层在不同时刻的几何），这正是它的 probe 教训：
  * **跨元素合成的 carry 会被判替换** —— 观众看见"卡片变成页面"，量具看见两张图叠着；
- * carry 要做成一个元素自己的形变，量具和眼睛才能对上（`docs/REFERENCE-onetake.md` §2.3①）。
+ * carry 要做成一个元素自己的形变，量具和眼睛才能对上（`docs/reference/REFERENCE-onetake.md` §2.3①）。
  *
  * 缓动默认 `inOutCubic`；`dur ≤ 0` = 一到 t0 直接跳到 B（落定，不出 NaN）。
  *
@@ -258,7 +258,7 @@ export function gather(t, t0, dur, i, n, from, to, opts = {}) {
  * operatorCam：**操作员手感**的键控摄影机包装 —— `makeCam` 之上的一层配方。
  *
  * one-dot 的教训：定机位版被否「就缺灵动的跟踪运镜」，操作员版通过「运镜镜头物理都没问题」。
- * 配方三条（全部【外部经验值】，`docs/REFERENCE-onetake.md` §4）：
+ * 配方三条（全部【外部经验值】，`docs/reference/REFERENCE-onetake.md` §4）：
  *
  *   1. **追，不是跟**：key 比主体**提前 `lead` 秒**（默认 0.1s）—— "一帧不落"其实是摄影机先到。
  *   2. **手持浮动在 hold 归零**：慢双正弦浮动，用 `rests`（`[t0,t1]` 数组）包一层

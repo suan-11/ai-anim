@@ -1,7 +1,7 @@
 // 逐帧对照：推流落到盘上的**原始字节** vs 同一时刻在**另一个会话**里渲的那一帧。
 //
 // ⚠ 两边格式不同、要过一次转换：`--keep-raw` 落的是推给 ffmpeg 的 **NV12**
-//   （2026-10 起推流就是 NV12，见 docs/PERF.md §5.4a），而 `dumpframes` 落的是浏览器读回的
+//   （2026-10 起推流就是 NV12，见 docs/reference/PERF.md §5.4a），而 `dumpframes` 落的是浏览器读回的
 //   **sRGB RGBA**。所以这里用 `tools/lib/nv12-ref.mjs`（与 GPU 侧同一套公式）把后者转成 NV12
 //   再逐字节比 —— 允许 ±1（CPU 参考实现拿的是 8bit 量化后的 sRGB）。
 //

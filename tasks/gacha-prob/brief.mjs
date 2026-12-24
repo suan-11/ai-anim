@@ -25,7 +25,7 @@ export default {
   fps: 30,
   captions: true,
   /**
-   * 开头契约（docs/OPENING.md）：首秒内让第一张卡翻成空卡，前三秒把「两成命中率
+   * 开头契约（docs/workflow/OPENING.md）：首秒内让第一张卡翻成空卡，前三秒把「两成命中率
    * 为什么十连全空」这个具体问题立起来，兑现放在 iid 段台阶走完、板上 10.74% 落定处。
    */
   opening: {

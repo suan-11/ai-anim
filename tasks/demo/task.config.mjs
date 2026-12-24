@@ -13,7 +13,7 @@ export default {
   height: 1080,
   fps: 60,
   scale: 1,
-  // ★ 运动人格（可选；docs/MOTION.md §7）。不写就完全不判 —— 这一层只给**参考区间**，不是模板。
+  // ★ 运动人格（可选；docs/guides/MOTION.md §7）。不写就完全不判 —— 这一层只给**参考区间**，不是模板。
   //   demo 是判据的参照样本，所以这里显式声明一档，让 lint-motion-persona 有得判。
   motion: { personality: 'corporate', emotion: 'clear' },
   palette: {
@@ -22,7 +22,7 @@ export default {
     acid: '#d8ff3c',
   },
 
-  // ★ 反 PPT 声明（docs/ANTI-PPT.md）：每一段回答两个问题 ——
+  // ★ 反 PPT 声明（docs/workflow/ANTI-PPT.md）：每一段回答两个问题 ——
   //   ① 这一镜的世界**变了什么**（state.diff，只动透明度/缩放不算）；
   //   ② 哪一个对象**活到了下一镜**（relayTo）。
   //   demo 是判据的参照样本：node tools/lint-anti-ppt.mjs demo 应全绿。

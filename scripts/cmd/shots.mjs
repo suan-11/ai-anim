@@ -3,7 +3,7 @@ import { flag, opt, positional } from "../lib/cli/args.mjs";
 import { die, log } from "../lib/cli/log.mjs";
 /* ------------------------------------------------------------------ 命令：shots */
 
-/** `anim shots --json` 的 schema 版本（字段契约见 `docs/ENGINE.md` §14.9；改字段名就要改它）。 */
+/** `anim shots --json` 的 schema 版本（字段契约见 `docs/spec/ENGINE.md` §14.9；改字段名就要改它）。 */
 const SHOTS_SCHEMA = 'anim.shots/1';
 
 /**
@@ -21,13 +21,13 @@ const SHOTS_SCHEMA = 'anim.shots/1';
  * 三条**读法**（它们和字段名一样是契约，写在文档里）：
  *   · `required: true` ⟺ 这个参数**没有默认值**（不传时模板拿到 `undefined`）。
  *     JSON 里没有 `undefined`，所以这时 `default` 恒为 `null`、由 `required` 区分。
- *     当前 11 个模板的每个参数都有默认值 ⇒ 全是 `false`（这只说明"省掉它不会出错"，
+ *     当前 29 个模板的每个参数都有默认值 ⇒ 全是 `false`（这只说明"省掉它不会出错"，
  *     **不**说明"这个参数没用"——画面照样是模板自带的那一段）。
  *   · **缺字段 ≠ false / 空**：`requires` / `outputs` 是 1-21 补上的**声明式 spec**
  *     （`src/shots/*.js` 的 `xxxShot.spec`）。没有 spec 的模板，这两个键**根本不出现** ——
  *     读到"没有这个键"要理解成"还没声明过"，绝不能当成"不需要"。
  *     （1-21 只**加**字段、没改任何已有字段名 ⇒ `schema` 仍是 `anim.shots/1`，
- *       老的读者不会坏。见 `docs/ENGINE.md` §14.9。）
+ *       老的读者不会坏。见 `docs/spec/ENGINE.md` §14.9。）
  *   · `requireTokens` 是**依赖令牌的词表**（`src/shots/index.js` 的 `SHOT_REQUIRES`）：
  *     `requires` 里出现的是令牌，不是自由文本 —— 词表随载荷一起发出去，机器读者不必翻源码。
  *     调用方不传词表时这个键不出现（纯函数不许自己去 import 模块）。
@@ -95,7 +95,7 @@ function shotsCatalog(list, requireTokens = null) {
  * 不静默忽略），而"有哪些模板、参数叫什么"不该靠翻源码才知道。
  *
  * `--json` 只**换一种呈现**，不换数据源：两者都来自 `listShots()`，所以"文档里写的默认值"
- * 与"代码实际用的默认值"不可能对不上（字段契约见 `docs/ENGINE.md` §14.9）。
+ * 与"代码实际用的默认值"不可能对不上（字段契约见 `docs/spec/ENGINE.md` §14.9）。
  * ⚠ 不加 `--json` 的那份人读输出**一个字都不许变**：它与 §14.2 的参数表、`AGENTS.md` §3.2
  *   的示例是同一份事实，要改就得三处一起说清。
  */
@@ -182,7 +182,7 @@ async function cmdShots() {
     for (const s of list) {
       log(`  ${s.name.padEnd(w)}   ${String(s.params.length).padStart(2)} 个参数   ${s.summary}`);
       // 第二行只放"选镜头时最先要回答的两件事"：多响、什么时候用。
-      // `avoid` 留在详情页 —— 列表里塞三段话会让人扫不动（11 个模板 × 3 行）。
+      // `avoid` 留在详情页 —— 列表里塞三段话会让人扫不动（29 个模板 × 3 行）。
       if (s.energy || s.use) log(`  ${' '.repeat(w)}   能量 ${(s.energy ?? '?').padEnd(2)}  ·  ${s.use ?? ''}`);
     }
     log('\n用法：scenes/xxx.js 里 export default shot(\'名字\', { 参数 })');

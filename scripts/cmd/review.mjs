@@ -9,7 +9,7 @@ import { collectRenderErrors, reportErrors } from "../lib/cli/gates.mjs";
 import { die, log, warn } from "../lib/cli/log.mjs";
 import { ROOT, pickTask, taskOut } from "../lib/cli/paths.mjs";
 import { getRegisteredTask } from "../lib/cli/remotion.mjs";
-import { openRemotionSession } from "../lib/cli/remotion-api.mjs";
+import { openRemotionSession, renderStills } from "../lib/cli/remotion-api.mjs";
 import { closeSession, getSession, openSession } from "../lib/cli/session.mjs";
 import { writeContactSheet } from "../lib/cli/sheet.mjs";
 import { evaluateRegisteredTask } from "../lib/remotion-registry.mjs";
@@ -84,7 +84,7 @@ async function cmdReview(opts = {}) {
   const openingOptions = { renderer, variant: opt('variant', ''), style: opt('style', ''), noaudio, fps: fpsOverride, samples, shutter, scale, tol };
   // Mark a new full review before loading/bundling. A failed load cannot reuse an older pass.
   if (!only) prepareOpeningEvidence(outDir, { ...openingOptions, source: beforeSession });
-  const recordOpening = async (timeline, fps, duration, renderFrame, sampleMode, renderScale, runtimeErrors = []) => {
+  const recordOpening = async (timeline, fps, duration, { renderFrame, renderSequence, sampleMode, renderScale, runtimeErrors = [] }) => {
     if (beforeSession !== openingContentSignature(ROOT, task, { renderer })) {
       throw new Error('加载场景期间源码/素材已变化，请停止编辑后重跑review');
     }
@@ -96,7 +96,7 @@ async function cmdReview(opts = {}) {
     log('  · 采集原片开头0–3s与兑现处固定时间帧、连续短片');
     openingEvidence = await captureOpening({ outDir, only, selectedTimeline: timeline, originalTimeline: only ? openingGate.context?.timeline : timeline,
       duration, fps, source: openingGate.source, ...openingOptions, events: openingGate.opening?.events ?? [],
-      renderFrame, audio: resolveAudioTracks(task).packaging, samples: sampleMode, scale: renderScale, shutter,
+      renderFrame, renderSequence, audio: resolveAudioTracks(task).packaging, samples: sampleMode, scale: renderScale, shutter,
       tol: openingOptions.tol, errors: runtimeErrors });
     if (openingEvidence.status === 'skipped') warn('  · 开头审查 skipped：' + openingEvidence.reason);
     if (openingGate.contentSource !== openingContentSignature(ROOT, task, { renderer })) {
@@ -134,10 +134,12 @@ async function cmdReview(opts = {}) {
     rhythmNotes.push(...rhythmStructure(timeline, { strict: flag('strict') }).lines);
 
     const remScale = scale || 1;
-    const defaultSamples = meta.samples ?? (meta.eval === 'config-only' ? 1 : 'auto');
+    const defaultSamples = meta.samples ?? ((meta.eval === 'config-only' || meta.kind === 'theater') ? 1 : 'auto');
     const remSamplesRaw = opt('samples', String(defaultSamples));
-    const remSamples = meta.eval === 'config-only' ? 1 : (remSamplesRaw === 'auto' ? 'auto' : Number(remSamplesRaw));
-    const inputProps = meta.eval === 'config-only' ? {} : { samples: remSamples, shutter };
+    const remSamples = (meta.eval === 'config-only' || meta.kind === 'theater') ? 1 : (remSamplesRaw === 'auto' ? 'auto' : Number(remSamplesRaw));
+    const inputProps = meta.kind === 'theater'
+      ? { previewAudio: false }
+      : (meta.eval === 'config-only' ? {} : { samples: remSamples, shutter });
     log(`生成评审包（Remotion）：${task} · round-${roundNum}（${timeline.length} 段，samples=${remSamples}）→ ${path.relative(ROOT, outDir)}`);
 
     const tmpDir = path.join(outDir, '.tmp-sheets');
@@ -147,9 +149,13 @@ async function cmdReview(opts = {}) {
       inputProps,
     });
     try {
-      await recordOpening(timeline, evalRes.fps, evalRes.durationInFrames / evalRes.fps,
-        (frame, output) => remSession.renderFrame({ frame, scale: remScale, output }), remSamples, remScale);
+      await recordOpening(timeline, evalRes.fps, evalRes.durationInFrames / evalRes.fps, {
+        sampleMode: remSamples, renderScale: remScale,
+        renderSequence: range => remSession.renderSequence({ ...range, scale: remScale }),
+      });
       // 1) 每段 0.15 / 0.50 / 0.85 三帧
+      const frameAt = t => Math.min(evalRes.durationInFrames - 1, Math.round(t * evalRes.fps));
+      const stills = [];
       for (let i = 0; i < timeline.length; i++) {
         const s = timeline[i];
         const dur = Math.max(0.05, s.end - s.start);
@@ -157,28 +163,29 @@ async function cmdReview(opts = {}) {
         const row = { id: String(s.id ?? `seg${i + 1}`), start: s.start, end: s.end, dur, frames: [] };
         for (const frac of [0.15, 0.5, 0.85]) {
           const t = s.start + dur * frac;
-          const frame = Math.min(evalRes.durationInFrames - 1, Math.round(t * evalRes.fps));
+          const frame = frameAt(t);
           const tag = String(Math.round(frac * 100)).padStart(2, '0');
           const fname = `${String(i + 1).padStart(2, '0')}_${safeId}_p${tag}.png`;
           const fpath = path.join(framesDir, fname);
-          await remSession.renderFrame({ frame, scale: remScale, output: fpath });
+          stills.push({ frame, scale: remScale, file: fpath, id: row.id, tag, t });
           row.frames.push({ frac, t, file: fpath });
-          log(`  [${row.id}] p=${tag}% t=${t.toFixed(2)}s (f=${frame}) → ${path.relative(ROOT, fpath)}`);
         }
         segRows.push(row);
       }
+      await renderStills(remSession, stills, ({ file, id, tag, t, frame }, buffer) => {
+        writeFileSync(file, buffer);
+        log(`  [${id}] p=${tag}% t=${t.toFixed(2)}s (f=${frame}) → ${path.relative(ROOT, file)}`);
+      });
 
       // 2) board.png（ffmpeg tile，不用 drawtext）
+      const sheetFrames = async (times, scale, prefix) => {
+        const jobs = times.map((time, i) => ({ frame: frameAt(time), scale, file: path.join(tmpDir, `${prefix}_${i}.png`) }));
+        await renderStills(remSession, jobs, ({ file }, buffer) => writeFileSync(file, buffer));
+        return jobs.map(job => job.file);
+      };
       const { times: bTimes } = planBoard(timeline, { at: 0.5 });
       if (bTimes.length) {
-        const bFiles = [];
-        const bScale = Math.min(1, 480 / evalRes.width);
-        for (let idx = 0; idx < bTimes.length; idx++) {
-          const frame = Math.min(evalRes.durationInFrames - 1, Math.round(bTimes[idx] * evalRes.fps));
-          const tmpFile = path.join(tmpDir, `board_${idx}.png`);
-          await remSession.renderFrame({ frame, scale: bScale, output: tmpFile });
-          bFiles.push(tmpFile);
-        }
+        const bFiles = await sheetFrames(bTimes, Math.min(1, 480 / evalRes.width), 'board');
         boardFile = path.join(outDir, 'board.png');
         await makeTileSheet(bFiles, boardFile, { cols: Math.min(4, timeline.length), cellWidth: 420 });
         log(`  ✓ board → ${path.relative(ROOT, boardFile)}`);
@@ -198,13 +205,7 @@ async function cmdReview(opts = {}) {
           const before = timeline.filter((it) => c - 0.001 >= it.start && c - 0.001 < it.end).map((it) => it.id);
           const after = timeline.filter((it) => Math.abs(it.start - c) < 0.02).map((it) => it.id);
           const times = Array.from({ length: n }, (_, idx) => Math.max(0, c - win + step * idx));
-          const cFiles = [];
-          for (let j = 0; j < times.length; j++) {
-            const frame = Math.min(evalRes.durationInFrames - 1, Math.round(times[j] * evalRes.fps));
-            const tmpFile = path.join(tmpDir, `cut_${ci}_${j}.png`);
-            await remSession.renderFrame({ frame, scale: cScale, output: tmpFile });
-            cFiles.push(tmpFile);
-          }
+          const cFiles = await sheetFrames(times, cScale, `cut_${ci}`);
           const cfile = path.join(cutsDir, `cut_${c.toFixed(3)}s.png`);
           await makeTileSheet(cFiles, cfile, { cols: n, cellWidth: 320 });
           cutRows.push({ t: c, label: `${before.join('+') || '—'} → ${after.join('+') || '—'}`, file: cfile });
@@ -249,10 +250,13 @@ async function cmdReview(opts = {}) {
 
       log(`生成评审包：${task} · round-${roundNum}（${timeline.length} 段，samples=${samples}）→ ${path.relative(ROOT, outDir)}`);
       const reviewFps = fpsOverride ?? info.fps;
-      await recordOpening(timeline, reviewFps, info.duration, async (frame, output) => {
-        const r = await renderReviewStill(getSession().page, frame / reviewFps, { samples, shutter, tol });
-        writeFileSync(output, Buffer.from(String(r.png).split(',')[1], 'base64'));
-      }, samples, info.scale, reportErrors(info));
+      await recordOpening(timeline, reviewFps, info.duration, {
+        sampleMode: samples, renderScale: info.scale, runtimeErrors: reportErrors(info),
+        async renderFrame(frame, output) {
+          const r = await renderReviewStill(getSession().page, frame / reviewFps, { samples, shutter, tol });
+          writeFileSync(output, Buffer.from(String(r.png).split(',')[1], 'base64'));
+        },
+      });
 
       // 1) 每段 0.15 / 0.50 / 0.85 三帧
       for (let i = 0; i < timeline.length; i++) {
@@ -394,7 +398,7 @@ async function cmdReview(opts = {}) {
     lines.push('- ' + (openingEvidence?.reason ?? '未采集开头证据'));
   }
   lines.push('');
-  lines.push('## 一、图片路径表（盲看后逐张核对）');
+  lines.push('## 一、图片路径表（审查者必须用 Read 逐张看图；跨 CLI 外审时盲看后核对）');
   lines.push('');
   if (boardFile) lines.push(`- **分镜总览 board**：\`${boardFile.replace(/\\/g, '/')}\``);
   if (cutRows.length) {
@@ -435,7 +439,7 @@ async function cmdReview(opts = {}) {
   }
 
   lines.push('');
-  lines.push('## 三、空白评分表（按 `docs/CRAFT-RUBRIC.md` 填写，起评 3 分）');
+  lines.push('## 三、空白评分表（按 `docs/workflow/CRAFT-RUBRIC.md` 填写，起评 3 分）');
   lines.push('');
   lines.push('| 段名 (role) | 1.隐喻 | 2.填充 | 3.层级 | 4.深度 | 5.运动 | 6.连续 | 7.风格 | 8.高光 | 均分 | 过线? | 4-5分点名依据 |');
   lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---:|---|');
@@ -445,13 +449,38 @@ async function cmdReview(opts = {}) {
   }
 
   lines.push('');
-  lines.push('## 四、外部独立评审');
+  lines.push('## 四、审查者派单模板（已填入本轮路径，直接复制派单）');
   lines.push('');
-  lines.push('请按 `docs/INDEPENDENT-REVIEW.md` 另启外部 Agent CLI，使用独立媒体 harness 解码并播放候选文件。此索引包含作者分镜与制作侧读数，只在盲看笔记封存后提供。');
+  lines.push('> **派单模型硬规**：单 CLI 独立审查者须运行在**不低于创作主模型**的档位（在主/规划上下文用 `Model: "inherit"` 派单，禁止降级到轻量执行模型），详见 `docs/workflow/CRAFT-RUBRIC.md` §四。');
   lines.push('');
-  lines.push('盲看时只提供候选媒体、观看范围、目标受众和规章中的五个问题。整片草稿须完整看实际交付候选，声音启用时须能实际核听。');
-  lines.push('盲看后再用本页图像、切点和读数核对手艺。请交本轮 `independent-review.md` 与 `opening/review.json`，包含叙事判断、CLI/harness、候选哈希、实际时间码和观看依据。');
-  lines.push('叙事、手艺、开头分别过线。未通过独立性或媒体能力检查时记录待评；证据、候选文件和源文件保持只读。');
+  lines.push('```text');
+  lines.push('你是这支动画片子的独立画面审查者。你的任务是挑毛病，不是夸赞，也不要修改任何代码或文件。');
+  lines.push('例外：可填写本轮opening/review.json；须真实看过opening.mp4、payoff.mp4与固定帧，按docs/workflow/OPENING.md给开头四项评分并确认实际兑现。未亲看对应短片不得把watched或payoff.watched设为true；4项均≥4、每项有秒数和画面依据，且payoff有原片时间与具体兑现依据才能pass。');
+  lines.push('');
+  lines.push('请依次阅读以下文件（使用文件读取工具真实查看每张 PNG 图像，严禁凭空猜测；先看画面并按 docs/workflow/INDEPENDENT-REVIEW.md §3 核对叙事四问，再读文字说明）：');
+  lines.push(`1. 评分标准：${path.join(ROOT, 'docs', 'workflow', 'CRAFT-RUBRIC.md').replace(/\\/g, '/')}`);
+  lines.push(`2. 正反标杆：${path.join(ROOT, 'docs', 'workflow', 'BAR.md').replace(/\\/g, '/')} 及其中引用的正反面样本 PNG`);
+  lines.push(`3. 本轮评审包：${idxPath.replace(/\\/g, '/')}`);
+  if (boardFile) lines.push(`   - [board] ${boardFile.replace(/\\/g, '/')}`);
+  for (const c of cutRows) {
+    lines.push(`   - [cut t=${c.t.toFixed(2)}s ${c.label}] ${c.file.replace(/\\/g, '/')}`);
+  }
+  for (const s of segRows) {
+    for (const f of s.frames) lines.push(`   - ${f.file.replace(/\\/g, '/')}`);
+  }
+  lines.push('');
+  lines.push('执行纪律：');
+  lines.push('- 默认每项从 3 分起评；给出 4 分或 5 分时，必须在表格末尾点名画面上具体是哪个元素做到了。');
+  lines.push('- 每段必须与 docs/workflow/BAR.md 的反面样本做一次「更像哪一张」的成对比较。');
+  lines.push('- 如果机器读数（lint-craft）报了 CRAFT-EMPTY / CRAFT-FLAT / CRAFT-FONT 等发现，必须在对应维度扣分并写进问题清单。');
+  lines.push('- 切点连续性必检：逐张核验 cuts/*.png 切点前后帧，检查跨段母题/接力物位置与 post.zoom 是否出现单帧回弹跳变（有跳变须在第 6 维「连续性」扣分并列出切点时刻）。');
+  lines.push('- 复审冻结纪律（第 2/3 轮适用）：上一轮已过线且源码未改动的段直接沿用原分，除非本轮发现跨切点连续性回归或被改动段波及；禁止为凑意见对已过线未改段重新挑刺，审查上限 3 轮。');
+  lines.push('- 严格按 docs/workflow/CRAFT-RUBRIC.md 第三节的格式输出：① 成对比较 ② 逐段评分表 ③ 按时间码排序的几何级修改清单（叙事阻断优先列出）。');
+  lines.push('```');
+  lines.push('');
+  lines.push('### 跨 CLI 外部独立评审提示（多 CLI / 独立媒体 harness 轨道）');
+  lines.push('');
+  lines.push('若配置了第二套外部 Agent CLI 与独立媒体 harness，按 `docs/workflow/INDEPENDENT-REVIEW.md` 先完成候选盲看并封存笔记后再提供本索引，产出 `independent-review.md` 与 `opening/review.json`。');
   lines.push('');
   // Opening capture finishes before the rest of the package; later frames/lints must not
   // leave apparently usable evidence from an earlier source revision.
@@ -461,7 +490,7 @@ async function cmdReview(opts = {}) {
   }
   writeFileSync(idxPath, lines.join('\n') + '\n', 'utf8');
   log(`\n✓ 评审包已生成：${path.relative(ROOT, idxPath)}`);
-  log('  下一步：按 docs/INDEPENDENT-REVIEW.md 做外部盲看，之后才提供本评审索引。');
+  log('  下一步：派独立审查者按 index.md 模板看图打分（跨 CLI 外审请先按 docs/workflow/INDEPENDENT-REVIEW.md 盲看再给本索引）。');
 }
 
 export { cmdReview as run };

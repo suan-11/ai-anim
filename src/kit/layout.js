@@ -53,14 +53,14 @@ export function writeLine(type, str, x, y, opts = {}) {
  * 整行淡入的选项工厂。
  *
  * 以前这里必须塞一个 `stagger: 1e-4` 才能让 `alpha` 生效（引擎的老 bug：
- * `k` 只在 `stagger > 0` 时才随时间走）。那个 bug 已经修了（`docs/history/IMPROVEMENTS-1-3.md` P1-3），
+ * `k` 只在 `stagger > 0` 时才随时间走）。那个 bug 已经修了（`docs/archives/history/IMPROVEMENTS-1-3.md` P1-3），
  * 所以现在就是干净的 `alpha: [0, to]`。
  *
  * ```js
  * type.write('标题', x, y, { ...fade(f.lt, 0.4), size: 96, color: css(P.bone) });
  * ```
  *
- * ⚠ **`alpha` 的两种写法语义不同**（`docs/history/IMPROVEMENTS-1-3.md` P0-1）：
+ * ⚠ **`alpha` 的两种写法语义不同**（`docs/archives/history/IMPROVEMENTS-1-3.md` P0-1）：
  *   · `alpha: [a0, a1]`（数组，就是这个函数返回的）—— 随 t 从 a0 插值到 a1，**必须配 `t`**；
  *   · `alpha: 0.6`（数值）—— **常量**不透明度，与 t 无关。
  *   数值型 alpha 曾经被误当成"要动画"并取到 `k = 0`，于是整个字形**不画**（画面上一整块字消失）。
@@ -102,7 +102,7 @@ export function codeRow(type, segs, x, y, opts = {}) {
  *
  * ## 为什么要有它（这是"省时间"的那一件，不是审美）
  *
- * 版面守门（`docs/LAYOUT.md`）判据 ② 数的是**观众要看向几个地方**，而它只能从"文字块"里数。
+ * 版面守门（`docs/spec/LAYOUT.md`）判据 ② 数的是**观众要看向几个地方**，而它只能从"文字块"里数。
  * 于是 `LOW` / `MID` / `HIGH` 三个标签分三处写 ⇒ 三个"看的地方"；把它们合成一行 ⇒ **一块**。
  * 纪律本身没变（"一屏一个主体"），变的只是排版：一行读得完的标注，观众眼里本来也只有一处。
  *

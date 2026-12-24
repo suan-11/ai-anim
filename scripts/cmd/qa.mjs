@@ -9,7 +9,7 @@ import { ROOT, pickTask, taskOut } from "../lib/cli/paths.mjs";
 /**
  * `anim qa <任务>` —— **成片级技术扫描**（BACKLOG 1-39），纯 ffmpeg：不起 Vite、不起 Chrome、不 import 引擎。
  *
- * 为什么需要它（`docs/REFERENCE-eac-design-world.md` §3）：
+ * 为什么需要它（`docs/reference/REFERENCE-eac-design-world.md` §3）：
  * `check` 每段只采 15% / 50% / 85% 三个点，`rhythm` 是**重新渲染**再差分，`verify` 是若干时刻抽帧比像素 ——
  * 三条都在"渲染/重渲"这一侧，**没有一条读过编码后的文件的每一秒**。切点处 0.3s 的黑闪正好从三点采样之间漏过去。
  *
@@ -50,7 +50,8 @@ async function cmdQa(opts = {}) {
   const { scanMediaFile, classifyMediaScan, assessExpectations } = await import("../lib/media.mjs");
   const scan = scanMediaFile(file, { decode: withDecode });
   const verdict = classifyMediaScan(scan, { head, tail, maxFreeze });
-  const frames = scan.fps ? Math.round(scan.duration * scan.fps) : null;
+  const duration = scan.hasVideo ? scan.videoDuration : scan.duration;
+  const frames = scan.videoFrames ?? (scan.fps && Number.isFinite(duration) ? Math.round(duration * scan.fps) : null);
   const expects = { size: opt('expect-size'), fps: opt('expect-fps'), duration: opt('expect-duration'), audio: opt('audio'), durTol: Number(opt('dur-tol', '0.5')) };
   const specResults = assessExpectations(scan, expects);
   const specFails = specResults.filter((x) => x.status === 'fail');
@@ -72,7 +73,7 @@ async function cmdQa(opts = {}) {
   }
 
   log(`成片技术扫描 ${path.relative(ROOT, file)}  ${scan.width ?? '?'}×${scan.height ?? '?'} @${scan.fps ? scan.fps.toFixed(2) : '?'}fps`
-    + `  ${scan.duration.toFixed(3)}s  ${frames ?? '?'} 帧`);
+    + `  ${Number.isFinite(duration) ? duration.toFixed(3) + 's' : '时长未知'}  ${frames ?? '?'} 帧`);
   const th = verdict.thresholds;
   log(`  判据：黑场 ≥${th.blackDur}s（pix_th 0.10）· 静帧 ≥${th.freezeDur}s（-50dB）`
     + ` · 片头 ${th.head}s / 片尾 ${th.tail}s 的黑算设计 · 静帧超过 ${th.maxFreeze}s 才警`);

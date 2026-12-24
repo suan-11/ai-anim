@@ -4,7 +4,7 @@
  *
  *   node tools/probe-nv12.mjs [task] [url]
  *
- * 为什么需要它：出片推流从 RGBA 换成了 NV12（每帧 8.3MB → 3.11MB，见 `docs/PERF.md` §5.4a），
+ * 为什么需要它：出片推流从 RGBA 换成了 NV12（每帧 8.3MB → 3.11MB，见 `docs/reference/PERF.md` §5.4a），
  * 于是"画面"多了一条新的编码路径 —— 而它一旦算错（矩阵、范围、色度平均），
  * 成片会整片偏色，但**渲染、check、hashes 全都看不出来**（它们都不走这条路）。
  *

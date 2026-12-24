@@ -171,7 +171,7 @@ async function cmdSubs() {
   log('');
   log('这份文件是给**视频平台上传**用的（软字幕）。');
   log('⚠ 如果这支片子在 task.config.mjs 里开了 captions: true，字幕**已经烧进画面**了 ——');
-  log('  不要再把这份 .ass 过一遍 ffmpeg，否则就是两层字幕（docs/CAPTIONS.md）。');
+  log('  不要再把这份 .ass 过一遍 ffmpeg，否则就是两层字幕（docs/spec/CAPTIONS.md）。');
 }
 
 export { assText, assTime };

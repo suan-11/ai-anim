@@ -104,7 +104,7 @@ export function resolveTypeSize(size, tokens) {
   if (Object.prototype.hasOwnProperty.call(table, size)) return table[size];
   throw new Error(
     `字号 "${size}" 不是语义字号。可用：${TYPE_SCALE.filter((k) => k in table).join(' / ')}`
-    + `（也可以直接写数字；语义字号见 src/style/tokens.js，风格覆盖见 docs/STYLE.md）`,
+    + `（也可以直接写数字；语义字号见 src/style/tokens.js，风格覆盖见 docs/spec/STYLE.md）`,
   );
 }
 

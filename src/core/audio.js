@@ -51,21 +51,23 @@ export class MusicData {
   static async load(url, { analysisUrl = null, onProgress = null } = {}) {
     // 1) 优先吃预计算好的 json（离线渲染走这条，快且绝对一致）
     let why = '没有提供 analysisUrl';
-    if (analysisUrl) {
+    for (const candidate of Array.isArray(analysisUrl) ? analysisUrl : [analysisUrl]) {
+      if (!candidate) continue;
       try {
         if (onProgress) onProgress('读取分析数据…');
-        const r = await fetch(analysisUrl);
+        const r = await fetch(candidate);
         if (r.ok) {
           const j = await r.json();
-          if (j && j.beats) return new MusicData(j, { url });
-          why = `${analysisUrl} 内容不对（没有 beats 字段）`;
+          if (Array.isArray(j?.beats)) return new MusicData(j, { url });
+          why = `${candidate} 内容不对（没有 beats 数组）`;
         } else {
-          why = `fetch ${analysisUrl} → HTTP ${r.status}`;
+          why = `fetch ${candidate} → HTTP ${r.status}`;
         }
       } catch (err) {
-        why = `读取 ${analysisUrl} 失败: ${err && err.message}`;
+        why = `读取 ${candidate} 失败: ${err && err.message}`;
       }
     }
+    if (!url) throw new Error(`无法加载指定的节拍分析：${why}`);
     // 2) 现算（需要浏览器能 decodeAudioData 这个文件；mp3/m4a 最稳，脚本拼的 wav 不一定行）
     if (onProgress) onProgress('解码音频…');
     const res = await fetch(url);

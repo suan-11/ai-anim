@@ -1,6 +1,13 @@
 {
   "schema": "remotion.registry/1",
   "tasks": {
+    "_theater-demo": {
+      "composition": "Task-theater-demo",
+      "kind": "theater",
+      "eval": "theater",
+      "audio": false,
+      "samples": 1
+    },
     "_three-lab": {
       "composition": "Task-three-lab",
       "kind": "bridge",
@@ -27,6 +34,13 @@
       "kind": "bridge",
       "eval": "task-eval",
       "audio": false,
+      "samples": "auto"
+    },
+    "j-lens": {
+      "composition": "Task-j-lens",
+      "kind": "bridge",
+      "eval": "task-eval",
+      "audio": true,
       "samples": "auto"
     },
     "nekohome-intro-ja": {

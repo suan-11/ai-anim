@@ -1,5 +1,5 @@
 {
-  "source": "./voice.wav",
+  "source": "./voice.mp3",
   "lines": [
     {
       "id": "voice-0",

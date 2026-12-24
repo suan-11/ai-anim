@@ -1,9 +1,10 @@
-import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { root } from './review-broker.mjs';
 import { applyDispatchPlan, productionCall } from './production.mjs';
+import { spawnCommand } from './spawn-cmd.mjs';
+import { terminate } from './terminate.mjs';
 
 const [task, ...words] = process.argv.slice(2);
 const instruction = words.join(' ').trim();
@@ -25,9 +26,17 @@ async function run() {
     const format = path.join(cwd, 'plan-schema.json');
     const output = path.join(cwd, 'plan.json');
     await writeFile(format, JSON.stringify(schema));
-    const child = spawn('codex', ['exec', '--ignore-user-config', '--ephemeral', '--skip-git-repo-check',
+    const cmd = process.env.ANIM_DISPATCHER_CMD || 'codex';
+    const rawTimeout = Number(process.env.ANIM_DISPATCHER_TIMEOUT_MS);
+    const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : 10 * 60_000;
+    const child = spawnCommand(cmd, ['exec', '--ignore-user-config', '--ephemeral', '--skip-git-repo-check',
       '--sandbox', 'read-only', '--output-schema', format, '-o', output, '-'],
-      { cwd, windowsHide: true, stdio: ['pipe', 'ignore', 'inherit'] });
+      { cwd, windowsHide: true, detached: process.platform !== 'win32', stdio: ['pipe', 'ignore', 'inherit'] });
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      if (child.pid) terminate(child);
+    }, timeoutMs);
     child.stdin.on('error', () => {});
     child.stdin.end('你是独立制作调度者。只输出结构化分工计划，由宿主执行。禁止使用工具、代做或代报。'
       + '用户只要求查看时返回空 operations。按授权阶段拆单，每单一个执行人和可验证交付。'
@@ -35,8 +44,19 @@ async function run() {
       + '同一意图沿用原工单 id，已完成的单不用重建。工单 id 用小写英文、数字、下划线或连字符。\n'
       + JSON.stringify({ task, roster, board, instruction }));
     const code = await new Promise((resolve, reject) => {
-      child.once('error', reject);
-      child.once('close', resolve);
+      let settled = false;
+      const done = (err, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (err) reject(err);
+        else resolve(value);
+      };
+      child.once('error', done);
+      child.once('close', exitCode => {
+        if (timedOut) done(Error('Dispatcher CLI timed out'));
+        else done(null, exitCode);
+      });
     });
     if (code !== 0) throw Error('Dispatcher CLI failed, exit ' + code);
     const plan = JSON.parse(await readFile(output, 'utf8'));

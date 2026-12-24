@@ -59,6 +59,7 @@ import { GLSL_COMMON, RT } from '../src/core/gl.js';
 import * as U from '../src/core/util.js';
 import { frameSeed } from '../src/core/scene.js';
 import { build, isConfigNode } from '../src/timeline.js';
+import { analysisPaths } from '../src/core/task-media.js';
 import { MusicData, SILENT } from '../src/core/audio.js';
 import { makeNarration, makeNarrationReader } from '../src/core/narration.js';
 import { rhythmFrameAt, validateRhythm } from '../src/core/rhythm.js';
@@ -71,6 +72,7 @@ import { layoutSummary } from '../src/layout.js';
 import {
   resolveLayoutLimits, evaluateOfflineLayout, mergeEffectivePost, evaluateCutZoomContinuity,
 } from './lib/harness-checks.mjs';
+import { scanSource } from './lib/scan-determinism.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** 与任务无关的过程性提醒（读不到分析文件、调色板少名字…） */
@@ -156,65 +158,8 @@ const short = (s) => { const t = String(s); return t.length > 20 ? t.slice(0, 20
 /** 段内最后一帧的时刻（别落到段外） */
 const lastFrame = (dur, fps) => Math.max(0, dur - 1 / fps);
 
-/* ══════════════════════════════════════════════════════════ 静态扫描 */
-
-/**
- * 把注释去掉再扫：注释里出现 `Math.random()` 是在解释"为什么不用它"（原型们的教训）。
- * 模板字符串**保留** —— GLSL 就住在里面，而 GLSL 里不会有 `this.x +=` 这种 JS 写法。
- */
-function stripComments(src) {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
-    .replace(/(^|[^:\\])\/\/[^\n]*/g, (m, p1) => p1 + ' '.repeat(m.length - p1.length));
-}
-
-/** 这一行属于哪个方法（只认顶格/两格缩进的方法名，够用了） */
-function methodAt(lines, idx) {
-  for (let i = idx; i >= 0; i--) {
-    const m = /^\s{0,2}(?:async\s+)?([A-Za-z_$][\w$]*)\s*\(/.exec(lines[i]);
-    if (m) return m[1];
-  }
-  return null;
-}
-
-const FORBIDDEN = [
-  { re: /Math\.random\s*\(/g, level: 'error', kind: 'random', msg: 'Math.random() —— 一帧会被拆成多个子帧乱序渲染，每子帧都调一次 ⇒ 画面抖动。用 rng(seed) 在 setup 里预计算' },
-  { re: /\bDate\.now\s*\(/g, level: 'error', kind: 'wallclock', msg: 'Date.now() —— 时间只能来自 f.t / f.lt' },
-  { re: /\bperformance\.now\s*\(/g, level: 'error', kind: 'wallclock', msg: 'performance.now() —— 时间只能来自 f.t / f.lt' },
-  { re: /\bnew Date\s*\(/g, level: 'error', kind: 'wallclock', msg: 'new Date() —— 时间只能来自 f.t / f.lt' },
-  { re: /Math\.floor\s*\([^)]*\*\s*60\s*\)/g, level: 'warn', kind: 'frameflip', msg: 'Math.floor(t*60) 按帧抖帧 —— 一帧内所有子帧会取到不同值（双重曝光）。逐帧抖动要用 f.idx；手持感用 shakeSmooth(f.t, amp)' },
-  { re: /\bthis\.[\w$]+\s*\+=/g, level: 'accum', kind: 'accumulate', msg: '逐帧累积状态（this.x += …）—— 子帧乱序、可任意 seek，累积值没有意义。把位置写成时间的函数：x = f(t - birth)' },
-  { re: /\bthis\.[\w$]+\s*=\s*this\.[\w$]+\s*\+/g, level: 'accum', kind: 'accumulate', msg: '逐帧累积状态（this.x = this.x + …）—— 同上' },
-  { re: /\b(?:setTimeout|setInterval|requestAnimationFrame)\s*\(/g, level: 'warn', kind: 'async', msg: 'render 里起异步 / 定时器 —— render 必须是同步的纯函数，异步改状态会让每一帧都不一样' },
-];
-
-/** 扫一个文件，返回 findings（带 文件:行号 + 所在方法） */
-function scanSource(file, rel) {
-  const src = readFileSync(file, 'utf8');
-  const code = stripComments(src);
-  const lines = code.split('\n');
-  const rawLines = src.split('\n');
-  const out = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    for (const f of FORBIDDEN) {
-      f.re.lastIndex = 0;
-      let m;
-      while ((m = f.re.exec(line))) {
-        const method = methodAt(lines, i);
-        let level = f.level;
-        // `this.x += ` 在 setup 里是正常的预计算；在 render/draw 里才是逐帧累积。
-        if (level === 'accum') level = method === 'render' || method === 'draw' ? 'error' : method === 'setup' ? 'skip' : 'warn';
-        if (level === 'skip') continue;
-        out.push({
-          file: rel, line: i + 1, col: m.index + 1, level, kind: f.kind, method,
-          message: f.msg, snippet: rawLines[i].trim().slice(0, 120),
-        });
-      }
-    }
-  }
-  return out;
-}
+/* ══════════════════════════════════════════════════════════ 静态扫描
+ * 铁律表与扫描器在 tools/lib/scan-determinism.mjs（与 `check` 共用同一张表，AGENTS.md §4）。 */
 
 /* ══════════════════════════════════════════════════ GLSL 形状检查 */
 
@@ -837,14 +782,6 @@ function watching(target, allowed, missing, label) {
 
 /* ══════════════════════════════════════════════════════ 任务加载（Node 版） */
 
-/** 与 `src/tasks.js` 的 `normalizeAudio()` 同一套规则（那边跑在 Vite 里，Node 进不去） */
-function normalizeAudio(audio) {
-  const s = (v) => (typeof v === 'string' && v ? v : null);
-  if (!audio) return { analysis: null };
-  if (typeof audio === 'string') return { analysis: audio };
-  return { analysis: s(audio.music) ?? s(audio.mix) ?? s(audio.vo) };
-}
-
 function taskNames() {
   const dir = path.join(ROOT, 'tasks');
   if (!existsSync(dir)) return [];
@@ -859,21 +796,14 @@ async function loadTaskSpec(name) {
     throw new Error(`没有任务 "${name}"（${path.relative(ROOT, cfg)} 不存在）。可用：${taskNames().join(', ') || '(空)'}`);
   }
   const mod = await import(pathToFileURL(cfg).href);
-  const spec = mod.default ?? mod;
+  const spec = mod.default ?? mod.config ?? mod;
   if (!spec || typeof spec !== 'object') throw new Error(`tasks/${name}/task.config.mjs 没有 export default 一个对象`);
-  // 具名导出 `export const world = (ctx) => Pass`（与 src/tasks.js 的 loadTask 同一行逻辑）
+  // 具名导出 `export const world = (ctx) => Pass`（与 src/tasks.js 的 loadTaskConfig 同口径）
   if (spec.world == null && mod.world != null) spec.world = mod.world;
 
   /* ── 音乐：有预计算的分析 json 就用它（时间线里的 { beat }、f.beat、f.a 全靠它） ── */
   let music = SILENT;
-  const track = normalizeAudio(spec.audio).analysis;
-  let analysisPath = track ? path.join(dir, track.replace(/\.[^./\\]+$/, '') + '.analysis.json') : null;
-  if (analysisPath && !existsSync(analysisPath)) analysisPath = null;
-  if (!analysisPath && !track) {
-    const adir = path.join(dir, 'audio');
-    const hit = existsSync(adir) ? readdirSync(adir).find((f) => f.endsWith('.analysis.json')) : null;
-    if (hit) analysisPath = path.join(adir, hit);
-  }
+  const analysisPath = analysisPaths(spec).map((p) => path.resolve(dir, p)).find((p) => existsSync(p));
   if (analysisPath) {
     try {
       const j = JSON.parse(readFileSync(analysisPath, 'utf8'));
@@ -882,7 +812,7 @@ async function loadTaskSpec(name) {
     } catch (e) { NOTES.push(`读不了音频分析：${errLine(e)}`); }
   }
 
-  /* ── 旁白表（docs/NARRATION.md）：与 src/app.js 同一套（文件 / 内联） ── */
+  /* ── 旁白表（docs/spec/NARRATION.md）：与 src/app.js 同一套（文件 / 内联） ── */
   let narrationData = null;
   if (spec.narration && typeof spec.narration !== 'string') {
     try { narrationData = makeNarration(spec.narration, { duration: spec.duration }); }
@@ -908,16 +838,14 @@ async function loadTaskSpec(name) {
     if (isConfigNode(n)) cfgTypes.push({ type: n.type, id: n.id ?? null });
   };
   walkCfg(raw);
-  let timeline = raw;
-  if (!Array.isArray(raw) || raw.some(isConfigNode)) {
-    try {
-      timeline = build(raw, {
-        ...(music !== SILENT ? { beats: music.beats, downbeats: music.downbeats, bpm: music.bpm } : {}),
-        narration: narrationData,
-      });
-    } catch (e) {
-      throw new Error(`tasks/${name}/task.config.mjs 的时间线不合法：\n${String((e && e.message) || e)}`);
-    }
+  let timeline;
+  try {
+    timeline = build(raw, {
+      beats: music.beats, downbeats: music.downbeats, bpm: music.bpm,
+      narration: narrationData,
+    });
+  } catch (e) {
+    throw new Error(`tasks/${name}/task.config.mjs 的时间线不合法：\n${String((e && e.message) || e)}`);
   }
   if (!Array.isArray(timeline) || !timeline.length) throw new Error(`${path.relative(ROOT, cfg)} 的 timeline 是空的`);
   let style = null;
@@ -1059,7 +987,7 @@ async function main() {
   const staticFindings = [];
   for (const f of sourceFiles(T.dir)) {
     if (wantedFiles && claimed.has(f) && !wantedFiles.has(f)) continue;
-    try { staticFindings.push(...scanSource(f, rel(f))); }
+    try { staticFindings.push(...scanSource(f, rel(f), { scope: 'task' })); }
     catch (e) {
       staticFindings.push({ file: rel(f), line: 0, col: 0, level: 'error', kind: 'read', method: null, message: `读不了这个文件：${errLine(e)}`, snippet: '' });
     }
@@ -1259,7 +1187,7 @@ async function main() {
             + `          idx=${idx}   ${a.rec.sig[di.i] ?? '(没有这个调用)'}\n`
             + `          idx=${idx + 7}   ${variant.rec.sig[di.i] ?? '(没有这个调用)'}${intent}\n`
             + `          刻意的逐帧抖动（grain / 甩帧）可以忽略；但画面**位置**跟着 idx 变属于"振动"不是手持`
-            + `（用 shakeSmooth(f.t, amp)，见 docs/history/IMPROVEMENTS-1-3.md）`,
+            + `（用 shakeSmooth(f.t, amp)，见 docs/archives/history/IMPROVEMENTS-1-3.md）`,
         });
       }
 
@@ -1533,7 +1461,7 @@ function skeletonCheck(pr, rec, inOverlap, lt, t) {
   }
   // 交叠期：自己声明了 handlesTransition 的段必须铺满整帧，否则那一段的底是纯黑且不报错
   if (inOverlap && pr.scene?.handlesTransition && !s.bigFill && !s.inkClear && rec.paint.full === 0 && !pr.item.world && !pr.ownWorld) {
-    push('bg', '交叠期这一帧没有铺满整帧的底（没有整帧 Pass / 全屏 fillRect / 非黑 gl.clear）—— 底会是纯黑，而且不报错（docs/history/IMPROVEMENTS-1-3.md P0-2）');
+    push('bg', '交叠期这一帧没有铺满整帧的底（没有整帧 Pass / 全屏 fillRect / 非黑 gl.clear）—— 底会是纯黑，而且不报错（docs/archives/history/IMPROVEMENTS-1-3.md P0-2）');
   }
 }
 
@@ -1546,7 +1474,7 @@ function skeletonCheck(pr, rec, inOverlap, lt, t) {
  *
  * 真正值得报的是这三种（都要**整段**成立才报）：
  *   ① 一次字形都没画出来，而且写了非空的字 ⇒ 这块字在成片里根本不存在
- *      （beast 那次的"字典 4 个大格凭空消失"就是这一类，docs/history/IMPROVEMENTS-1-3.md P0-1）；
+ *      （beast 那次的"字典 4 个大格凭空消失"就是这一类，docs/archives/history/IMPROVEMENTS-1-3.md P0-1）；
  *   ② 同一行字写了好几次、一次都没画出来 ⇒ 这行字永远不会出现（t/stagger 对不上）；
  *   ③ 整段都在 upload / comp.draw 文字层，却一个字都没写 ⇒ 这层字是死的。
  */
@@ -1563,7 +1491,7 @@ function glyphVerdict(pr) {
   if (inv.length && !withGlyphs.length) {
     add('text-invisible', `整段一次字形都没画出来：${inv.reduce((a, b) => a + b.invisible, 0)} 次 type.write 全部被 k ≤ 0 跳过`
       + `（${inv.length}/${s.length} 个时刻都这样，含段尾）—— 这块字在成片里不存在。`
-      + `stagger/staggerDur 与传给它的 t 对不上（docs/history/IMPROVEMENTS-1-3.md P0-1）`);
+      + `stagger/staggerDur 与传给它的 t 对不上（docs/archives/history/IMPROVEMENTS-1-3.md P0-1）`);
   }
   const never = [...pr.textSeen.entries()]
     .filter(([k, v]) => k.length > 0 && v.calls >= 2 && v.drawn === 0).map(([k]) => k);

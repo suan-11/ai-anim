@@ -91,6 +91,23 @@ tasks/wave-preview/
 #   （`jfa-cover` 的单镜头直接 import ../jfa/scenes/*，两个必须一起挡）
 tasks/jfa/
 tasks/jfa-cover/
+# · 认知噪声科普片（Oprea & Woodford；本地制作中，只留本地）+ 它的封面任务
+tasks/cognitive-noise/
+tasks/cognitive-noise-cover/
+# · 语音锚定/配音验证片（本地验证任务，只留本地）
+tasks/voice-pin-proof/
+# · 本地科普片与选题分镜草稿（只留本地）
+tasks/block-decode/
+tasks/blue-noise/
+tasks/braess/
+tasks/cat-liquid/
+tasks/hnsw/
+tasks/inspection-paradox/
+tasks/loop-the-room/
+tasks/no-splash-spiral/
+tasks/pure-function/
+# · GPT 龙娘渲染提速科普片（44s 配音成片，含非商用二创角色立绘，只留本地）
+tasks/render-sprint/
 
 # 只服务上面那几支片子的配乐脚本，跟着片子一起留在本地。
 scripts/make-sodium-audio.mjs
@@ -99,11 +116,12 @@ scripts/make-bikeshed-audio.mjs
 
 # ── 只留在本地的片子相关文档 ──────────────────────────
 # 对外片子的评论反馈与复盘草稿（B 站评论截图 + 候选行动），随片子留本地。
-docs/history/HANDOFF-sodium-feedback.md
+docs/archives/history/HANDOFF-sodium-feedback.md
 docs/images/sodium-feedback-2026-10.png
 # · 本地成片的选题方案/复盘交接（同上，随片子留本地）
-docs/history/HANDOFF-bikeshed-proposal.md
-docs/history/HANDOFF-bikeshed-postmortem.md
+docs/archives/history/HANDOFF-bikeshed-proposal.md
+docs/archives/history/HANDOFF-bikeshed-postmortem.md
+docs/staging/reference/render-sprint.md
 
 # ── 调试残留 ─────────────────────────────────────────────────
 *.log

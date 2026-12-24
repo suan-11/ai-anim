@@ -28,7 +28,7 @@
  *
  * 我们的画面**全是代码算的**，所以"编一个数字"的成本是零：`type.write('3359 条向量')`
  * 打错一位没人会知道。对外材料里一个编造的数字比画面难看严重得多
- * （`docs/BACKLOG.md` 1-22：「这条对我们的伤害面最大」；出处 `REFERENCE-hyperframes.md` §4.3
+ * （`docs/status/BACKLOG.md` 1-22：「这条对我们的伤害面最大」；出处 `REFERENCE-hyperframes.md` §4.3
  * 「Numbers come from the script」+ Pre-Render Self-Audit：「绝不在帧尺度上编造数字、增量、
  * 日期、计数；槽位先渲染成 `— figure —`」）。
  * 这个脚本就是那条纪律的可复现版本：**扫"数值显示位"的字面量数字 → 查 FACTS.md → 报 `file:line`**。
@@ -70,7 +70,7 @@
  *
  *   C. 旁白 / 字幕文本：`task.config.mjs` 的 `narration` 指向的脚本里的 `lines[].text`
  *      （`tasks/beast/tools/narration.mjs` 就是这一种），以及 `audio/narration.json` 的句子。
- *      字幕是引擎画的 —— **它也是画面文字**（`docs/CAPTIONS.md`）。
+ *      字幕是引擎画的 —— **它也是画面文字**（`docs/spec/CAPTIONS.md`）。
  *
  * ───────────────────────────────────────────────────────────────────────────
  * 判据 ① 的边界：哪些**不是**数值显示位（一律不进判据，这就是"不误报"的来源）
@@ -87,8 +87,8 @@
  *     `${(o.values[idx] * 100).toFixed(1)}%`、`'防线 ' + (i + 1)`。
  *     ⚠ 这一类**不再静默排除**：它照样判不出来（要真跑一遍场景才知道等于几），
  *     但会被**单独列出来**并明说"这一项没验" —— 见下面的「判据 ③」。
- *     （第九轮补上的结构性盲区：`docs/BACKLOG.md` 头部待办 ③；
- *     "报告读起来像全都查过了"正是 `docs/DIAGNOSIS.md` §3「跳过不是通过」要挡的那种读法。）
+ *     （第九轮补上的结构性盲区：`docs/status/BACKLOG.md` 头部待办 ③；
+ *     "报告读起来像全都查过了"正是 `docs/reference/DIAGNOSIS.md` §3「跳过不是通过」要挡的那种读法。）
  *
  *   ⚠ 已知的假阴性（诚实清单）：
  *     · 数字出现在 `FACTS.md` 里但**含义无关**时照样算"有出处"——判据是"串面出现"，
@@ -111,7 +111,7 @@
  * ───────────────────────────────────────────────────────────────────────────
  * 判据 ③：**算出来的显示位**（静默排除 → 单独报、且明说没验）
  *
- * 为什么要有它（`docs/BACKLOG.md` 第九轮待办 ③）：`String(cnt).padStart(2, '0')`、
+ * 为什么要有它（`docs/status/BACKLOG.md` 第九轮待办 ③）：`String(cnt).padStart(2, '0')`、
  * `${(v * 100).toFixed(1)}%`、`'防线 ' + (i + 1)` 这些位置**是**显示位，只是静态看不见值。
  * 早先的处理是"不进判据" —— 而那恰恰是"编一个数字"最隐蔽的形式（它连字面量都不是），
  * 报告却读起来像"全都查过了"。现在它们进**另一份清单**，一行一句话：
@@ -148,7 +148,7 @@
  *
  * 没有 `FACTS.md` 的任务**安静跳过**（打印一行「没有事实表 ⇒ 这一项没验」），
  * 不计入命中、不影响退出码 —— 与 `lint-narration-dup` 对"没有旁白表"的处理一致，
- * 也是 `docs/DIAGNOSIS.md` §3「空 ≠ 干净」那一条的读法：**跳过不是通过**。
+ * 也是 `docs/reference/DIAGNOSIS.md` §3「空 ≠ 干净」那一条的读法：**跳过不是通过**。
  * 有 `FACTS.md` 但一个显示位数字都没有，一样要能一眼分辨（那一行会写 0 个）。
  *
  * 判据 ③ 把这条纪律又往前推了一步（第九轮）：
@@ -214,7 +214,7 @@ const DISPLAY_KEYS = new Map([
 
 /**
  * 判据 ③「算出来的显示位」的成因标签 —— 这几个词会**原样**打进报告的 `〔…〕` 里，
- * 也是 `docs/DIAGNOSIS.md` §1.15 登记的那几个词（那边要能 grep 到这边）。
+ * 也是 `docs/reference/DIAGNOSIS.md` §1.15 登记的那几个词（那边要能 grep 到这边）。
  * 标签只解释"为什么判据看不见这个位置的值"，不猜它等于几（猜就是编）。
  */
 const COMPUTED_KIND = {
@@ -1021,7 +1021,7 @@ const computedJson = (r) => show(r.computed).map((c) => ({ at: `${c.file}:${c.li
 
 /**
  * 判据 ③ 的那一段（每个任务都打 —— **0 处也要打**：
- * 否则「没扫到」和「这段没执行」在输出里长得一样，见 `docs/DIAGNOSIS.md` §3「空 ≠ 干净」）。
+ * 否则「没扫到」和「这段没执行」在输出里长得一样，见 `docs/reference/DIAGNOSIS.md` §3「空 ≠ 干净」）。
  * 位置 / 成因标签 / 那一行原文沿用判据 ①② 的排版，条数沿用 `--max`。
  */
 function computedLines(r, o = {}) {
@@ -1116,7 +1116,7 @@ for (const r of scanned) {
 if (skipped.length) {
   // 「空 ≠ 干净」：这一行必须明确说"没验"，别让收尾的 0 命中被读成通过
   console.log(`· ${skipped.length} 个任务没有事实表 ⇒ 这一项没验（不是通过）：${skipped.map((r) => r.name).join(' ')}`);
-  console.log('  （写一份 tasks/<任务>/FACTS.md 它们才进判据 —— 模板见 docs/FACTS-TEMPLATE.md）');
+  console.log('  （写一份 tasks/<任务>/FACTS.md 它们才进判据 —— 模板见 docs/workflow/FACTS-TEMPLATE.md）');
   // 判据 ③ 只读源码、不看事实表 ⇒ 这几个任务照样扫了 —— 那一段的计数**照常输出**（0 处也打）。
   // 否则这几个任务的「算出来的值」会连「没验」都没人看见（文件头「空 ≠ 干净」）。
   console.log('  这几个任务的「算出来的值」（判据 ③ 不需要事实表，所以照样扫了）：');
@@ -1134,6 +1134,6 @@ for (const r of skipped) console.log(`· ${r.name} 0/0 —— 没有事实表：
 console.log('修法二选一：① 去 FACTS.md 补上这个数的出处（逐字原文）；② 这个数还没定就写成占位符 —— figure —。');
 console.log('       片子自己的编号（WORKS 04 / v0.1.2）与示意读数同样要登记 —— 找不到就说明事实表漏了。');
 console.log('算出来的值（判据 ③）：在 FACTS.md 里登记它的**口径**（这个数是怎么来的），或者渲染成占位符 —— figure —。');
-console.log('纪律原文：AGENTS.md §10.10 / docs/FACTS-TEMPLATE.md；背景：docs/BACKLOG.md 1-22。');
+console.log('纪律原文：AGENTS.md §10.10 / docs/workflow/FACTS-TEMPLATE.md；背景：docs/status/BACKLOG.md 1-22。');
 
 process.exit(totalUnmatched ? 1 : 0);

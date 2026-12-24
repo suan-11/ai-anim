@@ -1,12 +1,12 @@
 // @ts-check
 /**
- * `anim say` —— 把 TTS 接进引擎（`docs/NARRATION.md` B 档）。
+ * `anim say` —— 把 TTS 接进引擎（`docs/spec/NARRATION.md` B 档）。
  *
  * ## 它解决什么
  *
  * 做 `tasks/beast` 时"旁白决定镜头多长"这件事是在引擎外面手搓的
  * （`tasks/beast/tools/say.mjs`，127 行，每支带旁白的片子都要重写一遍，而且
- * 里面的 `BPM = 96` 是写死的 —— 这正是 `docs/history/IMPROVEMENTS-1-3.md` P1-4
+ * 里面的 `BPM = 96` 是写死的 —— 这正是 `docs/archives/history/IMPROVEMENTS-1-3.md` P1-4
  * "节拍被人声带偏"那个坑的另一半）。这里把那套逻辑收进引擎，并修掉写死 BPM 的问题。
  *
  * ## 数据流
@@ -33,7 +33,7 @@
  * 场景侧只有一行：`const t = f.lt / (ctx.params?.stretch ?? 1)`。
  * **旁白的长度决定镜头的长度**，改旁白就改节奏，场景代码一个字都不用动。
  *
- * ## 与音色解耦（`docs/NARRATION.md` §5.4）
+ * ## 与音色解耦（`docs/spec/NARRATION.md` §5.4）
  *
  * 时长表只取决于"每句念了多久"，与音色无关的是**代码结构**：换音色重跑 `say` + `mix`
  * 即可，场景代码不用改。⚠ 但如果新音色把某句念长了，`slot` 会变 → 段长变 → 要重出片。
@@ -220,7 +220,7 @@ export async function loadNarrationScript(taskDir, scriptPath) {
   if (!file) {
     throw new Error(
       `找不到旁白脚本。看了这些位置：\n  ${candidates.map((c) => path.relative(process.cwd(), c)).join('\n  ')}\n`
-      + `写一个 tasks/<任务>/narration.mjs，导出 SCENES（见 docs/NARRATION.md B 档）。`,
+      + `写一个 tasks/<任务>/narration.mjs，导出 SCENES（见 docs/spec/NARRATION.md B 档）。`,
     );
   }
   // 加了查询串是为了绕开 Node 的 ESM 缓存（同一个进程里改完脚本再跑要读到新的）
@@ -475,7 +475,7 @@ const isPunctOrSpace = (ch) => /[\s\p{P}\p{S}]/u.test(ch);
  *
  * 所以返回的 `stray`（跳过的实义字符）才是调用方该报警的判据；`absorbed`（跳过的字符总数）
  * 只用来描述"并进尾巴"这件事本身。⚠ 上一版拿 `absorbed > 0` 当判据，结果
- * **47/47 句全部命中**、把真异常淹没了（`docs/BACKLOG.md` 1-2）。
+ * **47/47 句全部命中**、把真异常淹没了（`docs/status/BACKLOG.md` 1-2）。
  *
  * @param {string} text
  * @param {{w:string,start:number,end:number}[]} words
@@ -585,7 +585,7 @@ export function synthLine(driver, { file, text, voice, rate, force = false }) {
      * —— 而"重新跑一次"就能过（缓存会把前面 22 句跳过）。这里自己重试两次。
      */
     /**
-     * ⚠ 判据必须**看文件大小**，不能只看 `existsSync`（`docs/history/IMPROVEMENTS-4-5.md` §6 A）：
+     * ⚠ 判据必须**看文件大小**，不能只看 `existsSync`（`docs/archives/history/IMPROVEMENTS-4-5.md` §6 A）：
      *   edge-tts 会偶发"退出码 0、却写出 0 字节的 mp3"（optifine 那轮有一条 `outro-2.mp3`
      *   就是 0 字节，命令继续往下跑，直到混音/时长表拿它没辙才暴露）。
      *   0 字节 = 这次合成事实上失败了 —— 删掉重试，绝不把空文件当成功。
@@ -803,7 +803,7 @@ export function solveTiming({ scenes, beat, overlap, tail, maxStretch, pinned = 
       if (startI < prevEnd - 1e-6) {
         warnings.push(
           `[${sc.id}] 叠句：第 ${i + 1} 句比上一句说完早 ${(prevEnd - startI).toFixed(2)}s 开始`
-          + `（判据见 docs/NARRATION.md §3）—— 把 cue 往后挪，或者把话缩短。`,
+          + `（判据见 docs/spec/NARRATION.md §3）—— 把 cue 往后挪，或者把话缩短。`,
         );
       }
     }
@@ -862,7 +862,7 @@ function warnExitCode(code = 1) {
  * ```
  *
  * 绝不允许的状态跃迁：失败 → `dur = 0` 的"成功空句"。守门在 `buildLineResult()`
- * （见那里的注释与 `docs/BACKLOG.md` 1-6 的硬边界）。
+ * （见那里的注释与 `docs/status/BACKLOG.md` 1-6 的硬边界）。
  *
  * @param {string} task
  * @param {{ taskDir: string, script?: string, voice?: string, rate?: string, bpm?: number,
@@ -1185,7 +1185,7 @@ export async function runSay(task, opts) {
     + `${wordsReal} 句真词级时间戳 / ${wordsApprox} 句按字数近似）`);
   log(`说话 ${totalSpeech.toFixed(1)}s / ${solved.total.toFixed(1)}s = ${((totalSpeech / solved.total) * 100).toFixed(0)}%`
     + `${totalSpeech / solved.total > 0.8 ? '  ⚠ 超过 80%：观众喘不过气，考虑加留白或砍内容' : ''}`);
-  log(`叠句 ${dup} 处；每段最后一句说完后至少留 ${tail}s 画面（判据见 docs/NARRATION.md §5）`);
+  log(`叠句 ${dup} 处；每段最后一句说完后至少留 ${tail}s 画面（判据见 docs/spec/NARRATION.md §5）`);
   log('\ntask.config.mjs 里这样用：');
   log(`  import timing from './audio/timing.mjs';`);
   log(`  narration: './narration.json',`);

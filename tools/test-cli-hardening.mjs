@@ -14,12 +14,11 @@
  * 判定函数的 kill / 时钟 / log 都可注入，所以这里全部离线测。
  */
 
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sourceMtimes } from '../scripts/lib/cli/sources.mjs';
 import { ROOT } from '../scripts/lib/cli/paths.mjs';
-import { readdirSync } from 'node:fs';
 import {
   PARALLEL_CONFLICT_FLAGS, conflictingParallelFlags,
   planParallelConcurrency, planParallelChunks,
@@ -136,18 +135,10 @@ const task = 't1';
 const logLines = [];
 const log = (s) => logLines.push(s);
 const lockOf = (t) => path.join(root, t, RENDER_LOCK_FILE);
-const writeHolder = (t, pid, extra) => {
-  const mkdir = path.join(root, t);
-  if (!existsSync(mkdir)) rmSync(mkdir, { recursive: true, force: true });
-  const { mkdirSync } = /** @type {any} */ (require0('node:fs'));
-  mkdirSync(mkdir, { recursive: true });
-  writeFileSync(lockOf(t), JSON.stringify({ pid, task: t, startedAt: '2026-10-31T00:00:00.000Z', cmd: 'anim video ' + t, ...extra }));
+const writeHolder = (t, pid) => {
+  mkdirSync(path.join(root, t), { recursive: true });
+  writeFileSync(lockOf(t), JSON.stringify(renderLockBody({ pid, task: t, startedAt: 'T0', cmd: 'anim video ' + t })));
 };
-// （测试文件里不能用 require；写个极小的动态包装）
-function require0(name) { return requireShim[name]; }
-const requireShim = { 'node:fs': { mkdirSync: (p, o) => rmMkdirShim(p, o) } };
-function rmMkdirShim(p, o) { return realMkdirSync(p, o); }
-import { mkdirSync as realMkdirSync } from 'node:fs';
 
 ok(renderLockRel('demo') === 'out/demo/.render-lock', '报错里的锁路径固定 out/<任务>/.render-lock');
 {
@@ -157,29 +148,30 @@ ok(renderLockRel('demo') === 'out/demo/.render-lock', '报错里的锁路径固�
 
 // 没锁 → 直接拿
 {
-  const r = acquireRenderLock({ root, task, pid: 111, startedAt: 'T1', cmd: 'anim video t1', log });
-  ok(r.ok === true, '没有锁 → 直接拿到');
-  const onDisk = JSON.parse(readFileSync(r.file, 'utf8'));
+  const owner = acquireRenderLock({ root, task, pid: 111, startedAt: 'T1', cmd: 'anim video t1', log });
+  ok(owner.ok === true, '没有锁 → 直接拿到');
+  const onDisk = JSON.parse(readFileSync(owner.file, 'utf8'));
   ok(onDisk.pid === 111 && onDisk.task === task && onDisk.startedAt === 'T1' && onDisk.cmd === 'anim video t1',
     '锁内容写全 { pid, task, startedAt, cmd }');
-  ok(existsSync(r.file), '锁文件真的落盘');
-}
-// 自己活着 → 拒绝（探活器注入为"活着"，不依赖真 pid 是否存在）
-{
+  ok(existsSync(owner.file), '锁文件真的落盘');
+  // 探活用夹具模拟，不能用固定 PID 访问宿主进程表。
   logLines.length = 0;
   const r = acquireRenderLock({ root, task, pid: 222, startedAt: 'T2', cmd: 'x', log, probe: () => ({ alive: true, why: 'ok' }) });
   ok(r.ok === false && r.holder?.pid === 111, '持有者活着 → 拒绝，并带回持有者信息（调用方 die 点名）');
   ok(existsSync(lockOf(task)), '拒绝时**不删别人的锁**');
   ok(logLines.length === 0, '拒绝路径不多话（报错由调用方统一给）');
+  if (owner.ok) owner.release();
 }
 // 死进程 → 清残留后拿
 {
   logLines.length = 0;
   writeHolder(task, 999999999);
-  const r = acquireRenderLock({ root, task, pid: 333, startedAt: 'T3', cmd: 'x', log });
+  const r = acquireRenderLock({ root, task, pid: 333, startedAt: 'T3', cmd: 'x', log,
+    probe: () => ({ alive: false, why: 'esrch' }) });
   ok(r.ok === true, '持有者已死（ESRCH）→ 清掉残留锁后拿到');
   ok(JSON.parse(readFileSync(r.file, 'utf8')).pid === 333, '锁内容换成了新持有者');
   ok(logLines.some((s) => s.includes('清掉残留锁') && s.includes('999999999')), '打了一行"清掉残留锁"（带旧 pid）');
+  if (r.ok) r.release();
 }
 // 损坏内容 → 清掉后拿
 {
@@ -188,6 +180,7 @@ ok(renderLockRel('demo') === 'out/demo/.render-lock', '报错里的锁路径固�
   const r = acquireRenderLock({ root, task, pid: 444, startedAt: 'T4', cmd: 'x', log });
   ok(r.ok === true, '锁内容损坏 → 按坏锁清掉后拿到');
   ok(logLines.some((s) => s.includes('清掉残留锁') && s.includes('损坏')), '坏锁也说明为什么清');
+  if (r.ok) r.release();
 }
 // 缺 pid 的合法 JSON → 同样清
 {
@@ -195,6 +188,7 @@ ok(renderLockRel('demo') === 'out/demo/.render-lock', '报错里的锁路径固�
   writeFileSync(lockOf(task), JSON.stringify({ task }));
   const r = acquireRenderLock({ root, task, pid: 555, startedAt: 'T5', cmd: 'x', log });
   ok(r.ok === true && logLines.some((s) => s.includes('缺 pid')), '合法 JSON 但缺 pid → 清掉后拿到');
+  if (r.ok) r.release();
 }
 // EPERM（进程存在但探不到）→ 也当活的拒绝
 {
@@ -219,6 +213,25 @@ ok(renderLockRel('demo') === 'out/demo/.render-lock', '报错里的锁路径固�
   ok(readRenderLock(lockOf(task)).corrupt === true, '删掉后再读 = corrupt（不抛）');
   clearRenderLock(lockOf(task)); // 幂等
   ok(true, 'clearRenderLock 幂等（文件已不在也不抛）');
+}
+
+// The first contender pauses after reading the stale holder. The second contender
+// takes over and stays alive before the first stale probe returns.
+{
+  const task = 'takeover';
+  const initial = { root, task, pid: 888, startedAt: 'before', cmd: 'fixture' };
+  const stale = acquireRenderLock(initial);
+  let winner;
+  const delayed = acquireRenderLock({ ...initial, pid: 222, probe: (pid) => {
+    if (pid !== initial.pid) return { alive: true, why: 'ok' };
+    winner = acquireRenderLock({ ...initial, pid: 333, probe: () => ({ alive: false, why: 'esrch' }) });
+    return { alive: false, why: 'esrch' };
+  } });
+  ok(winner?.ok && !delayed.ok && delayed.holder.pid === 333, '并发回收同一残留锁时仅有一名持有者');
+  stale.release();
+  ok(readRenderLock(winner.file).lock?.pid === 333, '旧持有者的释放操作保留现任持有者');
+  winner.release();
+  ok(!existsSync(winner.file), '当前持有者释放后锁文件清理成功');
 }
 
 /* --------------------------------- ④ 渲染守门只盯"这一支"（2026-11-30） */

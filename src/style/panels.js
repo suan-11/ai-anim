@@ -18,7 +18,7 @@
  * 3. **字体栈只挑本机真的有的**（缺了按顺序回退，不会报错 —— 但两套就会长得一样）。
  *    Windows 上确定存在且差异明显的：宋体 / 楷体 / 黑体 / Bahnschrift / Georgia / Consolas。
  *
- * 素材包出处与许可见 `docs/REFERENCE-style-pack.md`（**代码与素材无关，只借配色与版式思路**）。
+ * 素材包出处与许可见 `docs/reference/REFERENCE-style-pack.md`（**代码与素材无关，只借配色与版式思路**）。
  */
 
 const SONG = "'Songti SC', 'SimSun', 'Noto Serif SC', Georgia, serif";

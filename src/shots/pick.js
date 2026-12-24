@@ -2,7 +2,7 @@
 /**
  * `src/shots/pick.js` —— 镜头模板的**确定性选型**（BACKLOG 1-62）。
  *
- * 来源：[`docs/REFERENCE-jizura.md`](../../docs/REFERENCE-jizura.md) §2 —— JIZURA 真正的设计
+ * 来源：[`docs/reference/REFERENCE-jizura.md`](../../docs/reference/REFERENCE-jizura.md) §2 —— JIZURA 真正的设计
  * 不是"部件多"，而是**每个部件带元数据**：`tags`（适合什么气质）、`w`（抽取权重，冷门 0.4–0.7 /
  * 主力 1.2–1.5）、`fits(n)`（适用条件，字数超了就抽不到它）。选镜头 = **先按条件筛、再按权重抽，
  * seed 决定抽到谁** —— 内容的作者只写内容，不负责选型。

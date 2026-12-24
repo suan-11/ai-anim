@@ -98,7 +98,7 @@ outroShot.meta = {
 };
 
 /**
- * 声明式 spec（`docs/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
+ * 声明式 spec（`docs/spec/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
  *
  * `requires: []` 的依据：`render()` 只读 `f.lt` / `f.start` / `f.end` / `P`（`outro.js:30-36`）——
  * 结尾压黑是 `post.fade` 按段内时间算的（`outro.js:67-75`），不需要任何外部输入。

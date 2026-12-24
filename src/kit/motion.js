@@ -1,13 +1,13 @@
 // @ts-check
 /**
- * `src/kit/motion.js` —— **运动规则**的三个纯函数（规则表：`docs/MOTION.md`）。
+ * `src/kit/motion.js` —— **运动规则**的三个纯函数（规则表：`docs/guides/MOTION.md`）。
  *
  * ## 抄来的数值是哪几个、出处是哪一行
  *
- * 全部出自 `docs/REFERENCE-hyperframes.md` **§4.4「关键帧 / 运动的原子规则」**
+ * 全部出自 `docs/reference/REFERENCE-hyperframes.md` **§4.4「关键帧 / 运动的原子规则」**
  * （外部项目 `heygen-com/hyperframes`；我们只拿它的**调参成果**，不抄实现）：
  *
- * | 函数 | 抄来的数值 | 出处（`docs/REFERENCE-hyperframes.md`） |
+ * | 函数 | 抄来的数值 | 出处（`docs/reference/REFERENCE-hyperframes.md`） |
  * |---|---|---|
  * | `nudgeCurve(t, t0, dur, dist)` | 距离分配 **10 / 65 / 25**（`power3.in` → 线性 → `power4.out`），**尾部时长 ≥ 3× 加速段** | **516 行**（`nudge-curve` 那条） |
  * | `waterfallStagger(items, stagger, maxStagger)` | **`items × stagger ≤ ~0.5s`**（把一组的到达压成"一个节拍"） | **535 行**（共享契约里那一条）；"到达不要用淡入，要用二值出现"在 **517 行** |
@@ -16,7 +16,7 @@
  * **550 行** / **551 行** / **552 行** 分别是这三个函数的提案本身；**556 行** 的原话是这些数字
  * "可以直接变成 kit 函数的默认值 —— 这是把别人的调参成果免费拿走，单位成本几乎为零"。
  *
- * ⚠ **这些是外部经验值，我方还没实测**（证据分级见 `docs/MOTION.md` §0）。
+ * ⚠ **这些是外部经验值，我方还没实测**（证据分级见 `docs/guides/MOTION.md` §0）。
  * 本文件里属于**我们自己**的只有数学性质：端点、单调、两处接缝速度相等 ——
  * 由 `tools/test-motion.mjs` 钉住。
  *
@@ -45,7 +45,7 @@
 
 /**
  * §4.4 `nudge-curve` 的**距离分配**：加速 / 爆发 / 收尾 = 10 / 65 / 25（占 `dist` 的比例）。
- * 出处：`docs/REFERENCE-hyperframes.md` 516 行。
+ * 出处：`docs/reference/REFERENCE-hyperframes.md` 516 行。
  */
 export const NUDGE_SPLIT = [0.10, 0.65, 0.25];
 
@@ -58,13 +58,13 @@ export const NUDGE_PHASE = [2 / 13, 1 / 3, 20 / 39];
 
 /**
  * §4.4 共享契约里的 **`items × stagger ≤ ~0.5s`**（把一组的到达压成"一个节拍"）。
- * 出处：`docs/REFERENCE-hyperframes.md` 535 行。
+ * 出处：`docs/reference/REFERENCE-hyperframes.md` 535 行。
  */
 export const MAX_STAGGER_SPAN = 0.5;
 
 /**
  * §4.4 `ambient-glow-bloom` 的 **「峰值 opacity ≤ ~0.45」**。
- * 出处：`docs/REFERENCE-hyperframes.md` 522 行。
+ * 出处：`docs/reference/REFERENCE-hyperframes.md` 522 行。
  */
 export const GLOW_PEAK_CAP = 0.45;
 
@@ -97,7 +97,7 @@ function num(x) {
  *
  * 三段（`NUDGE_PHASE` 是时长比例、`NUDGE_SPLIT` 是距离比例）：
  * `power3.in` 加速（10% 距离）→ 线性爆发（65%）→ `power4.out` 收尾（25%）。
- * 出处：`docs/REFERENCE-hyperframes.md` **516 行**（`nudge-curve`）、**550 行**（提案）。
+ * 出处：`docs/reference/REFERENCE-hyperframes.md` **516 行**（`nudge-curve`）、**550 行**（提案）。
  *
  * @param {number} t 时间（秒）—— 场景里是 `f.lt`，整片里是 `f.t`
  * @param {number} t0 这次位移的起始时刻
@@ -151,7 +151,7 @@ export function waterfallOver(items, stagger, maxStagger = MAX_STAGGER_SPAN) {
  * 好处是判据与出处逐字对得上。**物理上的级联跨度**是 `span = (items−1) × stagger`
  * （最后一个元素真正开始的时间），它恒 ≤ `total`，也一并返回。
  *
- * ⚠ 到达**不要用淡入**（§4.4 517 行："never fade an arrival"）—— 见 `docs/MOTION.md` §3.3。
+ * ⚠ 到达**不要用淡入**（§4.4 517 行："never fade an arrival"）—— 见 `docs/guides/MOTION.md` §3.3。
  *
  * @param {number} items 元素个数（非整数向下取整；0 = 没有元素）
  * @param {number} stagger 原本想给的每项延迟（秒）
@@ -195,8 +195,8 @@ export function waterfallStagger(items, stagger, maxStagger = MAX_STAGGER_SPAN) 
  * if (!g.ok) { ctx.warnings.push(g.warning); hero.alpha = g.suggested[0]; }
  * ```
  *
- * 出处：`docs/REFERENCE-hyperframes.md` **522 行**（"峰值 opacity ≤ ~0.45"）、**552 行**（提案）。
- * ⚠ 0.45 是**外部经验值，我方未实测**（`docs/MOTION.md` §0）。
+ * 出处：`docs/reference/REFERENCE-hyperframes.md` **522 行**（"峰值 opacity ≤ ~0.45"）、**552 行**（提案）。
+ * ⚠ 0.45 是**外部经验值，我方未实测**（`docs/guides/MOTION.md` §0）。
  *
  * **不静默通过**：`values` 里是 NaN / ±Inf（或根本不是数字）时不会当成"没超限"，
  * 而是记进 `over` 并标 `reason: '不是有限数'` —— "空 ≠ 干净"这条纪律在纯函数这一层也成立。

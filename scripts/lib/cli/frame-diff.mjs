@@ -24,7 +24,10 @@ export function flipRows(buf, w, h) {
  * @param {Buffer|Uint8Array} b
  */
 export function pixelDiff(a, b) {
-  const n = Math.min(a.length, b.length);
+  if (a.length !== b.length || !a.length || a.length % 4) {
+    throw new Error(`RGBA 缓冲尺寸不一致或无效（${a.length} / ${b.length} 字节）`);
+  }
+  const n = a.length;
   let max = 0, sum = 0, over16 = 0, over32 = 0, over64 = 0, count = 0;
   for (let i = 0; i < n; i++) {
     const d = Math.abs(a[i] - b[i]);

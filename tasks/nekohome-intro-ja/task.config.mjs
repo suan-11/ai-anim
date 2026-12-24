@@ -9,7 +9,7 @@
  *   node scripts/make-ja-zhsub.mjs            （中文字幕表：时间轴=日语，文本=narration.mjs 的 zh）
  *   node scripts/anim.mjs mix nekohome-intro-ja --table ja --target streaming
  *   node scripts/anim.mjs video nekohome-intro-ja
- * 想改段长就去掉 --pin-timing / --pin-table；作业单见 docs/HANDOVER-2026-11-28.md §3.1。
+ * 想改段长就去掉 --pin-timing / --pin-table；作业单见 docs/archives/HANDOVER-2026-11-28.md §3.1。
  */
 import jaTiming from './audio/ja.timing.mjs';
 import { seq, cut } from '../../src/timeline.js';

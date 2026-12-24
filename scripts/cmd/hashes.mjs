@@ -38,7 +38,7 @@ async function cmdHashes() {
   const baseExists = existsSync(baseFile);
 
   /**
-   * 基线是**变更探测器**，不是"画面永远不许变"（2026-10-24 拍板，见 `docs/BACKLOG.md` §4）。
+   * 基线是**变更探测器**，不是"画面永远不许变"（2026-10-24 拍板，见 `docs/status/BACKLOG.md` §4）。
    *
    * 以前这里只有一个隐含规矩：改完引擎必须让 22 帧逐像素不变 —— 于是任何**有意的**视觉改进
    * 都被挡在门外（1-41 的 blur 就是被这条逼成"默认 0"的）。现在拆成四种明确用法：

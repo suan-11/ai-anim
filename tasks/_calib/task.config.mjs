@@ -1,4 +1,4 @@
-// 临时标定任务：给 docs/HANDOFF.md 的色彩空间 / xform / post.center / 转场库 / 4K 核对用。
+// 临时标定任务：给 docs/archives/history/HANDOFF.md 的色彩空间 / xform / post.center / 转场库 / 4K 核对用。
 import { seq, cut } from '../../src/timeline.js';
 import probe from './scenes/probe.js';
 import xf from './scenes/xf.js';

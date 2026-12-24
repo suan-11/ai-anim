@@ -147,7 +147,7 @@ pulseShot.meta = {
 };
 
 /**
- * 声明式 spec（`docs/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
+ * 声明式 spec（`docs/spec/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
  *
  * `requires: ['music', 'analyze']` 的**依据是逐行代码**：
  *   · `music.nearestBeat(t - (i + 1) * 0.5)`（`pulse.js:45`）—— 拍点网格；

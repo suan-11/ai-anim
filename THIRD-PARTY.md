@@ -55,7 +55,7 @@
 - **`public/fonts/` 下那三个 `Archivo` / `IBM Plex Mono` / `Cormorant Garamond` 文件是 2026-10-24 补进仓库的。**
   在那之前 `public/fonts/fonts.css` **声明了这三条 `@font-face`、但文件并不存在** ——
   浏览器会静默忽略这种规则，于是全引擎的拉丁字回退到微软雅黑、等宽回退到 Consolas，
-  「换风格连字体一起换」这条支柱实际不生效（`docs/history/IMPROVEMENTS-4-5.md` §1.3 的审计结论）。
+  「换风格连字体一起换」这条支柱实际不生效（`docs/archives/history/IMPROVEMENTS-4-5.md` §1.3 的审计结论）。
   现在它们是真的文件了，来源与字节数见下表；中文字体仍然走系统字体（这是**刻意的选择**，不是缺失，
   见 `src/style/index.js` 的 SONG / KAI / ENG 与 `tools/test-style.mjs` 的字体断言）。
 
@@ -152,7 +152,7 @@ OFL-1.1 允许**商用、嵌入、修改、再分发**，包括随软件一起�
 
 - 逐字节照抄上游、未做本地修改；许可全文在 `skills/motion-design/LICENSE`，
   出处与 vendor 日期在 `skills/motion-design/NOTICE.md`。
-- 它**只作为提问清单**被引用（`docs/REFERENCE-motion-design-skill.md`），
+- 它**只作为提问清单**被引用（`docs/reference/REFERENCE-motion-design-skill.md`），
   引擎侧的落点是 `src/kit/motion-persona.js` 与三条判据 —— 数值**换算并放宽过**，不是照抄。
 - 与 `AGENTS.md` 冲突时以 `AGENTS.md` 为准（它只是方法论参考，不是引擎契约）。
 - 它**不含任何代码**，因此不影响 §2 的依赖口径，也不改变「仓库没有第三方素材」这条结论。
@@ -183,7 +183,7 @@ OFL-1.1 允许**商用、嵌入、修改、再分发**，包括随软件一起�
 具体地说：
 
 - **没有第三方位图素材** —— 除上表那几张自有立绘/字标，被版本管理收录的图像只有 `docs/images/` 下引擎渲染输出的 `.webp`。
-- **没有商业版权曲目**；外部音频素材仅限上表 `assets/sfx/` 的 SoundDino 单音（used-by 见 `docs/SFX.md`）与 `assets/fl-samples/` 的可商用铺底采样。
+- **没有商业版权曲目**；外部音频素材仅限上表 `assets/sfx/` 的 SoundDino 单音（used-by 见 `docs/guides/SFX.md`）与 `assets/fl-samples/` 的可商用铺底采样。
 - **没有第三方 logo**，没有产品截图，没有游戏截图。
 - ⚠ **`tasks/world-execute-me/audio/track.mp3` 不随仓库分发**：那是 Mili《world.execute(me);》的原曲，
   版权属原作者/唱片方，仓库里已从**历史中剥离**并写入 `.gitignore`；本地需要时自行取得后放回该路径。

@@ -150,7 +150,7 @@ gridShot.meta = {
 };
 
 /**
- * 声明式 spec（`docs/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
+ * 声明式 spec（`docs/spec/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
  *
  * `requires: ['music', 'analyze']` 的**依据是逐行代码**：
  *   · `music.rms.length` / `music.fps`（`grid.js:56`）与 `music.low/mid/high[fi]`（`grid.js:59`）

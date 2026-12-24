@@ -163,7 +163,7 @@ if (compareTo) {
   console.log(`A ${opt('task', '')}  →  ${da.family}（色相 ${da.hue.toFixed(0)}°）${A.style ? '  [' + A.style + ']' : ''}`);
   console.log(`B ${bTask}  →  ${db.family}（色相 ${db.hue.toFixed(0)}°）${B.style ? '  [' + B.style + ']' : ''}`);
   console.log(clash
-    ? `⚠ 撞色系：两支都是【${da.family}】，色相只差 ${dH.toFixed(0)}° —— 连着发布会被看成"同一套脸"（docs/STYLE.md 反审美疲劳）`
+    ? `⚠ 撞色系：两支都是【${da.family}】，色相只差 ${dH.toFixed(0)}° —— 连着发布会被看成"同一套脸"（docs/spec/STYLE.md 反审美疲劳）`
     : `✓ 没撞色系：${da.family} vs ${db.family}，色相差 ${dH.toFixed(0)}°`);
   if (flag('json')) console.log(JSON.stringify({ a: da, b: db, hueDist: dH, clash }, null, 2));
   process.exitCode = clash ? 1 : 0;

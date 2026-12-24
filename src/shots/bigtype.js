@@ -23,7 +23,7 @@ import { Pass } from '../core/gl.js';
 import { css, ease, prog } from '../core/util.js';
 import { resolveTypeSize } from '../style/tokens.js';
 
-/** 全部参数 = "什么都不传时的画面"。文案是中性示范句，不是结论（数字硬规则见 docs/FACTS-TEMPLATE.md ★）。 */
+/** 全部参数 = "什么都不传时的画面"。文案是中性示范句，不是结论（数字硬规则见 docs/workflow/FACTS-TEMPLATE.md ★）。 */
 const DEFAULTS = {
   id: 'bigtype',
   kicker: 'BIG TYPE / 一句主张',
@@ -187,7 +187,7 @@ bigtypeShot.meta = {
   notes: '背景是本模板自带的整帧 Pass（key `shot_bigtype_bg`），自己铺满整帧，'
     + '不需要时间线的 world，也不能和别的模板叠在同一段。'
     + '\`mark\` 是**切段画**出来的（前/中/后三段按 measure 推进），不是叠色重画 —— '
-    + '叠色在动画途中会和骨白混成脏色。行距 = hero × 1.10，字号跟着风格包的语义字号走（docs/STYLE.md §4.1）。',
+    + '叠色在动画途中会和骨白混成脏色。行距 = hero × 1.10，字号跟着风格包的语义字号走（docs/spec/STYLE.md §4.1）。',
   use: '一屏一句主张 / 一章的分论点 —— 让观众只读这一句',
   energy: '中',
   avoid: '需要同时给出数据或图时（改用 chart / counter）；一句话超过两行会挤出下划线',
@@ -202,7 +202,7 @@ bigtypeShot.meta = {
 };
 
 /**
- * 声明式 spec（docs/ENGINE.md §14.9；anim shots --json 与 check 的依赖前置校验读它）。
+ * 声明式 spec（docs/spec/ENGINE.md §14.9；anim shots --json 与 check 的依赖前置校验读它）。
  *
  * requires: [] 的依据：render() 只读 f.lt / P / 参数与自带的背景 Pass —— 不读 ctx.music / ctx.under。
  * outputs.visual = 'full-frame' 的依据是 setup() 里那张整帧背景 Pass。

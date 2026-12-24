@@ -1,0 +1,15 @@
+{
+  "schema": "anim.render-stamp/1",
+  "task": "video-qa-promo",
+  "at": "2026-12-11T16:54:40.308Z",
+  "engine": "5a11d7bd30bae5a3",
+  "scene": "d2a5c2432199b191",
+  "video": "out/video-qa-promo/video-qa-promo.mp4",
+  "frames": 3900,
+  "fps": 30,
+  "scale": 1,
+  "samples": "auto",
+  "draft": false,
+  "files": 1799879156,
+  "videoHash": "da288d6eec24df3c9fa599a6daeeda9aade353b07cc88f530b684d98f2fe7b92"
+}

@@ -1,5 +1,3 @@
-import { ATTENTION_ISSUE_LABELS } from './attention-rhythm.mjs';
-
 /** Self-contained attention report. The frame, hotspot and series share a single cursor. */
 export function renderAttentionReport(report) {
   const payload = JSON.stringify(report).replace(/</g, '\\u003c');
@@ -38,10 +36,6 @@ td,th{padding:8px 10px;border-bottom:1px solid #354050;white-space:nowrap}th{col
 <div><h2 id="at"></h2><p id="shot"></p><dl id="values"></dl>
 <label><input id="show" type="checkbox" checked> 显示热图</label><p id="source"></p><p>白点是显著中心，青框是声明的主体区。</p></div>
 </section>
-<section class="panel" id="rhythmScore" hidden>
-<h2>注意力节奏评分</h2><p id="rhythmSummary"></p><p id="hookSummary"></p>
-<div class="table-wrap" id="rhythmWaves" hidden><table><thead><tr><th scope="col">释放区间</th><th scope="col">峰值时刻</th><th scope="col">前升幅</th><th scope="col">后回落</th><th scope="col">评审状态</th></tr></thead><tbody id="waveRows"></tbody></table></div>
-</section>
 <section class="panel" id="blocks" hidden>
 <h2>节奏块读数</h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">区间</th><th scope="col">事件</th><th scope="col">平均集中度</th><th scope="col">主体内平均</th><th scope="col">热点落框 / 可判帧</th><th scope="col">主体内最低点</th></tr></thead><tbody id="blockRows"></tbody></table></div>
@@ -51,7 +45,7 @@ td,th{padding:8px 10px;border-bottom:1px solid #354050;white-space:nowrap}th{col
 <script id="data" type="application/json">${payload}</script>
 <script>
 const report = JSON.parse(document.querySelector('#data').textContent);
-const { samples, duration, events, sourceOffset, blocks = [], rhythmScore } = report;
+const { samples, duration, events, sourceOffset, blocks = [] } = report;
 const get = (id) => document.getElementById(id);
 const curve = get('curve'), slider = get('slider'), show = get('show'), overlay = get('overlay');
 const frame = get('frame'), video = get('video'), button = get('play');
@@ -61,11 +55,6 @@ const plots = {
   saliency: [['显著性集中度', (row) => row.concentration], ['主体内显著性', (row) => row.focusShare]],
   position: [['横坐标（左 → 右）', (row) => row.hotspot?.x ?? null], ['纵坐标（上 → 下）', (row) => row.hotspot?.y ?? null]],
 };
-if (rhythmScore?.series) {
-  plots.rhythm = [['实测显著性代理值', (_, i) => rhythmScore.series[i]?.observed ?? null],
-    ['目标节奏', (_, i) => rhythmScore.series[i]?.target ?? null]];
-  metric.add(new Option('注意力节奏', 'rhythm'));
-}
 const lineColors = ['#ffb875', '#77e5db'];
 const colors = { pressure:'#815324', hold:'#61416e', release:'#8e4142', residue:'#235759' };
 const margin = { left:48, right:16, top:25, bottom:26 };
@@ -194,41 +183,6 @@ function showBlocks() {
   }
 }
 
-function showRhythmScore() {
-  if (!rhythmScore) return;
-  get('rhythmScore').hidden = false;
-  const labels = ${JSON.stringify(ATTENTION_ISSUE_LABELS)};
-  if (rhythmScore.status === 'unmeasured') {
-    get('rhythmSummary').textContent = '未评 · ' + (labels[rhythmScore.reason] ?? '数据不足');
-    return;
-  }
-  const { score, variance, bias, hook, body, waves } = rhythmScore;
-  get('rhythmSummary').textContent = score + '/100 · 加权方差 ' + variance.toFixed(4)
-    + ' · 水平偏差 ' + pct(bias) + ' · ' + (rhythmScore.status === 'observed' ? '代理波形达线' : '待复看')
-    + (rhythmScore.issues?.length ? ' · ' + rhythmScore.issues.map((issue) => labels[issue] ?? issue).join('、') : '');
-  get('hookSummary').textContent = '前 3 秒 · ' + (hook.status === 'unmeasured' ? '未评'
-    : (hook.status === 'observed' ? '首秒起势与后续维持达线' : '开头信号待复看')
-      + ' · 峰 ' + hook.peakTime.toFixed(2) + 's · 窗间起伏 ' + pct(hook.change))
-    + (hook.issues?.length ? ' · ' + hook.issues.map((issue) => labels[issue] ?? issue).join('、') : '')
-    + ' · 后续起伏 ' + (body === 'observed' ? '达线' : '待复看');
-  get('rhythmWaves').hidden = !waves.length;
-  for (const wave of waves) {
-    const row = get('waveRows').insertRow();
-    row.insertCell().textContent = wave.start.toFixed(2) + '–' + wave.end.toFixed(2) + 's';
-    const peak = row.insertCell();
-    if (wave.peakTime === null) peak.textContent = '—';
-    else {
-      const jump = document.createElement('button');
-      jump.type = 'button'; jump.textContent = wave.peakTime.toFixed(2) + 's';
-      jump.addEventListener('click', () => { seek(nearestSample(wave.peakTime)); get('at').scrollIntoView({ block: 'nearest' }); });
-      peak.append(jump);
-    }
-    for (const value of [pct(wave.rise), pct(wave.fall), wave.issues.length ? wave.issues.map((issue) => labels[issue]).join('、') : '达线']) {
-      row.insertCell().textContent = value;
-    }
-  }
-}
-
 function select(index) {
   selected = index; slider.value = String(index);
   const row = samples[index];
@@ -335,7 +289,6 @@ curve.addEventListener('click', (e) => {
 new ResizeObserver(drawCurve).observe(curve);
 updateLegend();
 showBlocks();
-showRhythmScore();
 get('source').textContent = '采样帧预览';
 seek(0);
 </script></html>`;

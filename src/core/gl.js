@@ -14,6 +14,7 @@ import { clamp, sat, linearToSrgb } from './util.js';
 import { polySpans, circleSpans, sectorSpans } from './fill.js';
 import { P as DEFAULT_PALETTE } from './palette.js';
 import { TextKit } from './text.js';
+import { CanvasUploader } from './canvas-upload.js';
 
 /** @typedef {import('./util.js').RGB} RGB */
 
@@ -386,6 +387,7 @@ export class GL {
     ctx.getExtension('EXT_float_blend');
 
     this.programs = new Map();
+    this.canvasUploader = new CanvasUploader(this);
     /**
      * 外部渲染器注册的清理回调（目前只有 Three.js 桥，见 `three-bridge.js`）。
      *
@@ -432,7 +434,7 @@ export class GL {
     /**
      * GPU 信息**一处采集**，`check` / `gpu` / 页面 HUD 都用它。
      *
-     * 为什么（`docs/history/IMPROVEMENTS-1-3.md` P2-4）：`check` 过去只打 `RENDERER`，
+     * 为什么（`docs/archives/history/IMPROVEMENTS-1-3.md` P2-4）：`check` 过去只打 `RENDERER`，
      * 拿不到 unmasked 串时就是一句 `WebKit WebGL`；而同机的 `anim gpu` 走的是
      * 另一条路径（自己新建一个 canvas + 拿 `WEBGL_debug_renderer_info`），
      * 能拿到 `ANGLE (AMD, AMD Radeon(TM) Graphics …, D3D11)`。
@@ -542,7 +544,7 @@ export class GL {
    *
    * 为什么要它：**「这一段其实什么都没画」是抓不到的** —— 画面看上去有 grain 和暗角，
    * 亮度统计也远超"全黑"阈值，而底其实是一块纯黑（做 fidus 时 9 段里 8 段这样，
-   * 见 docs/history/IMPROVEMENTS-1-3.md P0-2）。这里按「实际发生的绘制」记账，
+   * 见 docs/archives/history/IMPROVEMENTS-1-3.md P0-2）。这里按「实际发生的绘制」记账，
    * 再和「后处理只动过多少像素」比，就能机械地判出来。
    *
    * ⚠ `blend` 必须由**调用方**明确给出（Pass 知道自己设了什么混合），
@@ -565,7 +567,7 @@ export class GL {
 
   /**
    * 开一本新的绘制账（"这一段到底画了什么"）。`layer` = 这一段自己的 2D 图层 ——
-   * **版面守门只认画在这一层上的文字**（`src/layout.js` / `docs/LAYOUT.md`），
+   * **版面守门只认画在这一层上的文字**（`src/layout.js` / `docs/spec/LAYOUT.md`），
    * 引擎的字幕层与 HUD 层画在别的图层上，天然不算进去。
    *
    * ⚠ `paint.layer` 存的是这一层的**排版工具**（`layer.type`，TextKit），不是 Layer2D 本身：
@@ -672,30 +674,61 @@ export class GL {
   readDisplayPixels(rt) { return this.readPixels(rt, 'srgb'); }
 
   /**
+   * 将整幅、不透明的 RGBA8 输出送到可见画布（Remotion 桥）。
+   * 和 readPixels(rt, 'srgb') 共用 256 档编码，按像素取值，避免线性过滤和 pow 舍入差异。
+   * @param {RT} rt
+   * @param {CanvasRenderingContext2D} dst
+   */
+  drawDisplayFrame(rt, dst) {
+    if (!this._displayPass) {
+      const g = this.ctx;
+      const lut = new RT(this, 256, 1, { float: false, format: 'r8', nearest: true });
+      this.onDispose.push(() => lut.dispose());
+      g.bindTexture(g.TEXTURE_2D, lut.tex);
+      g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, 1, g.RED, g.UNSIGNED_BYTE, srgb8Lut());
+      this._displayPass = new Pass(this, /* glsl */ `
+        uniform highp sampler2D src, lut;
+        float encode(int i) { return texelFetch(lut, ivec2(i, 0), 0).r; }
+        void main() {
+          ivec3 p = ivec3(texelFetch(src, ivec2(gl_FragCoord.xy), 0).rgb * 255.0 + 0.5);
+          fragColor = vec4(encode(p.r), encode(p.g), encode(p.b), 1.0);
+        }`, { src: rt, lut }, { key: 'gl_display_rgba8', blend: false, jitter: false });
+    }
+    this._displayPass.u.src.value = rt;
+    this._displayPass.render(this);
+    dst.drawImage(this.canvas, 0, 0);
+  }
+
+  /**
    * 把线性光的合成结果编码成 **NV12**（BT.709 limited range，4:2:0），给 ffmpeg 推流用。
    *
    * ## 为什么要它
    * 出片的瓶颈是**传输**：Chrome→Node 的 ws 上限约 110MB/s，而 1080p 一帧 RGBA 是 8.3MB
-   * ⇒ 每帧 ~73ms（`docs/PERF.md` §5.3，攒帧也救不了）。在 GPU 上先转成 YUV420 再传，
+   * ⇒ 每帧 ~73ms（`docs/reference/PERF.md` §5.3，攒帧也救不了）。在 GPU 上先转成 YUV420 再传，
    * 每帧只要 3.11MB（**-62%**），而且 ffmpeg 那一侧连色彩转换都不用做了。
    *
    * ## 画质
    * 成片**本来就是** yuv420p（`-pix_fmt yuv420p`），色度二次采样早就发生了 ——
    * 这里只是把"同一个 4:2:0 转换"从 ffmpeg 的 swscale 挪到 GPU 上做，**不是新增一次损失**。
    * 唯一会变的是色度下采样的滤波器核（这里是 2×2 盒式平均，swscale 用 bicubic）——
-   * 差异只出现在彩色边缘、亚像素级，`verify` 的容差能覆盖（见 `docs/PERF.md` §5.4a）。
+   * 差异只出现在彩色边缘、亚像素级，`verify` 的容差能覆盖（见 `docs/reference/PERF.md` §5.4a）。
    *
    * 两条路（`readPixels(rt,'srgb')` 与这里）必须给出同一张画面：`tools/probe-nv12.mjs`
    * 就是把 GPU 的 NV12 与"CPU 从 RGBA 现算的 NV12"逐字节比，判据是 ±1 以内。
    *
    * @param {RT} rt 线性光的渲染目标（一般是 `engine.outRT`）
+   * @param {Uint8Array | null} [destination] 提供目标视图时直接写入它，默认复用内部缓冲。
    * @returns {Uint8Array} NV12：先 Y 平面（w×h），再交错 UV 平面（w/2 × h/2，U,V,U,V…）；
    *   行序**自下而上**，与 `readPixels` 一致（ffmpeg 那侧统一 `vflip`）
    */
-  readNV12(rt) {
+  readNV12(rt, destination = null) {
     const g = this.ctx;
     const w = rt.w, h = rt.h;
     const uw = w >> 1, uh = h >> 1;
+    const bytes = (w * h * 3) >> 1;
+    if (destination != null && (!(destination instanceof Uint8Array) || destination.byteLength !== bytes)) {
+      throw new RangeError(`NV12 读回需要 ${bytes} 字节的 Uint8Array`);
+    }
     let st = this._nv12;
     if (!st || st.w !== w || st.h !== h) {
       st = this._nv12 = {
@@ -707,7 +740,7 @@ export class GL {
         y: new RT(this, w, h, { float: false, format: 'r8' }),
         uv: new RT(this, uw, uh, { float: false, format: 'rg8' }),
         pass: new Pass(this, NV12_FRAG, { src: rt, mode: 0 }, { key: 'nv12_encode', blend: false }),
-        buf: new Uint8Array((w * h * 3) >> 1),
+        buf: null,
       };
       // 这一笔不是"画面的一部分"：别让它进背景守门的记账（`_notePaint`）
       st.pass.noFull = true;
@@ -718,7 +751,7 @@ export class GL {
     p.set({ mode: 1 });
     p.render(this, st.uv, 0, 0);
 
-    const out = st.buf;
+    const out = destination ?? (st.buf ??= new Uint8Array(bytes));
     // ⚠ `PACK_ALIGNMENT` 默认是 4：R8/RG8 的行宽不是 4 的倍数时 readPixels 会给**每一行**
     //   补到 4 字节边界（probe-r8 量到 13 像素宽的 R8 行距是 16），直接按紧凑布局喂给
     //   ffmpeg 会整片错位。钉成 1 之后两个平面直接落进 `out` 的连续区间 ——
@@ -737,6 +770,7 @@ export class GL {
       try { f(); } catch { /* 清理失败不该把 dispose 整个打断 */ }
     }
     this.onDispose = [];
+    this.canvasUploader.dispose();
     for (const p of this.programs.values()) this.ctx.deleteProgram(p.program);
     this.programs.clear();
   }
@@ -903,7 +937,7 @@ export class Pass {
 /**
  * 一张逻辑分辨率（×SCALE）的 Canvas2D，画完上传成纹理叠到场景上。
  * Canvas2D 用 sRGB 颜色：用 css(P.signal, 0.8) 取色。
- * 注意：文字与图形都走这里，每帧上传一次（1080p 约 1–3 ms，4K 约 4 倍）。
+ * 文字与图形都走这里。每个子帧都可能重新上传，见 canvas-upload.js。
  */
 export class Layer2D {
   /** @param {GL} gl @param {number} [w] @param {number} [h] */
@@ -973,7 +1007,7 @@ export class Layer2D {
    *
    * 注意两个坑（都踩过）：
    *   1) Chrome 对「同一张 canvas 连续 texImage2D」只留最后一次提交，纹理内容可能还是上一帧的。
-   *      所以这里第一次上传用 texImage2D 建立 SRGB8_ALPHA8 存储，之后一律用 texSubImage2D。
+   *      同尺寸复用存储，用 texSubImage2D 更新画布像素。两条路径都交付 SRGB8_ALPHA8。
    *   2) 不要翻转 Y 轴：合成器的 shader 负责把「逻辑坐标 y 向下」映射到「vUv 的 y 向上」。
    *      两边都翻会互相抵消，画面就上下颠倒。
    */
@@ -983,13 +1017,14 @@ export class Layer2D {
     g.bindTexture(g.TEXTURE_2D, this.tex);
     g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    if (!this._alloc) {
-      // SRGB8_ALPHA8：硬件把 Canvas2D 的 sRGB 值解码成线性光，之后一切都在线性空间里算
-      g.texImage2D(g.TEXTURE_2D, 0, g.SRGB8_ALPHA8, g.RGBA, g.UNSIGNED_BYTE, this.canvas);
-      this._alloc = true;
-    } else {
-      g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, this.canvas);
+    if (!this.gl.canvasUploader.upload(this.canvas, this.tex, this._alloc)) {
+      if (!this._alloc) {
+        g.texImage2D(g.TEXTURE_2D, 0, g.SRGB8_ALPHA8, g.RGBA, g.UNSIGNED_BYTE, this.canvas);
+      } else {
+        g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, this.canvas);
+      }
     }
+    this._alloc = true;
     this.dirty = false;
     this._uploaded = true;
     return this;
@@ -1016,7 +1051,7 @@ export class Layer2D {
  * 也不需要中间缓冲——中间缓冲那条路会让未被覆盖的像素被清掉，等于把整帧擦掉。
  *
  * mode: normal | add | screen | multiply | max | min | overlay
- * premult：源纹理是否已经乘过 alpha（Canvas2D 画布是 premultiplied，传 true）
+ * premult：源纹理是否已经乘过 alpha（Layer2D 上传后是直通 alpha，传 false）
  */
 export class Compositor {
   constructor(gl) {

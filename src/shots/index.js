@@ -20,7 +20,7 @@
  *    「手写场景」能混在同一条时间线里 —— 没想法的那几段用模板，需要创意的照旧写代码。
  * 2. **参数写错会抛错**，不静默忽略：`shot('chart', { value: [...] })`（少个 s）会点名
  *    「没有参数 "value"」并列出可用参数。这一条是刻意的 —— 这个引擎最贵的 bug 全是
- *    「写错了但画面照样出」（见 `docs/history/IMPROVEMENTS-1-3.md`）。
+ *    「写错了但画面照样出」（见 `docs/archives/history/IMPROVEMENTS-1-3.md`）。
  * 3. **模板与样式以视觉效果优先**，可按需直接优化（`tasks/demo` / `tasks/beat` 仅作参考，
  *    `node scripts/anim.mjs hashes <任务>` 只作变更对照工具，不锁死旧画面）。
  *
@@ -32,7 +32,7 @@
  * node scripts/anim.mjs shots wave --json   # 机器可读的那份（含 spec：requires / outputs）
  * ```
  *
- * ## 声明式 spec（BACKLOG 1-21，契约在 `docs/ENGINE.md` §14.9）
+ * ## 声明式 spec（BACKLOG 1-21，契约在 `docs/spec/ENGINE.md` §14.9）
  *
  * 每个工厂函数上挂着一份 **`spec`**：参数类型（`params`）、**依赖**（`requires`）、产出（`outputs`）。
  * 它与 `.defaults` / `.meta` **并存、不互相替代**：
@@ -147,7 +147,7 @@ export const SHOT_VISUALS = ['full-frame', 'transition'];
  * 镜头模板 → 工厂函数。键 = `shot('名字', {…})` 里的名字（B 档 `{ type: '名字' }` 分发也读它）。
  *
  * **登记的唯一清单是 `REGISTRY`**（学 JIZURA 的"加表达只加一个 pack 文件"——
- * `docs/REFERENCE-jizura.md` §3）：加模板 = 加一行 import + 往数组塞一行。
+ * `docs/reference/REFERENCE-jizura.md` §3）：加模板 = 加一行 import + 往数组塞一行。
  * 键取自各工厂自报的 `meta.name`；缺了当场抛错，不会静默登记成 "titleShot"。
  */
 const REGISTRY = [
@@ -241,7 +241,7 @@ export function shot(name, opts = {}) {
  * 两份声明由 `tools/test-shots.mjs` 断言逐项相等，所以不可能各说各话。
  *
  * `requires` / `outputs` 来自模板的 `spec`（BACKLOG 1-21）：**没有 spec 的模板，
- * 这两个键在返回的对象里根本不出现**（"缺字段 ≠ 不需要"，见 `docs/ENGINE.md` §14.9）。
+ * 这两个键在返回的对象里根本不出现**（"缺字段 ≠ 不需要"，见 `docs/spec/ENGINE.md` §14.9）。
  *
  * `use` / `energy` / `avoid` 来自 `meta`（BACKLOG 1-42）：同样"有才加键"。它们是
  * `anim shots --use <词>` 的检索面 —— 选镜头时先回答"这一拍多响、什么时候别用"。

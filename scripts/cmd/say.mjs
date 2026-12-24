@@ -11,7 +11,7 @@ import { ROOT, pickTask } from "../lib/cli/paths.mjs";
  * 因为 `scripts/lib/*` 里的东西要被 `tools/test-say.mjs` 直接 import（不需要经过 CLI）。
  *
  * ⚠ 这条路**不渲染画面**：它只产出"每段多长、旁白摆在哪"，所以换音色/改旁白
- * 都不需要动场景代码（`docs/NARRATION.md` §5.4）。
+ * 都不需要动场景代码（`docs/spec/NARRATION.md` §5.4）。
  */
 async function cmdSay() {
   const task = pickTask();

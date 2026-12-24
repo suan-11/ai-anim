@@ -36,7 +36,7 @@
  * | `motif` | 共享背景的母题名（`grid`/`blueprint`/`paper`/`scan`/`none`…） | `src/kit/world.js` 的 `worldPass` |
  * | `view` | **整片介质**（九种成像之一，如半调 / 字符画 / N 版套印）；默认 off | `src/core/engine.js`（合成完 → post 之前） |
  *
- * ## 两条使用纪律（`docs/STYLE.md` 展开）
+ * ## 两条使用纪律（`docs/spec/STYLE.md` 展开）
  *
  * 1. **一支片子只用一套风格** —— 片内一致才有"成套"的感觉（这是原来那条"一套颜色 + 一套字体 +
  *    一种颗粒贯穿全片"的正确部分，保留）。
@@ -113,7 +113,7 @@ const GRID_BASE = {
  * （H=1920）会得到 ×1.777 —— `pad` 变成 213、`footerY` 变成 1809（已经压在 B 站底部 UI 上）。
  * 竖屏的短边是**宽**，所以它必须是**一套独立的值**，再按 `W/1080` 缩放。
  *
- * 四条取值理由（都能在 `docs/LAYOUT.md` 与 B 站竖屏规范里对上）：
+ * 四条取值理由（都能在 `docs/spec/LAYOUT.md` 与 B 站竖屏规范里对上）：
  *   · `pad: 88` —— 1080 宽的 8.1%，比横屏的 6.25% 略宽：窄画幅两侧再贴边就"挤"；
  *   · **字幕带在 61%–70% 高度**（`captionBand: [1180, 1344]`）—— 竖屏的字幕惯例位置，
  *     同时留出底部 30%（B 站竖屏的进度条 + 作者/推荐位大约占 1800–1920）；
@@ -153,10 +153,10 @@ import { MG15 } from './mg15.js';
 import { PANELS } from './panels.js';
 
 export const STYLES = {
-  // 15 种 MG 风格（对应 mg-styles-15 参考集；见 docs/STYLE-mg15.md）
+  // 15 种 MG 风格（对应 mg-styles-15 参考集；见 docs/reference/STYLE-mg15.md）
   ...MG15,
 
-  // 9 种版式风格（从风格素材包的 H 系列转译；见 docs/REFERENCE-style-pack.md §2）
+  // 9 种版式风格（从风格素材包的 H 系列转译；见 docs/reference/REFERENCE-style-pack.md §2）
   ...PANELS,
 
   /* ------------------------------------------------------------------ 印刷品（默认） */
@@ -204,7 +204,7 @@ export const STYLES = {
     motif: 'blueprint',
     grid: { ...GRID_BASE },
     captions: { ...CAPTIONS_BASE, size: 42, bg: 0.44 },
-    // 工程图的口吻偏"密"：字号整体收一档，标注留得住细节（token 覆盖见 docs/STYLE.md）
+    // 工程图的口吻偏"密"：字号整体收一档，标注留得住细节（token 覆盖见 docs/spec/STYLE.md）
     tokens: { type: { hero: 120, h1: 88, h2: 52, body: 38 } },
   },
 
@@ -345,7 +345,7 @@ function resolveView(view) {
   if (!VIEW_NAMES.includes(spec.mode)) {
     throw new Error(
       `style.view.mode "${spec.mode}" 不存在。可用的：${VIEW_NAMES.join(' / ')}`
-      + '（九种成像的说明见 docs/COOKBOOK.md §16）',
+      + '（九种成像的说明见 docs/guides/COOKBOOK.md §16）',
     );
   }
   return spec;
@@ -375,7 +375,7 @@ export function resolveStyle(spec = {}) {
     );
   }
   const over = isObj ? req : {};
-  // 版面守门的阈值（docs/LAYOUT.md）也可以挂在 style 上：`style: { name: 'paper', layout: {...} }`。
+  // 版面守门的阈值（docs/spec/LAYOUT.md）也可以挂在 style 上：`style: { name: 'paper', layout: {...} }`。
   // 顶层 `layout` 字段由 tasks.js 合进 spec.style 之后同样落在这里。
   const layout = { ...(pack.layout ?? {}), ...(spec.layout ?? {}), ...(over.layout ?? {}) };
   // ⚠ `captions: false` 要能**覆盖掉**风格包里的字幕样式（而不是被 merge 成对象）
@@ -415,7 +415,7 @@ export function resolveStyle(spec = {}) {
      * 旧的场景不引用它，所以老任务一个像素都不变）。
      */
     tokens: tokensWith(pack.tokens ?? {}),
-    // 版面守门（docs/LAYOUT.md）：`{ maxBlocks, maxOffSubject, maxInFocus, gap, minAlpha }`。
+    // 版面守门（docs/spec/LAYOUT.md）：`{ maxBlocks, maxOffSubject, maxInFocus, gap, minAlpha }`。
     // 空对象 = 用 src/layout.js 的默认值 —— 老任务一个像素都不变（这几项不进任何绘制路径）。
     layout,
   };

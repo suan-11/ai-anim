@@ -2,7 +2,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { build, isConfigNode } from "../../src/timeline.js";
+import { analysisPaths } from "../../src/core/task-media.js";
+import { makeNarration } from "../../src/core/narration.js";
+import { build } from "../../src/timeline.js";
 import { flag, opt, rest } from "../lib/cli/args.mjs";
 import { log, warn } from "../lib/cli/log.mjs";
 import { ROOT, pickTask } from "../lib/cli/paths.mjs";
@@ -50,7 +52,7 @@ async function cmdCues() {
     if (existsSync(cfgPath)) {
       try {
         const mod = await import(`${pathToFileURL(cfgPath).href}?t=${Date.now()}`);
-        cfgSpec = mod.default ?? mod;
+        cfgSpec = mod.default ?? mod.config ?? mod;
       } catch { /* ignore config import failure; narration.json still works */ }
     }
     if (!existsSync(narPath) && typeof cfgSpec?.narration === 'string') {
@@ -64,10 +66,12 @@ async function cmdCues() {
 
     if (cfgSpec?.timeline) {
       try {
-        const raw = cfgSpec.timeline;
-        timeline = (!Array.isArray(raw) || raw.some(isConfigNode))
-          ? build(raw, narration ? { narration } : {})
-          : raw;
+        const analysis = analysisPaths(cfgSpec).map((p) => path.resolve(dir, p)).find((p) => existsSync(p));
+        const music = analysis ? JSON.parse(readFileSync(analysis, 'utf8')) : null;
+        timeline = build(cfgSpec.timeline, {
+          beats: music?.beats, downbeats: music?.downbeats, bpm: music?.bpm,
+          narration: makeNarration(narration, { duration: cfgSpec.duration }),
+        });
       } catch {
         timeline = null;
       }

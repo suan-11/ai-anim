@@ -1,11 +1,12 @@
-import { execFile, spawn } from 'node:child_process';
-import { access, copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { access, copyFile, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { ffprobeCmd } from '../../../scripts/lib/cli/media.mjs';
 import { atomicJson, digest, readJson, root } from './review-broker.mjs';
+import { spawnCommand } from './spawn-cmd.mjs';
 import { terminate } from './terminate.mjs';
 
 const dir = process.argv[2];
@@ -16,17 +17,33 @@ const text = value => typeof value === 'string' && value.trim().length > 0;
 const checks = ['question', 'causality', 'mapping', 'conclusion'];
 
 function invoke(peer, input) {
-  const env = { ANIM_REVIEW_ACTIVE: '1' };
+  const env = {};
   for (const key of ['PATH', 'SystemRoot', 'ComSpec', 'PATHEXT', 'TMP', 'TEMP', 'HOME', 'USERPROFILE',
     'LOCALAPPDATA', 'APPDATA', 'LANG', ...(peer.env ?? [])]) {
     if (process.env[key] !== undefined) env[key] = process.env[key];
   }
+  env.ANIM_REVIEW_ACTIVE = '1';
   return new Promise((resolve, reject) => {
-    const child = spawn(peer.command, peer.args, { cwd: temp, env, detached: process.platform !== 'win32',
-      windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+    let child;
+    try {
+      child = spawnCommand(peer.command, peer.args, { cwd: temp, env, detached: process.platform !== 'win32',
+        windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    } catch (err) {
+      return reject(Error(err.message));
+    }
     const chunks = [];
+    const errChunks = [];
     let bytes = 0;
+    let errBytes = 0;
     let failure;
+    let settled = false;
+    function finish(err, value) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (err) reject(err);
+      else resolve(value);
+    }
     function abort(reason) {
       if (failure) return;
       failure = reason;
@@ -38,12 +55,29 @@ function invoke(peer, input) {
       if (bytes > 2 * 1024 * 1024) abort('Reviewer output exceeded 2 MiB');
       else chunks.push(chunk);
     });
-    child.once('error', err => { failure = err.message; });
+    child.stderr.on('data', chunk => {
+      errChunks.push(chunk);
+      errBytes += chunk.length;
+      while (errBytes > 4096 && errChunks.length > 1) errBytes -= errChunks.shift().length;
+    });
+    child.once('error', err => finish(Error(err.message)));
     child.once('close', code => {
-      clearTimeout(timer);
-      if (failure || code !== 0) return reject(Error(failure || 'Reviewer exit code ' + code));
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
-      catch { reject(Error('Reviewer stdout must contain one JSON object')); }
+      if (failure || code !== 0) {
+        const stderrTail = Buffer.concat(errChunks).toString('utf8').slice(-4096).trim();
+        const msg = failure || ('Reviewer exit code ' + code + (stderrTail ? ': ' + stderrTail : ''));
+        return finish(Error(msg));
+      }
+      const raw = Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/, '');
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return finish(Error('Reviewer stdout must contain one JSON object'));
+        }
+        finish(null, parsed);
+      } catch {
+        const preview = raw.trim().slice(0, 200);
+        finish(Error('Reviewer stdout must contain one JSON object' + (preview ? ': ' + preview : '')));
+      }
     });
     child.stdin.on('error', () => {}); // Process exit/callback reports startup and pipe failures.
     child.stdin.end(JSON.stringify(input));
@@ -66,15 +100,18 @@ async function review() {
   const { stdout } = await promisify(execFile)(probe, [...fixed, '-v', 'error', '-show_entries',
     'stream=codec_type:format=duration', '-of', 'json', file], { windowsHide: true, timeout: 30_000 });
   const meta = JSON.parse(stdout);
-  const duration = Number(meta.format?.duration);
-  if (!(duration > 0 && Number.isFinite(duration) && meta.streams.some(s => s.codec_type === 'video'))) throw Error('Video or duration unavailable');
-  const audio = meta.streams.some(s => s.codec_type === 'audio');
+  const streams = Array.isArray(meta?.streams) ? meta.streams : [];
+  const duration = Number(meta?.format?.duration);
+  if (!(duration > 0 && Number.isFinite(duration) && streams.some(s => s.codec_type === 'video'))) throw Error('Video or duration unavailable');
+  const audio = streams.some(s => s.codec_type === 'audio');
   const capable = job.peers.filter(h => !audio || h.audio);
   if (!capable.length) throw Error('No independent reviewer registered for direct audio and video');
   let peer;
   for (const candidate of capable) {
-    try { await access(candidate.command, constants.X_OK); }
-    catch { continue; }
+    try {
+      await access(candidate.command, constants.X_OK);
+      if (!(await stat(candidate.command)).isFile()) continue;
+    } catch { continue; }
     peer = candidate;
     break;
   }
@@ -90,19 +127,28 @@ async function review() {
   const identity = { reviewer: peer.id, runtime: peer.runtime, mediaHarness: peer.mediaHarness, sha256: job.sha256 };
   await atomicJson(path.join(dir, 'blind.json'), { ...identity, notes }, true);
   if (notes?.status === 'pending') return { ...identity, status: 'pending', reason: notes.reason || 'Missing viewing capability' };
-  if (notes?.status !== 'observed' || notes.watchedFull !== true || notes.mutedWithoutCaptions !== true ||
-      (audio && notes.listenedSeparately !== true) || !['cliVersion','model','session','playback','question','subject',
-        'confusion','causality','conclusion'].every(k => text(notes[k])) || !evidence(notes.evidence, duration)) {
-    throw Error('Blind record missing playback, identity, narrative notes or timed evidence');
+  const blindProblems = [];
+  if (notes?.status !== 'observed') blindProblems.push('status');
+  if (notes?.watchedFull !== true) blindProblems.push('watchedFull');
+  if (notes?.mutedWithoutCaptions !== true) blindProblems.push('mutedWithoutCaptions');
+  if (audio && notes?.listenedSeparately !== true) blindProblems.push('listenedSeparately');
+  for (const key of ['cliVersion','model','session','playback','question','subject','confusion','causality','conclusion']) {
+    if (!text(notes?.[key])) blindProblems.push(key);
+  }
+  if (!evidence(notes?.evidence, duration)) blindProblems.push('evidence');
+  if (blindProblems.length) {
+    throw Error('Blind record missing or invalid fields: ' + blindProblems.join(', '));
   }
   const [brief, facts] = await Promise.all([materials('brief.mjs'), materials('FACTS.md')]);
   if (await digest(file) !== job.sha256) throw Error('Blind reviewer changed the candidate');
+  if (job.deadline - Date.now() <= 3000) throw Error('Review deadline expired before verify phase');
   const report = await invoke(peer, { ...base, phase: 'verify', blind: notes, brief, facts,
     instruction: '以封存的首次观看记录为准，结合提供的材料核对四项：question 开头能否指出问题与对象；causality 每个属性、数字、例子是否推进因果，观众能否在下一句或切镜前看懂关键变化；mapping 图线或数值能否映回原现象；conclusion 片尾能否回答开头的同一问。引用首看节奏证据，指出哪里适合压缩或留给观众观察。逐项给证据和时间码。影响理解的断点记 revise，缺依据记 pending。请仅输出 JSON。',
     response: { checks: Object.fromEntries(checks.map(k => [k, { status: 'pass/revise/pending',
       evidence: [{ second: 0, observation: '本项依据' }] }])) } });
-  if (!checks.every(k => ['pass','revise','pending'].includes(report?.checks?.[k]?.status) &&
-    evidence(report.checks[k].evidence, duration))) throw Error('Missing narrative verdict or timed evidence');
+  const badChecks = checks.filter(k => !(['pass','revise','pending'].includes(report?.checks?.[k]?.status) &&
+    evidence(report.checks[k].evidence, duration))).map(k => k + ' (status/evidence)');
+  if (badChecks.length) throw Error('Missing or invalid narrative verdict: ' + badChecks.join(', '));
   if (await digest(file) !== job.sha256 || await digest(job.file) !== job.sha256) throw Error('Candidate changed during review');
   const verdicts = checks.map(k => report.checks[k].status);
   const status = verdicts.includes('revise') ? 'revise' : verdicts.includes('pending') ? 'pending' : 'pass';

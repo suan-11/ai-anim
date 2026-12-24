@@ -19,7 +19,7 @@ export default {
   fps: 60,
   style: 'flat',
   captions: true,
-  // 手写旁白（`docs/NARRATION.md` 的 B 档写法）：只为让字幕层出现，验证字幕带的位置。
+  // 手写旁白（`docs/spec/NARRATION.md` 的 B 档写法）：只为让字幕层出现，验证字幕带的位置。
   narration: {
     lines: [
       { id: 'l1', text: '竖屏的字，要比横屏大一号。', start: 0.7, dur: 4.4 },

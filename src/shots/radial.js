@@ -182,7 +182,7 @@ radialShot.meta = {
   summary: '径向分布：中心一个核（呼吸方块）+ 一圈轮辐，每根辐条带节点、名字（外环背向圆心）与沿辐条的读数条；外圈还有一道慢转的缺口环。',
   notes: '背景是自带的整帧 Pass（key `shot_radial_bg`），不需要时间线的 world。'
     + '`nodes` 与 `weights` **按下标配对**（weights 不够长就循环取）；读数条是示意值，'
-    + '要有出处（docs/FACTS-TEMPLATE.md ★）。'
+    + '要有出处（docs/workflow/FACTS-TEMPLATE.md ★）。'
     + '节点**均匀分布**（角度 = 起点 - i·360/n，逆时针）—— 要不等距就手写场景。'
     + '慢转的环是 t 的纯函数；节点位置永远固定，转的只是背景环。',
   use: '讲"几个部分围绕一个中心"：构成 / 多路输入 / 环节闭环',
@@ -199,7 +199,7 @@ radialShot.meta = {
 };
 
 /**
- * 声明式 spec（docs/ENGINE.md §14.9）。
+ * 声明式 spec（docs/spec/ENGINE.md §14.9）。
  *
  * requires: [] —— 只读 f.lt / P / 参数与自带背景 Pass。
  * outputs.visual = 'full-frame' —— setup() 里的整帧背景 Pass。

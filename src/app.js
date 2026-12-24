@@ -10,10 +10,12 @@
  * URL 参数：?task=demo&t=1.5&scale=2&fps=60&only=a,b
  */
 
+import { openFrameStream } from './core/frame-stream.js';
 import { Engine } from './core/engine.js';
 import { makePalette } from './core/palette.js';
+import { analysisPaths } from './core/task-media.js';
 import { MusicData } from './core/audio.js';
-import { loadTaskList, loadTask, loadTaskRhythm } from './tasks.js';
+import { loadTaskList, loadTaskConfig, loadTaskRhythm, prepareTask } from './tasks.js';
 import { auditUnderRequires, declaredSelfBase, planWorldAudit, worldAuditVerdict } from './timeline.js';
 import { layoutVerdict, LAYOUT_LIMITS, resolveFocus } from './layout.js';
 import { DEFAULT_POST } from './core/post.js';
@@ -127,6 +129,8 @@ let clock = 0;
 let playing = false;
 let frameCount = 0;
 let lastName = '';
+let audioConfig = null;
+let narrationError = null;
 /** 推流状态：CLI 卡住时靠它定位（readyState 0=CONNECTING 1=OPEN 2=CLOSING 3=CLOSED） */
 const streamState = { started: 0, url: '', readyState: -1, sent: 0, total: 0, lastError: '' };
 /**
@@ -142,88 +146,42 @@ async function boot() {
   status.task = taskName;
   setMsg(`任务 ${taskName}`);
 
-  // 先把音乐（可选）拿到：时间线里可能用拍号而不是秒来写
   setHud('读取任务…');
-  // 变体（BACKLOG 1-23）：--variant 名字 ⇒ 深合并覆盖。必须**两次**都带上 ——
-  // preTask 决定"有没有音乐/要不要先分析"，task 才是真正跑的那份；只带一次会出现
-  // "音乐按变体加载、时间线按原配置"的错位。
   const variantName = q.get('variant') || null;
+  const config = await loadTaskConfig(taskName, { variant: variantName });
+  audioConfig = { tracks: config.audioTracks, analysis: config.analysis ?? null };
+  if (q.get('metadata') === 'audio') {
+    status.state = 'ready';
+    return;
+  }
   if (variantName) console.info('[variant] 使用变体 "' + variantName + '"');
-  // 1-8（2026-10-31）：外挂旁白表在**第一次 loadTask 之前**取好 —— build() 发生在 loadTask 内部，
-  // 表必须在那时就在位，`dur: { vo: id }` 才能与"旁白表放在外部 json 里"同时用。
-  // 失败是软的（记下原因，A-2 的 check 会点名）：没有表时行为与从前完全一致。
-  /** @type {any} */
-  let narrationPreload = null;
-  /** @type {{ file: string, message: string } | null} */
-  let narrationError = null;
-  {
-    // 先要任务目录 —— preTask 还没取，先拿一次"裸"配置只为读 narration 路径与变体。
-    // 裸取用同一 loadTask（不带 music/narration，代价只是一次模块缓存命中）。
-    const pre = await loadTask(taskName, { variant: variantName });
-    if (typeof pre.narration === 'string') {
-      const file = pre.narration;
-      try {
-        // 任务目录此时还算不出来（taskBase 在下面才定义）——自己算：相对 tasks/<名>/ 解析
-        const base = new URL(`tasks/${taskName}/`, location.href);
-        const url = new URL(file.replace(/^\.\//, ''), base).href;
-        const j = await (await fetch(url)).json();
-        const { makeNarration } = await import('./core/narration.js');
-        narrationPreload = makeNarration(j, { duration: pre.duration });
-      } catch (err) {
-        narrationError = { file, message: err && err.message ? String(err.message) : String(err) };
-        console.warn(`[旁白] 读不到 ${file}（${narrationError.message}）—— ctx.narration 会是空的`);
-      }
-    }
-  }
-  const preTask = await loadTask(taskName, { variant: variantName, narrationData: narrationPreload });
-  /**
-   * 任务里的路径（audio / lyrics / analysis）都是**相对任务目录**的：
-   * './audio/x.mp3' 指的是 tasks/<任务>/audio/x.mp3。
-   * 注意不能拿 location.href 当基准——页面 URL 是 '/?task=x'，没有结尾斜杠，
-   * 相对路径会解析到站点根目录去（踩过：音频 404，然后落到解码失败）。
-   */
+  // 资源按任务目录解析。时间线展开需要实际的旁白时长和拍点。
   const taskBase = new URL(`tasks/${taskName}/`, location.href);
-  const taskUrl = (p) => new URL(p.replace(/^\.\//, ''), taskBase).href;
-
-  let music = null;
-  if (preTask.audio) {
-    const audioUrl = taskUrl(preTask.audio);
-    // 预计算好的特征：CLI 会放在音频旁边，叫 <文件名>.analysis.json
-    const guess = audioUrl.replace(/\.[^./]+$/, '') + '.analysis.json';
-    music = await MusicData.load(audioUrl, {
-      analysisUrl: preTask.analysis ? taskUrl(preTask.analysis) : guess,
-      onProgress: (m) => setHud(escapeHtml(m)),
-    });
-  }
-
-  const task = await loadTask(taskName, { music, variant: variantName, narrationData: narrationPreload });
-  /**
-   * 旁白表可以从**文件**来（`narration: './narration.json'`）。
-   * 与 `lyrics` 同一个套路：JSON 是外部脚本（TTS 量长那一步）产出的，任务目录里相对路径引用。
-   * 加载失败只警告、不致命 —— 没有旁白表时 `ctx.narration` 是个安全的空实现。
-   */
-  if (typeof preTask.narration === 'string' && narrationPreload) {
-    // 1-8：表已在 loadTask 里生效（task.narrationData 已有），这里只做警告转发
-    for (const w of task.narrationData?.warnings ?? []) console.warn(`[旁白] ${w}`);
-  } else if (typeof preTask.narration === 'string' && !task.narrationData) {
-    // 兜底：调用方没注入（预览/dev 直开且上面取失败了）——保持旧路径，失败要可见（A-2）
-    if (!narrationError) {
-      try {
-        const url = taskUrl(preTask.narration);
-        const j = await (await fetch(url)).json();
-        const { makeNarration } = await import('./core/narration.js');
-        task.narrationData = makeNarration(j, { duration: task.duration });
-        for (const w of task.narrationData?.warnings ?? []) console.warn(`[旁白] ${w}`);
-      } catch (err) {
-        narrationError = { file: preTask.narration, message: err && err.message ? String(err.message) : String(err) };
-        console.warn(`[旁白] 读不到 ${preTask.narration}（${narrationError.message}）—— ctx.narration 会是空的`);
-        task.narrationData = null;
-      }
-    } else {
-      task.narrationData = null;
+  const taskUrl = (p) => new URL(p, taskBase).href;
+  /** @type {any} */
+  let narrationSource = null;
+  if (typeof config.narration === 'string') {
+    const file = config.narration;
+    try {
+      const response = await fetch(taskUrl(file));
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      narrationSource = await response.json();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      narrationError = { file, message };
+      console.warn(`[旁白] 读不到 ${file}（${message}）—— ctx.narration 会是空的`);
     }
   }
-  // A-2：加载失败要可见 —— 标记挂在 task 上，CLI 的 check 直接读它（不依赖浏览器回传）
+
+  // 单独给 analysis 的静音任务也有真实拍点。预览和 HTML 沿用同一组候选表。
+  const track = config.audioTracks.analysis;
+  const analysisUrls = analysisPaths(config).map(taskUrl);
+  const music = track || analysisUrls.length ? await MusicData.load(track ? taskUrl(track) : '', {
+    analysisUrl: analysisUrls,
+    onProgress: (m) => setHud(escapeHtml(m)),
+  }) : null;
+
+  const task = prepareTask(taskName, config, { music, narrationSource });
   if (narrationError) task.narrationError = narrationError;
   /**
    * 分辨率倍率：1 = 1080p，2 = 真 4K。**也接受 0.5 / 0.25**（草稿档 `--draft` 用它，BACKLOG 1-44）：
@@ -272,7 +230,7 @@ async function boot() {
   setHud('编译着色器…');
 
   // 任务自带字体：必须赶在第一帧之前（离屏截帧会拍到方框）
-  await loadTaskFonts(preTask, taskUrl);
+  await loadTaskFonts(task, taskUrl);
 
   // 歌词（可选）
   let lyrics = null;
@@ -286,17 +244,17 @@ async function boot() {
     attentionProfile: task.attentionProfile ?? null,
     music,
     lyrics,
-    // 口播/旁白表（可选，docs/NARRATION.md A 档）：场景里读 ctx.narration / f.narration
+    // 口播/旁白表（可选，docs/spec/NARRATION.md A 档）：场景里读 ctx.narration / f.narration
     narration: task.narrationData ?? null,
     title: task.title ?? taskName,
     duration: task.duration,
     only: q.get('only'),        // '--only a,b'：只加载这几段（快，且隔离写坏的场景）
     // 全片共享背景（可选）：时间线里声明 { world: 'auto' } 的段由引擎先铺它。
-    // 这样"忘了画背景"不再是静默黑底 —— 见 docs/history/IMPROVEMENTS-1-3.md P0-2。
+    // 这样"忘了画背景"不再是静默黑底 —— 见 docs/archives/history/IMPROVEMENTS-1-3.md P0-2。
     worldPass: task.world ?? null,
-    // 风格包（docs/STYLE.md）：色板已在上面合成，这里传进来的是 grid / post / captions / fonts / motif
+    // 风格包（docs/spec/STYLE.md）：色板已在上面合成，这里传进来的是 grid / post / captions / fonts / motif
     styleResolved: task.styleResolved ?? null,
-    // 引擎级字幕层（docs/CAPTIONS.md）：`captions: true` 才开；默认关 = 老任务零变化
+    // 引擎级字幕层（docs/spec/CAPTIONS.md）：`captions: true` 才开；默认关 = 老任务零变化
     captions: task.captions ?? null,
   });
 
@@ -308,14 +266,25 @@ async function boot() {
   engine.hudInfo.hint = '空格 播放/暂停 · ←→ ±1s · , . 逐帧 · [ ] 上下段 · h 隐藏信息';
 
   // 音频播放器
-  if (task.audio && !offline) {
-    audio = new Audio(new URL(task.audio, location.href).href);
-    audio.preload = 'auto';
-    audio.volume = 1;
+  const { packaging, analysis } = task.audioTracks;
+  if (packaging && !offline) {
+    const player = new Audio(taskUrl(packaging));
+    if (analysis && analysis !== packaging) {
+      player.addEventListener('error', () => {
+        console.warn(`[音频] 播不了 ${packaging}，预览改用 ${analysis}`);
+        player.src = taskUrl(analysis);
+        player.currentTime = clock;
+        if (playing) player.play().catch(() => {});
+      }, { once: true });
+    }
+    player.preload = 'auto';
+    player.volume = 1;
+    audio = player;
   }
 
   const t0 = Number(q.get('t') ?? 0);
   clock = Number.isFinite(t0) ? t0 : 0;
+  if (audio && clock > 0) audio.currentTime = clock;
   engine.render(clock, { preview: true, toScreen: true, samples: 1 });
 
   status.state = 'ready';
@@ -486,7 +455,7 @@ export function planLayoutSamples(start, dur) {
 }
 
 /**
- * 这一支片子的版面阈值：默认 LAYOUT_LIMITS，任务可以用 layout 字段覆盖（见 docs/LAYOUT.md）。
+ * 这一支片子的版面阈值：默认 LAYOUT_LIMITS，任务可以用 layout 字段覆盖（见 docs/spec/LAYOUT.md）。
  * 只覆盖认识的键 —— 写错键名不会静默变成"没有上限"。
  */
 export function layoutLimits(overrides) {
@@ -560,6 +529,7 @@ const api = {
       only: engine?.only ?? null,
       selectionIsFull: engine?.selectionIsFull ?? false,
       bpm: engine?.music?.bpm ?? 0,
+      audioConfig,
       timeline: (engine?.timeline ?? []).map((i) => ({
         id: i.id, start: i.start, end: i.end, note: i.note ?? '',
         state: i.state, transition: i.transition, params: { mode: i.params?.mode },
@@ -576,32 +546,33 @@ const api = {
       /** 完整的 GPU 信息（含 unmasked 串）—— `check` 与 `gpu` 读同一份，见 gl.js 的注释 */
       gpu: engine?.gl.rendererInfo ?? null,
       rendererLabel: engine?.gl.rendererLabel ?? '',
-      /** 风格包（docs/STYLE.md）：`check` 会打印当前用的是哪一套 */
+      /** 风格包（docs/spec/STYLE.md）：`check` 会打印当前用的是哪一套 */
       style: engine?.style
         ? { name: engine.style.name, label: engine.style.label, motif: engine.style.motif, fonts: Object.keys(engine.style.fonts ?? {}).length }
         : null,
       /**
-       * 字幕层状态（docs/CAPTIONS.md）：`check` 用它提示"有旁白却没开字幕"，
+       * 字幕层状态（docs/spec/CAPTIONS.md）：`check` 用它提示"有旁白却没开字幕"，
        * 以及字幕带落在哪 —— 观众反馈里"两条字幕"那件事就发生在这一层没被开起来的时候。
        */
       captions: engine?.captions
         ? { on: true, band: engine.captions.band, hold: engine.captions.style.hold, karaoke: !!engine.captions.style.karaoke }
         : { on: false },
+      narrationError,
       narrationLines: engine?.narration?.lines?.length ?? 0,
       /**
        * 旁白句子明细：`check` 用它查"字幕会不会跨越场景切换"
-       * （Netflix timed-text 规范：字幕不得跨 scene change，见 `docs/CAPTIONS.md`）。
+       * （Netflix timed-text 规范：字幕不得跨 scene change，见 `docs/spec/CAPTIONS.md`）。
        */
       narration: (engine?.narration?.lines ?? []).map((l) => ({
         id: l.id, text: l.text, start: l.start, end: l.end,
       })),
       /**
-       * 版面守门的阈值（docs/LAYOUT.md）：任务可以用 layout: { maxBlocks: 8 } 覆盖。
+       * 版面守门的阈值（docs/spec/LAYOUT.md）：任务可以用 layout: { maxBlocks: 8 } 覆盖。
        * check 会把它打出来 —— 阈值是"看得见"的，改没改一眼就知道。
        */
       layoutLimits: layoutLimits(engine?.style?.layout),
       /**
-       * 受控豁免声明（docs/LAYOUT.md §2.5）：`layout.allowOverlap` 的**生效值**
+       * 受控豁免声明（docs/spec/LAYOUT.md §2.5）：`layout.allowOverlap` 的**生效值**
        * （风格包 / 任务顶层 / style 覆盖三层合并之后）。`check` 的豁免纪律（BACKLOG 1-80）
        * 要拿它来问"这支片子有没有**无痕豁免**"—— 以前写了这一行就是静默豁免，
        * 报告里一个字都不会出现。
@@ -626,7 +597,7 @@ const api = {
       seeked: true,
     });
     // 自适应采样的**结论**跟着回来：子帧数只是结果，"为什么停在这里"才是有用的信息
-    // （docs/history/HANDOFF-spectrum-friction.md §1 抱怨的正是"引擎从不解释自己"）。
+    // （docs/archives/history/HANDOFF-spectrum-friction.md §1 抱怨的正是"引擎从不解释自己"）。
     return {
       samples: r.samples, errors: r.errors,
       reason: engine.lastSampleReason, maxSamples: engine.lastMaxSamples,
@@ -726,72 +697,146 @@ const api = {
    * 拼 fontfile 路径 + 转义，中文字形与引擎里的**不是同一套**。这里用的是同一份字体栈，
    * 封面与成片里的字看起来是一家人。
    *
-   * 压字结构（自下而上）：底部渐变蒙版（保证任何画面上都读得清）→ 主标题 → 一条信号色短线 → 副标。
+   * 压字结构（自下而上）：底部渐变蒙版（保证任何画面上都读得清）→ 主标题（支持 `\n` 多行）→ 一条信号色短线 → 副标。
+   * 支持 `opts.frames` 一次渲染输出多比例（例如默认同时出 16:9 原比例与 4:3 B站首页版，避开底部 ~16% 播放量/时长角标）。
    *
    * @param {number} t
-   * @param {{ title?: string, sub?: string, scrim?: number, scale?: number }} [opts]
+   * @param {{ title?: string, sub?: string, scrim?: number, scale?: number, frames?: Array<{ key?: string, outW: number, outH: number, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number, fit?: string, is4x3?: boolean }> }} [opts]
    */
   async cover(t, opts = {}) {
     const r = await api.frame(t, { samples: 'auto' });
     const gl = engine.gl;
     const buf = engine.readPixels();
-    const cv = document.createElement('canvas');
-    cv.width = gl.pw; cv.height = gl.ph;
-    const c = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d'));
-    const img = c.createImageData(gl.pw, gl.ph);
+    const srcCv = document.createElement('canvas');
+    srcCv.width = gl.pw; srcCv.height = gl.ph;
+    const sc = /** @type {CanvasRenderingContext2D} */ (srcCv.getContext('2d'));
+    const img = sc.createImageData(gl.pw, gl.ph);
     const row = gl.pw * 4;
     for (let y = 0; y < gl.ph; y++) {
       const src = (gl.ph - 1 - y) * row;
       img.data.set(buf.subarray(src, src + row), y * row);
     }
-    c.putImageData(img, 0, 0);
+    sc.putImageData(img, 0, 0);
 
-    // 逻辑坐标 → 物理坐标（--scale 2 出 4K 封面时，字的视觉大小不变）
-    const k = gl.scale || 1;
-    const W = gl.w, H = gl.h;
     const fam = (n) => engine.text?.families?.[n] ?? n;
-    const title = String(opts.title ?? '').trim();
+    // PowerShell 等 shell 传入 "--title A\nB" 时会是字面两字符 "\\n"，统一折成真换行
+    const rawTitle = String(opts.title ?? '').replace(/\\n/g, '\n').trim();
+    const titleLines = rawTitle ? rawTitle.split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : [];
     const sub = String(opts.sub ?? '').trim();
 
-    // 1) 底部渐变蒙版：0 → scrim（默认 0.82），只压下半屏
-    if (title || sub) {
-      const scrim = Math.max(0, Math.min(1, opts.scrim ?? 0.82));
-      const g = c.createLinearGradient(0, cv.height * 0.42, 0, cv.height);
-      g.addColorStop(0, 'rgba(6,6,7,0)');
-      g.addColorStop(0.55, 'rgba(6,6,7,' + (scrim * 0.55).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(6,6,7,' + scrim.toFixed(3) + ')');
-      c.fillStyle = g;
-      c.fillRect(0, 0, cv.width, cv.height);
-    }
+    const frameList = Array.isArray(opts.frames) && opts.frames.length
+      ? opts.frames
+      : [{
+        key: 'native',
+        outW: gl.pw,
+        outH: gl.ph,
+        sx: 0,
+        sy: 0,
+        sw: gl.pw,
+        sh: gl.ph,
+        dx: 0,
+        dy: 0,
+        dw: gl.pw,
+        dh: gl.ph,
+        fit: 'native',
+        is4x3: Math.abs(gl.pw / gl.ph - 4 / 3) < 0.02,
+      }];
 
-    const px = 120 * k;
-    let baseline = (H - 150) * k;
-    c.textBaseline = 'alphabetic';
+    const outputs = frameList.map((fr) => {
+      const cv = document.createElement('canvas');
+      cv.width = fr.outW;
+      cv.height = fr.outH;
+      const c = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d'));
+      const unit = fr.outH / 1080;
 
-    if (sub) {
-      // 2) 副标在上（等宽、信号色）—— 先算它，标题再往上排
-      const subSize = 26 * k;
-      c.font = '400 ' + subSize + 'px ' + fam('mono');
-      c.fillStyle = engine.P?.css ? engine.P.css('signal', 0.92) : 'rgba(255,77,18,0.92)';
-      c.fillText(sub, px, baseline);
-      // ⚠ 原来只上移 46px，而标题 96px —— 副标会压在标题字身上（实测踩过）
-      baseline -= 92 * k;
-    }
-    if (title) {
-      // 3) 主标题：大字、自动缩到 78% 宽以内（长标题不被裁）
-      let size = 96 * k;
-      c.font = '800 ' + size + 'px ' + fam('sans');
-      const maxW = cv.width * 0.78;
-      const w = c.measureText(title).width;
-      if (w > maxW) size *= maxW / w;
-      c.font = '800 ' + size + 'px ' + fam('sans');
-      c.fillStyle = engine.P?.hex?.bone ?? '#eee9df';
-      c.fillText(title, px, baseline);
-      // 4) 标题下一条信号色短线
-      c.fillStyle = engine.P?.hex?.signal ?? '#ff4d12';
-      c.fillRect(px, baseline + 18 * k, Math.min(260 * k, cv.width * 0.2), 4 * k);
-    }
-    return { png: cv.toDataURL('image/png'), samples: r.samples };
+      if (fr.fit === 'contain') {
+        // 全幅保留：先铺暗化模糊背景填满 4:3 画布，再将完整原画面居中偏上放置
+        c.fillStyle = engine.P?.hex?.ink ?? '#080b10';
+        c.fillRect(0, 0, cv.width, cv.height);
+        const bgScale = Math.max(cv.width / srcCv.width, cv.height / srcCv.height) * 1.08;
+        const bw = srcCv.width * bgScale;
+        const bh = srcCv.height * bgScale;
+        c.save();
+        c.filter = `blur(${Math.max(8, Math.round(26 * unit))}px) brightness(0.32)`;
+        c.drawImage(srcCv, (cv.width - bw) / 2, (cv.height - bh) / 2, bw, bh);
+        c.restore();
+        c.drawImage(srcCv, fr.sx, fr.sy, fr.sw, fr.sh, fr.dx, fr.dy, fr.dw, fr.dh);
+        // 柔化嵌入画幅与延展底图之间的接缝，避免出现生硬横线
+        const feather = Math.max(18, Math.round(36 * unit));
+        if (fr.dy > 0) {
+          const tg = c.createLinearGradient(0, fr.dy, 0, fr.dy + feather);
+          tg.addColorStop(0, 'rgba(8,11,16,0.55)');
+          tg.addColorStop(1, 'rgba(8,11,16,0)');
+          c.fillStyle = tg;
+          c.fillRect(fr.dx, fr.dy, fr.dw, feather);
+        }
+        if (fr.dy + fr.dh < cv.height) {
+          const bg = c.createLinearGradient(0, fr.dy + fr.dh - feather, 0, fr.dy + fr.dh);
+          bg.addColorStop(0, 'rgba(8,11,16,0)');
+          bg.addColorStop(1, 'rgba(8,11,16,0.65)');
+          c.fillStyle = bg;
+          c.fillRect(fr.dx, fr.dy + fr.dh - feather, fr.dw, feather);
+        }
+      } else {
+        c.drawImage(srcCv, fr.sx, fr.sy, fr.sw, fr.sh, fr.dx, fr.dy, fr.dw, fr.dh);
+      }
+
+      const is4x3 = !!fr.is4x3;
+      // 1) 底部渐变蒙版：4:3 B站首页模式略抬高起止，确保小缩略图下主标反差足够
+      if (titleLines.length || sub) {
+        const scrim = Math.max(0, Math.min(1, opts.scrim ?? (is4x3 ? 0.88 : 0.82)));
+        const g = c.createLinearGradient(0, cv.height * (is4x3 ? 0.34 : 0.42), 0, cv.height);
+        g.addColorStop(0, 'rgba(6,6,7,0)');
+        g.addColorStop(0.52, 'rgba(6,6,7,' + (scrim * 0.62).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(6,6,7,' + scrim.toFixed(3) + ')');
+        c.fillStyle = g;
+        c.fillRect(0, 0, cv.width, cv.height);
+      }
+
+      const px = is4x3 ? Math.round(cv.width * 0.062) : Math.round(120 * (gl.scale || 1));
+      // 4:3 B站首页避开底部 ~18%（左下播放量/弹幕 + 右下时长角标）
+      let baseline = is4x3 ? Math.round(cv.height * 0.815) : Math.round((gl.h - 150) * (gl.scale || 1));
+      const tk = is4x3 ? unit : (gl.scale || 1);
+      c.textBaseline = 'alphabetic';
+
+      if (sub) {
+        // 2) 副标在底（等宽、信号色）—— 先算它，标题再往上排
+        const subSize = (is4x3 ? 30 : 26) * tk;
+        c.font = '600 ' + subSize + 'px ' + fam('mono');
+        const subMaxW = cv.width - px * 2;
+        const sw = c.measureText(sub).width;
+        if (sw > subMaxW) c.font = '600 ' + (subSize * (subMaxW / sw)) + 'px ' + fam('mono');
+        c.fillStyle = engine.P?.css ? engine.P.css('signal', 0.94) : 'rgba(255,77,18,0.94)';
+        c.fillText(sub, px, baseline);
+        baseline -= (is4x3 ? 76 : 92) * tk;
+      }
+
+      if (titleLines.length) {
+        // 3) 主标题：大字、按最宽行统一缩到安全宽内，支持 \n 多行自下而上堆叠
+        let size = (is4x3 ? 110 : 96) * tk;
+        if (titleLines.length >= 2) size *= 0.92;
+        const maxW = cv.width * (is4x3 ? 0.87 : 0.78);
+        c.font = '800 ' + size + 'px ' + fam('sans');
+        const widest = Math.max(...titleLines.map((ln) => c.measureText(ln).width));
+        if (widest > maxW) size *= maxW / widest;
+        c.font = '800 ' + size + 'px ' + fam('sans');
+        c.fillStyle = engine.P?.hex?.bone ?? '#eee9df';
+
+        const lineStep = size * 1.14;
+        const bottomTitleY = baseline;
+        for (let i = 0; i < titleLines.length; i++) {
+          const y = bottomTitleY - (titleLines.length - 1 - i) * lineStep;
+          c.fillText(titleLines[i], px, y);
+        }
+        // 4) 主标题下一条信号色短线
+        c.fillStyle = engine.P?.hex?.signal ?? '#ff4d12';
+        c.fillRect(px, bottomTitleY + 18 * tk, Math.min(260 * tk, cv.width * 0.22), Math.max(4, 5 * tk));
+      }
+
+      return { key: fr.key ?? 'native', png: cv.toDataURL('image/png'), width: cv.width, height: cv.height };
+    });
+
+    return { png: outputs[0].png, outputs, samples: r.samples };
   },
 
   /**
@@ -859,22 +904,19 @@ const api = {
   },
   stream(o) {
     let ws;
-    try {
-      ws = new WebSocket(o.ws);
-    } catch (err) {
-      status.error = `WebSocket 无法创建 (${o.ws}): ${err && err.message}`;
-      throw err;
-    }
-    ws.binaryType = 'arraybuffer';
-    const total = Math.max(0, Math.round((o.to - o.from) * o.fps));
+    const frameRange = o.frameRange;
+    const total = frameRange ? frameRange.end - frameRange.first : Math.max(0, Math.round((o.to - o.from) * o.fps));
     let i = 0;
+    const limit = Number.isSafeInteger(o.inflight) && o.inflight > 0 ? o.inflight : 4;
     let inflight = 0;
+    const headerBytes = 12;
+    const frameBytes = headerBytes + ((engine.gl.pw * engine.gl.ph * 3) >> 1);
     perfBreakdown = o.breakdown ? [] : null;
-    streamState.started++;
+    const streamId = ++streamState.started;
     streamState.url = o.ws;
     streamState.total = total;
     streamState.sent = 0;
-    streamState.readyState = ws.readyState;
+    streamState.readyState = WebSocket.CONNECTING;
     streamState.lastError = '';
 
     /**
@@ -901,7 +943,7 @@ const api = {
     };
 
     /**
-     * 出片路径的「非有限值」扫描（`docs/BACKLOG.md` 1-4）。
+     * 出片路径的「非有限值」扫描（`docs/status/BACKLOG.md` 1-4）。
      *
      * 为什么扫描点必须在**页面里**：CLI 收到的是 NV12（GPU 上已经转成 8bit 的 YUV），
      * 帧数据里**已经没有浮点信息** —— `Math.round(NaN * 255)` → 0、`Inf` → 255，
@@ -909,7 +951,7 @@ const api = {
      *
      * `o.scanNf` = 每多少帧扫一次（0 / 未给 = 不扫）。扫描由 `engine.render` 顺带做
      * （`opts.scanNf`，见 `Engine._scanFrameNonFinite`）：**不额外渲一帧**，
-     * 只多一次整屏浮点回读 + 一次 JS 扫描。频率与实测代价见 `scripts/anim.mjs` 的 `--scan-nf`。
+     * GPU 逐像素预检，有异常再读回整张浮点图精确统计。
      */
     const scanNf = Math.max(0, Math.floor(Number(o.scanNf) || 0));
 
@@ -929,8 +971,7 @@ const api = {
     };
 
     const step = () => {
-      if (i >= total) { ws.send(JSON.stringify({ done: i })); return; }
-      const t = o.from + i / o.fps;
+      const t = frameRange ? frameRange.origin + (frameRange.first + i) / o.fps : o.from + i / o.fps;
       // 每 scanNf 帧扫一次这一帧的浮点 RT（NaN / ±Inf）。第 0 帧必扫 —— 一开场就错的场景
       // 不该等到第 30 帧才报出来。扫描由 render 顺带做，不额外渲一帧。
       const doScan = scanNf > 0 && i % scanNf === 0;
@@ -945,44 +986,60 @@ const api = {
         scanNf: doScan,
       });
       const t1 = bd ? performance.now() : 0;
-      const px = engine.readNV12();
+      // 读回直接落在帧头之后，避免每帧再复制一份 NV12。只在取得在途名额后分配。
+      const packet = new Uint8Array(frameBytes);
+      const header = new DataView(packet.buffer, 0, headerBytes);
+      engine.readNV12(packet.subarray(headerBytes));
       if (bd) bd.push({ render: t1 - t0, readback: performance.now() - t1, samples: r.samples });
-      // 帧头 12 字节 = 子帧数 + 这一帧的 post.shake（逻辑像素，y 向下），其后是 **NV12** 像素
+      // 帧头 12 字节 = 子帧数 + 这一帧的 post.shake（物理像素，y 向下），其后是 **NV12** 像素
       // （Y 平面 w×h + 交错 UV 平面 w/2×h/2 = 每帧 3.11MB，比 RGBA 少 62%）。
       // 载荷格式由 `scripts/anim.mjs` 的 ffmpeg 参数（`-pix_fmt nv12`）对接，两边必须一起改。
       // shake 搭车回去是**故意的**：CLI 收尾时能顺手统计「这一整片是不是逐帧白噪声」
-      // 并当场提醒 —— 不用等成片出来、更不用拿成片做互相关（docs/history/IMPROVEMENTS-1-3.md 建议 F）。
+      // 并当场提醒 —— 不用等成片出来、更不用拿成片做互相关（docs/archives/history/IMPROVEMENTS-1-3.md 建议 F）。
       // ⚠ 改帧头长度要同时改 scripts/anim.mjs 里读它的地方（搜 `FRAME_HEADER`）。
       const sh = engine.lastPost?.shake;
-      const out = new Uint8Array(12 + px.length);
-      const dv = new DataView(out.buffer);
-      dv.setFloat32(0, r.samples, true);
-      dv.setFloat32(4, Array.isArray(sh) ? (Number(sh[0]) || 0) : 0, true);
-      dv.setFloat32(8, Array.isArray(sh) ? (Number(sh[1]) || 0) : 0, true);
-      out.set(px, 12);
-      ws.send(out);
+      header.setFloat32(0, r.samples, true);
+      header.setFloat32(4, Array.isArray(sh) ? (Number(sh[0]) || 0) : 0, true);
+      header.setFloat32(8, Array.isArray(sh) ? (Number(sh[1]) || 0) : 0, true);
+      ws.sendFrame(packet);
       i++;
       streamState.sent = i;
-      streamState.readyState = ws.readyState;
       reportRenderErrors();
       // 非有限值只在这一帧扫过时才可能非空（`engine.lastNonFinite` 每帧开头会清零）
       if (doScan) reportNonFinite(engine.lastNonFinite);
       if (i % 30 === 0) setMsg(`渲染中 ${i}/${total} 帧 · ${r.samples} 子帧 · ${((100 * i) / total).toFixed(0)}%`);
-      if (inflight < (o.inflight ?? 4)) { inflight++; step(); }
     };
 
-    ws.onopen = () => { streamState.readyState = ws.readyState; status.message = '推流中…'; step(); };
-    ws.onmessage = () => { inflight--; if (i < total) step(); };
-    ws.onerror = (e) => {
-      streamState.lastError = 'onerror';
-      status.error = `WebSocket 连接失败：${o.ws}（端口不通？）`;
-      console.error('stream ws error', e);
+    // 每一帧都占一个名额。以前只给递归调用计数，收到一次 ack 会多发一帧。
+    const pump = () => {
+      while (i < total && inflight < limit) { step(); inflight++; }
+      if (i === total) ws.send(JSON.stringify({ done: i }));
     };
-    ws.onclose = (e) => {
-      streamState.readyState = ws.readyState;
-      streamState.lastError = `onclose code=${e.code} reason=${e.reason}`;
-      if (i < total) console.error(`stream ws 提前关闭 code=${e.code} reason=${e.reason}`);
-    };
+    try {
+      ws = openFrameStream(o.ws, o.worker, {
+        onopen() { streamState.readyState = WebSocket.OPEN; status.message = '推流中…'; pump(); },
+        onmessage({ data }) {
+          if (data !== 'ack' || !inflight) return;
+          inflight--;
+          if (i < total) pump();
+        },
+        onerror(e) {
+          if (streamState.started !== streamId) return;
+          streamState.lastError = 'onerror';
+          status.error = `WebSocket 连接失败：${o.ws}（端口不通？）`;
+          console.error('stream ws error', e);
+        },
+        onclose(e) {
+          if (streamState.started !== streamId) return;
+          streamState.readyState = WebSocket.CLOSED;
+          streamState.lastError = `onclose code=${e.code} reason=${e.reason}`;
+          if (i < total) console.error(`stream ws 提前关闭 code=${e.code} reason=${e.reason}`);
+        },
+      });
+    } catch (err) {
+      status.error = `WebSocket 无法创建 (${o.ws}): ${err && err.message}`;
+      throw err;
+    }
     return { total, ws: o.ws };
   },
 
@@ -990,7 +1047,7 @@ const api = {
    * 渲染一帧并算一个**确定性指纹**（像素的 64 位哈希）。
    *
    * 用途：改引擎或重构场景之后，证明「画面逐像素没变」。这比人眼看图可靠得多，
-   * 也是 A 档镜头库那条验收（「模板化之后 still 与改造前逐像素一致」，`docs/history/STATUS-rounds-7-10.md` §14）的机械判据。
+   * 也是 A 档镜头库那条验收（「模板化之后 still 与改造前逐像素一致」，`docs/archives/history/STATUS-rounds-7-10.md` §14）的机械判据。
    *
    * ⚠ 只对 `samples: 1` 有意义：多子帧本身是确定的，但子帧数会随自适应误差浮动，
    *   指纹也就跟着浮动。要比指纹就固定 `--samples 1`。
@@ -1369,7 +1426,7 @@ const api = {
   },
 
   /**
-   * **版面守门**（docs/LAYOUT.md）：**当前这一帧**画了几块字、哪块在主体区里。
+   * **版面守门**（docs/spec/LAYOUT.md）：**当前这一帧**画了几块字、哪块在主体区里。
    *
    * 为什么必须在这里做、而不是静态扫描源码：**"同一帧里画了几块"是运行期事实**。
    * 钠那一期的问题（观众：「有些动画元素相互遮挡害得我搞不清楚到底要看哪个主体」）

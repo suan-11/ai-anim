@@ -2,7 +2,7 @@
 /**
  * Remotion 迁移 · 阶段 1：把 example-config-only 的时间线换算成**整数帧、左闭右开**。
  *
- * 约定（docs/HANDOVER-remotion.md 阶段 2 的口径提前在这里钉死）：
+ * 约定（docs/status/HANDOVER-remotion.md 阶段 2 的口径提前在这里钉死）：
  *   · 段边界 = round(绝对秒 × fps)，时长 = endFrame - startFrame。
  *   · 60 fps 下共 834 帧，边界为 0、210、474、684、834，最后一个值是排他终点。
  *   · renderMedia 的 frameRange 是**包含结束帧**的，导出时转 [start, end - 1]。

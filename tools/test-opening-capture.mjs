@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Adapter integration with real temporary files. --media also checks actual ffmpeg/ffprobe output. */
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -18,6 +18,7 @@ const options = { outDir: root, originalTimeline: timeline, selectedTimeline: ti
   events: [{ kind: 'impact', time: .5 }, { kind: 'payoff', time: 4.5 }], renderFrame: async () => { throw new Error('unexpected render'); } };
 const evidenceFile = path.join(root, 'opening', 'evidence.json');
 const reviewFile = path.join(root, 'opening', 'review.json');
+const hasTemp = () => readdirSync(path.join(root, 'opening')).some(f => f.startsWith('.clip-frames'));
 const context = { renderer: 'legacy', variant: '', style: '', source: options.source };
 const previous = () => { prepareOpeningEvidence(root, context); writeFileSync(evidenceFile, 'old evidence'); writeFileSync(reviewFile, 'old review'); };
 try {
@@ -42,6 +43,13 @@ try {
   previous();
   await assert.rejects(captureOpening(options), /unexpected render/);
   assert.equal(existsSync(evidenceFile), false);
+  await assert.rejects(captureOpening({ ...options, renderSequence: async ({ fromFrame, count, outputForFrame }) => {
+    assert.equal(fromFrame, 0);
+    assert.equal(count, 36);
+    writeFileSync(outputForFrame(0), 'partial');
+    throw new Error('sequence stopped');
+  } }), /sequence stopped/);
+  assert(!hasTemp() && !existsSync(evidenceFile) && !existsSync(reviewFile));
   const fractional = [{ id: 'hook', start: 0, end: 3 }, { id: 'mechanism', start: 3, end: 5.2 }];
   await assert.rejects(captureOpening({ ...options, originalTimeline: fractional, selectedTimeline: fractional,
     duration: 5.2, events: [{ kind: 'payoff', time: 5.1 }] }), /unexpected render/,
@@ -87,6 +95,7 @@ try {
     assert.equal(result.manifest.clip.audio, true);
     const plan = planPayoffEvidence({ duration: 6, fps: 12, events: options.events });
     assert.equal(result.manifest.payoff.clip.frames, plan.frameCount);
+    assert.equal(captured.length, 36 + plan.frameCount, '定点图直接取自连续帧，每个片段只渲染一遍');
     assert(captured.includes(plan.fromFrame) && captured.includes(plan.fromFrame + plan.frameCount - 1));
     assert.equal(evaluateOpeningReview(JSON.parse(readFileSync(reviewFile, 'utf8')), result.manifest).status, 'pending');
     for (const artifact of [...result.manifest.frames, result.manifest.clip, ...result.manifest.payoff.frames, result.manifest.payoff.clip]) assert.equal(fileHash(path.join(root, 'opening', artifact.file)), artifact.hash);
@@ -101,15 +110,25 @@ try {
       assert.equal(video.width, 8); assert.equal(video.height, 4); assert.equal(video.r_frame_rate, '12/1');
       assert(streams.some(s => s.codec_type === 'audio'));
     }
-    const silent = await captureOpening({ ...options, audio: path.join(root, 'must-not-open.wav'), noaudio: true, renderFrame });
+    const ranges = [];
+    const silent = await captureOpening({ ...options, audio: path.join(root, 'must-not-open.wav'), noaudio: true,
+      renderer: 'remotion', async renderSequence({ fromFrame, count, outputForFrame }) {
+        ranges.push([fromFrame, count]);
+        for (let f = fromFrame + count - 1; f >= fromFrame; f--) writeFileSync(outputForFrame(f), png(f));
+      },
+    });
+    assert.deepEqual(ranges, [[0, 36], [plan.fromFrame, plan.frameCount]]);
+    for (const still of [...silent.manifest.frames, ...silent.manifest.payoff.frames]) {
+      assert.deepEqual(readFileSync(path.join(root, 'opening', still.file)), png(still.frame));
+    }
     assert.equal(silent.manifest.noaudio, true); assert.equal(silent.manifest.clip.audio, false);
     assert(!probe(path.join(root, 'opening', 'opening.mp4')).some(s => s.codec_type === 'audio'));
-    assert(!existsSync(path.join(root, 'opening', '.clip-frames')));
+    assert(!hasTemp());
     await assert.rejects(captureOpening({ ...options, renderFrame: async (frame, file) => {
       if (file.includes('.clip-frames')) throw new Error('clip capture failed');
       writeFileSync(file, png(frame));
     } }), /clip capture failed/);
-    assert(!existsSync(path.join(root, 'opening', '.clip-frames')));
+    assert(!hasTemp());
     assert(!existsSync(evidenceFile) && !existsSync(reviewFile));
   }
 } finally { rmSync(root, { recursive: true, force: true }); }

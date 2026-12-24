@@ -7,7 +7,7 @@ import { die, log, warn } from "../lib/cli/log.mjs";
 import { isProtectedOutFile, notesSummary, parseNotesJson } from "../lib/cli/notes.mjs";
 import { ROOT, dirStats, mb, pickTask } from "../lib/cli/paths.mjs";
 /**
- * 清理 `out/<任务>/` 下的中间产物（`docs/history/IMPROVEMENTS-1-3.md` P2-5）。
+ * 清理 `out/<任务>/` 下的中间产物（`docs/archives/history/IMPROVEMENTS-1-3.md` P2-5）。
  *
  * 背景：做 beast 那轮 `out/beast/` 峰值 ≈ 3.8 GB（分块）+ 650 MB 成片 + 284 MB 分发版
  * + 86 MB stills + 我手工产生的 `*.yuv`（每个 400 MB），**没有任何清理提示**。

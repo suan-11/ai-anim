@@ -7,7 +7,7 @@
  * 为什么需要它：改造前 readNV12() 把 Y 平面（w×h 单字节）按 RGBA 回读（8.29MB）、UV 也按
  * RGBA 回读（2.07MB），再在 CPU 上抽成 1 字节/像素。若把两个平面建成 R8 / RG8 目标、
  * 按 RED/RG 回读，总回读降到 3.11MB 且紧凑化循环整个消失
- * （docs/BACKLOG.md 1-7 ⓐ / docs/PERF.md §5.6 第 5 条）。
+ * （docs/status/BACKLOG.md 1-7 ⓐ / docs/reference/PERF.md §5.6 第 5 条）。
  *
  * GLES3 表 3.2 允许 R8/RG8 纹理，但 ANGLE（Chrome 的 GL 翻译层）对 readPixels(RED/RG)
  * 的实现是否完整没有文档保证。失败形态可能是：framebuffer incomplete /
@@ -19,7 +19,7 @@
  * 与非 4 对齐宽度（13，会暴露 PACK_ALIGNMENT 的行填充），两种宽度都要过。
  *
  * 结局（退出码）：
- *   0 = R8 + RG8 都过 → 直接换（docs/history/HANDOFF-R8RG8.md §2.1/§2.2）
+ *   0 = R8 + RG8 都过 → 直接换（docs/archives/history/HANDOFF-R8RG8.md §2.1/§2.2）
  *   2 = 只有 R8 过     → 只换 Y 平面（占回读量的大头）
  *   1 = 都不过         → readNV12 保留 RGBA + 紧凑化，并在门口加能力检测
  *

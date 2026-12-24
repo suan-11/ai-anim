@@ -13,7 +13,19 @@ assert.deepEqual(segmentCheckTimes({ start: 10, end: 12 }, options), [10.3, 11, 
 assert(first.every(t => t >= 0 && t < 10));
 assert.equal(new Set(first).size, first.length);
 const source = readFileSync(new URL('../scripts/cmd/check.mjs', import.meta.url), 'utf8');
-assert.equal(source.split('segmentCheckTimes(').length - 1, 2, 'both actual legacy and Remotion sample loops must use the same planner');
+const theaterStart = source.indexOf('if (isTheaterCheck) {');
+const legacyStart = source.indexOf('await openSession({ task, only:', theaterStart);
+const referenceStart = source.indexOf('remScale = info.scale || 1;', legacyStart);
+const remotionStart = source.indexOf('const remSession = await openRemotionSession(', referenceStart);
+assert(theaterStart >= 0 && legacyStart > theaterStart && referenceStart > legacyStart && remotionStart > referenceStart,
+  'check must include the Theater, legacy and Remotion reference paths');
+for (const [label, start, end] of [
+  ['Theater', theaterStart, legacyStart],
+  ['legacy', legacyStart, referenceStart],
+  ['Remotion reference', referenceStart, remotionStart],
+]) {
+  assert.match(source.slice(start, end), /\bsegmentCheckTimes\s*\(/, label + ' must use the shared sample planner');
+}
 // Execute the real check-to-gate call: native Remotion provides frame boundaries only.
 const gateStart = source.indexOf('    const openingGate = await checkOpeningGate(task,');
 assert(gateStart >= 0);
@@ -29,4 +41,4 @@ assert.deepEqual(nativeOptions.timeline.map(({ start, end }) => ({ start, end })
 assert(openingTimelineWindow(nativeOptions.timeline).complete, 'native frame-only opening must not be reported as a timeline gap');
 const secondsOptions = await runGate([{ ...nativeSegments[0], startSec: 0, endSec: 4.01 }]);
 assert.equal(secondsOptions.timeline[0].end, 4.01, 'explicit seconds keep their original meaning');
-console.log('PASS check samples: both renderer call sites include fixed first-second anchors and event frames; quick stays smoke only');
+console.log('PASS check samples: Theater, legacy and Remotion use the shared planner; quick stays smoke only');

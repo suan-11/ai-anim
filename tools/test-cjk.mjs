@@ -121,5 +121,25 @@ section('确定性：同样输入两次结果一致');
   ok(JSON.stringify(a) === JSON.stringify(b), '逐行相同');
 }
 
+section('数值与单位绑定');
+{
+  const { rows } = breakCaption('这次用的显存有 51 GB，再看内存。', { maxChars: 9 });
+  ok(rows.length === 2 && rows.every((row) => !row.startsWith('GB'))
+    && rows.join(' ').includes('51 GB'), `显存标签不拆（${rows.join(' / ')}）`);
+  for (const value of ['90.5 tok/s', '12.9 / 16.4 GB', '五十一 G', '−12.9 ℃', '¥-0.5 kHz']) {
+    ok(tokenize(`读数${value}为准`).includes(value), `${value} 是一个单元`);
+  }
+  for (const value of ['51 GB/s', '1,024 MiB', '3.5 GHz', '60 fps', '1 Gbps']) {
+    ok(tokenize(`读数${value}了`).includes(value), `${value} 不在单位中间断行`);
+  }
+  for (const text of ['12.9 / 16.4 GB。', '内存 12.9 / 16.4 GB。', '内存 12.9 / 16.4 GB，够用。', '这里是 51 GB，够了。']) {
+    const r = breakCaption(text, { maxChars: 8 });
+    ok(r.rows.every(row => !CJK_RULES.NO_START.has(row[0])) && r.rows.join('').replaceAll(' ', '') === text.replaceAll(' ', ''),
+      `标点不单独起行，数值和文字完整（${r.rows.join(' / ')}）`);
+  }
+  ok(tokenize('51 GPU').includes('GPU') && !tokenize('51 GPU').includes('51 G'), '普通英文单词仍可起行');
+  ok(tokenize('24ms-long').includes('24ms-long'), '带数字的拉丁词保持完整');
+}
+
 console.log(`\n${fail ? `✗ ${fail} 项失败` : `✓ ${pass} 项全部通过`}（共 ${pass + fail} 项）`);
 process.exit(fail ? 1 : 0);

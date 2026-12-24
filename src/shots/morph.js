@@ -212,7 +212,7 @@ morphShot.meta = {
     + '三个相位：p0 0.30→1.90s 柱子长高 / p1 1.60→3.00s 收成折线 / p2 2.60→4.00s 铺面积。'
     + '段长不足约 4 秒会停在半路（那也算"没演完"，不是 bug）。'
     + '数据点的 x 三个相位共用，形变时位置不跳 —— 这是它与 `chart` 的分工：`chart` 只比高低，`morph` 讲"换一种呈现"。'
-    + '⚠ 画面上的数要有出处（docs/FACTS-TEMPLATE.md ★）；默认值只是示意读数。',
+    + '⚠ 画面上的数要有出处（docs/workflow/FACTS-TEMPLATE.md ★）；默认值只是示意读数。',
   use: '讲"同一件事换一种呈现" —— 柱看高低、线看趋势、面积看累积',
   energy: '中',
   avoid: '只需要比高低时（chart 更省）；数值需要精确读数时（counter）',
@@ -226,7 +226,7 @@ morphShot.meta = {
 };
 
 /**
- * 声明式 spec（docs/ENGINE.md §14.9）。
+ * 声明式 spec（docs/spec/ENGINE.md §14.9）。
  *
  * requires: [] —— 只读 f.lt / P / 参数与自带背景 Pass。
  * outputs.visual = 'full-frame' —— setup() 里的整帧背景 Pass。

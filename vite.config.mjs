@@ -42,7 +42,7 @@ export default defineConfig({
     watch: {
       // 新建的任务目录也要被监听到（否则 import.meta.glob 看不到新任务，要重启 dev）
       //
-      // ⚠ 这里放宽过一次（`docs/IMPROVEMENTS-2.md` P2-2）：原来只有 `**/out/**`，
+      // ⚠ 这里放宽过一次（`docs/archives/history/IMPROVEMENTS-1-3.md` P2-2）：原来只有 `**/out/**`，
       //   于是**长渲染期间连往 docs/ 写一个 markdown 都不敢** —— HMR 一重载页面，
       //   WebSocket 就断流，推帧提前结束，而 CLI 还报 ✓（历史上把 2880 帧截成 152 帧）。
       //   现在把**确定不在模块图里**的东西全部排除：文档、音频素材、分析数据、
@@ -54,7 +54,7 @@ export default defineConfig({
       //
       //   ⚠⚠ 但**别**把上面这段读成"渲染期间可以往 docs/ 写 markdown" ——
       //   编辑器的原子写会留下 `.xxx.tmpdir/*.tmp`（**不以 `.md` 结尾**），这里挡不住，
-      //   撞 `EBUSY` 会让 Vite 进程直接崩（`docs/STATUS.md` §14.5 第三次复现）。
+      //   撞 `EBUSY` 会让 Vite 进程直接崩（`docs/status/STATUS.md` §14.5 第三次复现）。
       //   准确规则：**只要有一场渲染在跑，就一个文件都别写**；只有 `**/out/**`
       //   被实测证明挡得住，所以并发子代理的产出先落 `out/_staging/`（见 `AGENTS.md` §7）。
       ignored: [

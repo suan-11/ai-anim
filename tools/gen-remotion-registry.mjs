@@ -10,7 +10,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../scripts/lib/cli/paths.mjs';
-import { BRIDGES_REL, REGISTRY_REL, readRegistry, registerTask, syncBridges, unregisterTask } from '../scripts/lib/remotion-registry.mjs';
+import { BRIDGES_REL, REGISTRY_REL, THEATERS_REL, readRegistry, registerTask, syncBridges, unregisterTask } from '../scripts/lib/remotion-registry.mjs';
 
 const args = process.argv.slice(2);
 const optVal = (flag) => {
@@ -25,14 +25,17 @@ try {
   const addTask = optVal('--add');
   const removeTask = optVal('--remove');
   const checkOnly = args.includes('--check');
+  const forceTheater = args.includes('--theater');
 
   if (addTask && removeTask) throw new Error('--add 与 --remove 不能同时指定');
 
   if (addTask) {
     const cfg = path.join(ROOT, 'tasks', addTask, 'task.config.mjs');
     if (!existsSync(cfg)) throw new Error(`找不到 ${path.relative(ROOT, cfg)}`);
-    const res = await registerTask(addTask, {}, ROOT);
-    console.log(`✓ 已登记 ${addTask} → ${res.entry.composition}（同步 ${BRIDGES_REL}）`);
+    const opts = forceTheater ? { kind: 'theater', eval: 'theater', samples: 1 } : {};
+    const res = await registerTask(addTask, opts, ROOT);
+    const targetRel = res.entry.kind === 'theater' ? THEATERS_REL : BRIDGES_REL;
+    console.log(`✓ 已登记 ${addTask} → ${res.entry.composition}（同步 ${targetRel}）`);
   } else if (removeTask) {
     const res = await unregisterTask(removeTask, ROOT);
     console.log(res.existed

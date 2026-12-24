@@ -13,8 +13,9 @@
 
 - 工作目录 `D:/ai-anim`，**所有命令都在这里跑**。
 - 渲染要靠 Chrome + ffmpeg（都已在 PATH）。渲染时**别并行开第二个渲染**（抢 GPU，两边都慢）。
-- 旁白走 RVC 音色 `dsvoice_e10`（`.venv-rvc` + `assets/rvc` 已装好）。`narration.mjs` 里必须写：
-  `export const TTS = 'node tools/tts-dsvoice.mjs'` 和 `export const VOICE = 'zh-CN-XiaoxiaoNeural'`（这是底嗓子，最终音色是模型）。
+- 旁白走本机选装的 RVC 音色 `dsvoice_e10`。驱动、`.venv-rvc` 与 `assets/rvc` **不随仓库分发**；缺少时先按本机选装层的 `tools/rvc/README.md` 准备，
+  再将完整驱动命令（含 `--model dsvoice_e10`）设到当前 shell 的 `ANIM_TTS`。`narration.mjs` 里写 `export const VOICE = 'zh-CN-XiaoxiaoNeural'`
+  （这是底嗓子，最终音色是模型），**不硬编码 `TTS`**，否则会覆盖 `ANIM_TTS`；接入协议与优先级见 `docs/spec/NARRATION.md` §4 B 档。
 - **先 `say` 再渲染**。第一次 `say` 会自起 RVC 服务（加载模型十几秒）；渲染期间再起服务会和 Chrome 抢 GPU。
 - 素材包在 `D:/Download/待制作选题/*.zip`，**解压到 `tasks/<task>/assets/`**，不要解到别处。
 - ⚠ **渲染前必须把 TEMP/TMP 指到工作区**，否则 Remotion 的 ffmpeg 写不进 `%TEMP%`，报
@@ -46,7 +47,8 @@ mkdir -p tasks/<task>/assets && cd tasks/<task>/assets && unzip -oq "D:/Download
 node scripts/anim.mjs brief <task>          # 必须全绿再往下
 
 # ③ 旁白：写 narration.mjs（SCENES[].id 必须与 brief 的段 id 一一对应）
-node scripts/anim.mjs say <task>            # 出 audio/timing.json + 旁白 mp3；有「叠句」警告就挪 cue
+: "${ANIM_TTS:?先配置本机 RVC 驱动命令}"
+node scripts/anim.mjs say <task> --tts "$ANIM_TTS" # 显式覆盖旧任务的 TTS；出 audio/timing.json + 旁白 mp3，有「叠句」警告就挪 cue
 
 # ④ 场景：scenes/<段>.js；共用几何放 scenes/_<名字>.js
 node scripts/anim.mjs still <task> -t 2,8,14   # 出 PNG，**用 Read 打开看**，看图再改

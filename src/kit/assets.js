@@ -2,7 +2,7 @@
 /**
  * `src/kit/assets.js` —— **共享素材加载器**（`assets/manifest.json` 的唯一读者）。
  *
- * 三条原则（与引擎的确定性契约一致，见 docs/ASSETS.md 层 2）：
+ * 三条原则（与引擎的确定性契约一致，见 docs/guides/ASSETS.md 层 2）：
  *   1. **只能在 `setup()` 里加载**（可以 `async setup`）：`render(t)` 是纯函数，里面不许有 IO；
  *   2. **失败画占位，不许崩**：缺图 / 缺字段 → 返回 `null` 并 push 一条警告，场景照常出片；
  *   3. **同 id 只加载一次**（进程内缓存），**不发网络请求** —— 素材必须已经在仓库里。
@@ -19,7 +19,7 @@ let MANIFEST = null;
 /** 纹理缓存：id → { tex, w, h } | null */
 const CACHE = new Map();
 
-/** 必填字段：缺一个就加载失败（不是警告），见 docs/ASSETS.md */
+/** 必填字段：缺一个就加载失败（不是警告），见 docs/guides/ASSETS.md */
 export const REQUIRED_FIELDS = ['id', 'path', 'kind', 'license', 'source'];
 
 /** 读并校验 manifest（第一次调用时读，之后走缓存） */

@@ -14,7 +14,7 @@ import { closeSession, getSession, openSession } from "../lib/cli/session.mjs";
  *   node scripts/anim.mjs carry <任务> --strict     # score < 0.5 时退出码 1
  *   node scripts/anim.mjs carry <任务> --at 12,30   # 只查给定时刻（调试用）
  *
- * 判据出处：外部项目 onetake 的 probe（`docs/REFERENCE-onetake.md` §2，【外部经验值】）——
+ * 判据出处：外部项目 onetake 的 probe（`docs/reference/REFERENCE-onetake.md` §2，【外部经验值】）——
  * 同一条片子的四个版本 carry 0.00 / 0.40 / 0.75 / 0.83 与人审结论逐版一致，
  * 而**节奏腿四版全过**：连贯是节奏看不见的维度。判据 + 盲区（跨元素合成、连续世界）：
  *   · carried  = 有东西活过边界且动了（位移 ≥2% 对角线 或 缩放 ≥10%）
@@ -50,7 +50,7 @@ async function cmdCarry() {
     }
 
     log(`连贯度审计：${bounds.length} 个边界（${bounds.filter((b) => b.overlap > 0).length} 个交叠 / ${bounds.filter((b) => !b.overlap).length} 个硬切）`);
-    log(`块匹配：每边界两侧各 1 帧 · 16×16 块 · 位移半径 3 块（判据见 docs/REFERENCE-onetake.md §2）\n`);
+    log(`块匹配：每边界两侧各 1 帧 · 16×16 块 · 位移半径 3 块（判据见 docs/reference/REFERENCE-onetake.md §2）\n`);
 
     const rows = [];
     for (const b of bounds) {

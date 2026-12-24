@@ -538,7 +538,7 @@ export function parseSizeSpec(s) {
 }
 
 /**
- * @param {{width?:number|null,height?:number|null,fps?:number,duration?:number,hasAudio?:boolean}} scan
+ * @param {{width?:number|null,height?:number|null,fps?:number,duration?:number,videoDuration?:number|null,hasAudio?:boolean}} scan
  * @param {{size?:string,fps?:string|number,duration?:string|number,audio?:string,durTol?:number,fpsTol?:number}} expects
  * @returns {{spec:string,status:'pass'|'fail'|'not-checked',expected:string|null,actual:string,text:string}[]}
  */
@@ -547,7 +547,8 @@ export function assessExpectations(scan, expects = {}) {
   const fpsTol = expects.fpsTol ?? 0.5;
   const sizeStr = `${scan.width ?? '?'}×${scan.height ?? '?'}`;
   const fpsStr = scan.fps ? scan.fps.toFixed(2) : '?';
-  const durStr = Number.isFinite(scan.duration) ? scan.duration.toFixed(3) + 's' : '?';
+  const duration = scan.videoDuration === undefined ? scan.duration : scan.videoDuration;
+  const durStr = Number.isFinite(duration) ? duration.toFixed(3) + 's' : '?';
   const audStr = scan.hasAudio ? '有音轨' : '无音轨';
   const results = [];
   const push = (spec, status, expected, actual, text) => results.push({ spec, status, expected, actual, text });
@@ -575,8 +576,8 @@ export function assessExpectations(scan, expects = {}) {
     const want = Number(expects.duration);
     if (!Number.isFinite(want) || want <= 0) push('duration', 'fail', String(expects.duration), durStr, `--expect-duration 要一个正秒数（收到 ${expects.duration}）`);
     else {
-      const ok = Number.isFinite(scan.duration) && Math.abs(scan.duration - want) <= durTol;
-      push('duration', ok ? 'pass' : 'fail', `${want}s`, durStr, ok ? `时长 ${want}s ✓（±${durTol}s）` : `时长要 ${want}s（±${durTol}s），实际 ${durStr}`);
+      const ok = Number.isFinite(duration) && Math.abs(duration - want) <= durTol;
+      push('duration', ok ? 'pass' : 'fail', `${want}s`, durStr, ok ? `时长 ${want}s ✓（±${durTol}s）` : `时长要 ${want}s（±${durTol}s），实际 ${durStr === '?' ? '未取得视频流时长' : durStr}`);
     }
   } else push('duration', 'not-checked', null, durStr, `时长 NOT CHECKED（没传 --expect-duration；读数 ${durStr}）`);
 
@@ -599,13 +600,23 @@ export function assessExpectations(scan, expects = {}) {
 export const MEDIA_SCAN_FILTER = 'blackdetect=d=0.25:pix_th=0.10,freezedetect=n=-50dB:d=1';
 export const MEDIA_SCAN_THRESHOLDS = { blackDur: 0.25, freezeDur: 1 };
 
+function streamDuration(stream) {
+  const seconds = Number(stream?.duration);
+  if (seconds > 0 && Number.isFinite(seconds)) return seconds;
+  const [num, den] = String(stream?.time_base ?? '').split('/').map(Number);
+  const ticks = Number(stream?.duration_ts) * num / den;
+  if (ticks > 0 && Number.isFinite(ticks)) return ticks;
+  const tag = String(stream?.tags?.DURATION ?? '').match(/^(\d+):(\d{2}):(\d{2}(?:\.\d+)?)$/);
+  return tag ? Number(tag[1]) * 3600 + Number(tag[2]) * 60 + Number(tag[3]) : null;
+}
+
 /**
  * 用 ffprobe 量一个**媒体文件**的基本盘（时长 / 帧率 / 尺寸 / 有哪几条流）。
  * 与 `probeDuration` 的分工：那个只量音频时长，这个要喂给整片扫描。
  *
  * @param {string} file
  * @returns {{ file: string, duration: number, fps: number, width: number|null, height: number|null,
- *             hasVideo: boolean, hasAudio: boolean, streams: any[], format: any }}
+ *             videoDuration?: number|null, videoFrames?: number|null, audioOverhang?: number|null, hasVideo: boolean, hasAudio: boolean, streams: any[], format: any }}
  */
 export function probeMediaInfo(file) {
   if (!existsSync(file)) throw new Error(`文件不存在：${file}`);
@@ -617,10 +628,19 @@ export function probeMediaInfo(file) {
   const v = streams.find((s) => s.codec_type === 'video');
   const a = streams.find((s) => s.codec_type === 'audio');
   const [num, den] = String(v?.avg_frame_rate || v?.r_frame_rate || '0/1').split('/').map(Number);
-  const durations = [j.format?.duration, ...streams.map((s) => s.duration)].map(Number).filter(Number.isFinite);
+  const durations = [j.format?.duration, ...streams.map(streamDuration)].map(Number).filter(Number.isFinite);
+  const duration = Math.max(0, ...durations);
+  const videoDuration = streamDuration(v) ?? (v && streams.length === 1 && duration > 0 ? duration : null);
+  const videoFrames = Number(v?.nb_frames);
+  const audioDuration = streamDuration(a);
+  const videoStart = Number(v?.start_time) || 0;
+  const audioStart = Number(a?.start_time) || 0;
+  const audioOverhang = videoDuration !== null && audioDuration !== null
+    ? audioStart + audioDuration - videoStart - videoDuration : null;
   return {
     file,
-    duration: Math.max(0, ...durations),
+    duration,
+    ...(v ? { videoDuration, audioOverhang, videoFrames: Number.isSafeInteger(videoFrames) && videoFrames > 0 ? videoFrames : null } : {}),
     fps: den ? num / den : 0,
     width: v?.width ?? null,
     height: v?.height ?? null,
@@ -677,7 +697,7 @@ export function parseDetectIntervals(stderr, kind) {
  * @param {string} file
  * @param {{ decode?: boolean, timeoutMs?: number }} [opts] `decode:false` 跳过解码那一条（大文件赶时间）
  * @returns {{ file: string, duration: number, fps: number, width: number|null, height: number|null,
- *             hasVideo: boolean, hasAudio: boolean,
+ *             videoDuration?: number|null, videoFrames?: number|null, audioOverhang?: number|null, hasVideo: boolean, hasAudio: boolean,
  *             decode: { ok: boolean, error: string|null },
  *             black: { start: number, end: number|null, duration: number|null }[],
  *             freeze: { start: number, end: number|null, duration: number|null }[],
@@ -710,8 +730,9 @@ export function scanMediaFile(file, opts = {}) {
     // ⚠ ffmpeg 在**文件结束时**经常会漏打 `freeze_end` / `black_end`（片尾一直在黑/静，
     //   没有"下一帧"来关门）。解析器保留 end=null 的诚实形状，扫描器在这里用实测总时长收口 ——
     //   不收口的话"整片后半段全黑/全静"这种最严重的情况反而算不出时长。
-    const close = (list) => list.map((x) => (x.end === null && info.duration
-      ? { start: x.start, end: info.duration, duration: Math.max(0, info.duration - x.start) }
+    const end = info.videoDuration;
+    const close = (list) => list.map((x) => (x.end === null && Number.isFinite(end)
+      ? { start: x.start, end, duration: Math.max(0, end - x.start) }
       : x));
     black = close(parseDetectIntervals(r.stderr, 'black'));
     freeze = close(parseDetectIntervals(r.stderr, 'freeze'));
@@ -734,6 +755,7 @@ export function scanMediaFile(file, opts = {}) {
   return {
     file, duration: info.duration, fps: info.fps, width: info.width, height: info.height,
     hasVideo: info.hasVideo, hasAudio: info.hasAudio,
+    ...(info.hasVideo ? { videoDuration: info.videoDuration, videoFrames: info.videoFrames, audioOverhang: info.audioOverhang } : {}),
     decode, black, freeze, audio,
   };
 }
@@ -769,7 +791,7 @@ export function classifyMediaScan(scan, opts = {}) {
   const head = opts.head ?? 0.5;
   const tail = opts.tail ?? 1.2;
   const maxFreeze = opts.maxFreeze ?? 3.0;
-  const duration = Number(scan?.duration) || 0;
+  const duration = Number(scan?.videoDuration === undefined ? scan?.duration : scan.videoDuration) || 0;
   /** @type {{ kind: string, tier: 'error'|'warn'|'info', at: number|null, text: string }[]} */
   const items = [];
 
@@ -804,6 +826,10 @@ export function classifyMediaScan(scan, opts = {}) {
       text: `第 ${s2(f.start)}s 起静帧 ${s2(f.duration)}s（到 ${s2(f.end)}s）`
         + (tier === 'warn' ? ` —— 超过 ${maxFreeze}s，先确认不是忘了推进` : ' —— hold 段正常'),
     });
+  }
+
+  if (scan?.audioOverhang > 0.5) {
+    items.push({ kind: 'audio-tail', tier: 'warn', at: duration, text: `音轨比画面晚结束 ${s2(scan.audioOverhang)}s` });
   }
 
   if (scan?.audio) {

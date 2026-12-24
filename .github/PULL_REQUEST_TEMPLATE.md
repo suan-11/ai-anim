@@ -31,7 +31,7 @@
 - **引擎原语**：`src/kit/boil.js`（确定性抖动）、`src/kit/liquid.js`（域扭曲）、`src/kit/icons.js`（26 个折线图标）、`src/kit/assets.js`（共享素材加载器）；
 - **风格包 6 → 21**：`src/style/mg15.js`；并把「底色」统一成显式的 `P.bg`（原来 `gl.clear` 用 `ink`、`chart` 纸面用 `bone`，换风格会反色）；
 - **素材库四层**：程序化 / 内置图标 / 共享位图（`assets/manifest.json`）/ 任务本地；
-- **镜头卡 23 张**：`docs/shots/` 按叙事功能分 9 类，`anim shot-cards` 从模板 meta 重生成；
+- **镜头卡 23 张**：`docs/generated/shots/` 按叙事功能分 9 类，`anim shot-cards` 从模板 meta 重生成；
 - **音效抓取**：`tools/sfx-fetch.mjs`（SoundDino，含出处/许可记账、限速、每次 5 条）。
 
 ## 验证
@@ -46,10 +46,10 @@ node scripts/anim.mjs report nekohome-intro-ja       # ✓ 5/5 全绿
 
 ## 完整改动说明
 
-见 `docs/CHANGES-vs-upstream.md`（含 20 个提交一览表、按目录的增删统计、以及「没动哪些文件」）。
+见 `docs/generated/CHANGES-vs-upstream.md`（含 20 个提交一览表、按目录的增删统计、以及「没动哪些文件」）。
 
 ## 说明
 
 - 不改上游接口：`timeline.js` / `tasks.js` / 采样 / 合成路径均未修改，老任务画面逐像素不变；
 - 新参数全部默认关闭（不传就不画），因此不会影响已有片子；
-- 已知未做：`anim mix` 还没有第三条音效轨（`docs/SFX.md` 里写明了缺口与最小实现）。
+- 已知未做：`anim mix` 还没有第三条音效轨（`docs/guides/SFX.md` 里写明了缺口与最小实现）。

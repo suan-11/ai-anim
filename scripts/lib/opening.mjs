@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { engineSig, fileHash, taskSig, sigOf, STAMP_FILE } from './render-stamp.mjs';
-import { taskLocalDeps } from './task-deps.mjs';
-import { parseImports, resolveSpecifier, stripComments } from './engine-graph.mjs';
+import { dependencyReader, taskLocalDeps } from './task-deps.mjs';
+import { parseImports, stripComments } from './engine-graph.mjs';
 import { resolveAudioTracks } from './cli/audio.mjs';
 
 export const OPENING_CRITERIA = {
@@ -71,7 +71,7 @@ function filesIn(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).flatMap(e => {
     if (['node_modules', '.git', 'out', '.cache', 'dist'].includes(e.name)) return [];
-    if (e.name === STAMP_FILE) return [];
+    if (e.name === STAMP_FILE || e.name === 'STATE.md') return [];
     const p = path.join(dir, e.name);
     return e.isDirectory() ? filesIn(p) : [p];
   });
@@ -99,10 +99,10 @@ export function openingTaskIdentity(root, task) {
 }
 
 /** Trace local literal asset references without importing Vite task modules or scanning other tasks. */
-function openingDependencies(root, task) {
+function openingDependencies(root, task, localDeps, reader) {
   const repo = path.resolve(root), taskDir = path.join(repo, 'tasks', task);
   const files = new Set(filesIn(taskDir));
-  const shared = taskLocalDeps(repo, task).map(rel => path.join(repo, ...rel.split('/')));
+  const shared = localDeps.map(rel => path.join(repo, ...rel.split('/')));
   // Computed filenames in a shared helper can select its companion binary assets.
   for (const file of shared) {
     files.add(file);
@@ -114,16 +114,20 @@ function openingDependencies(root, task) {
     const file = pending.pop();
     if (seen.has(file)) continue;
     seen.add(file);
-    let code; try { code = stripComments(readFileSync(file, 'utf8')); } catch { continue; }
+    let code; try { code = stripComments(reader.read(file)); } catch { continue; }
     const literals = [...code.matchAll(/['"`]([^'"`\r\n]+)['"`]/g)].map(m => m[1]);
     for (const spec of new Set([...parseImports(code).paths, ...literals])) {
       if (!/^(?:[.][.]?\/|\/)/.test(spec) || /[$]\{/.test(spec)) continue;
       const localSpec = spec.replace(/[?#].*$/, '');
       const candidate = localSpec.startsWith('/') ? path.resolve(repo, 'public', '.' + localSpec) : path.resolve(path.dirname(file), localSpec);
       if (!within(repo, candidate)) continue;
-      const resolved = resolveSpecifier(file, localSpec) ?? candidate;
-      if (!within(repo, resolved)) continue;
-      try { if (statSync(resolved).isDirectory()) { for (const asset of filesIn(resolved)) files.add(asset); continue; } if (!statSync(resolved).isFile()) continue; } catch { files.add(resolved); continue; }
+      const resolved = reader.resolve(file, localSpec) ?? candidate;
+      if (seen.has(resolved) || !within(repo, resolved)) continue;
+      try {
+        const stat = statSync(resolved);
+        if (stat.isDirectory()) { for (const asset of filesIn(resolved)) files.add(asset); continue; }
+        if (!stat.isFile()) continue;
+      } catch { files.add(resolved); continue; }
       files.add(resolved);
       if (SOURCE.test(resolved) && !seen.has(resolved)) pending.push(resolved);
     }
@@ -134,19 +138,22 @@ function openingDependencies(root, task) {
 }
 
 /** Content-only guard can be taken before evaluating config or opening a browser. */
-export function openingContentSignature(root, task, { renderer = 'legacy' } = {}) {
-  const assets = [...openingDependencies(root, task), ...filesIn(path.join(root, 'public'))];
+export function openingContentSignature(root, task, { renderer = 'legacy', hashFile = fileHash } = {}) {
+  // 一次签名里，场景和素材共用同一份跨任务依赖。下次检查重新遍历，能发现新增的 import。
+  const reader = dependencyReader();
+  const localDeps = taskLocalDeps(root, task, reader);
+  const assets = [...openingDependencies(root, task, localDeps, reader), ...filesIn(path.join(root, 'public'))];
   const remotion = renderer === 'remotion'
     ? filesIn(path.join(root, 'packages', 'remotion')).filter(f => /[.](tsx?|jsx?|mjs|json|css)$/.test(f)) : [];
-  return hash({ task: taskSig(root, task), engine: engineSig(root), assets: sigOf(root, assets),
-    remotion: sigOf(root, remotion), runtime: sigOf(root, ['package.json', 'package-lock.json'].map(file => path.join(root, file))),
+  return hash({ task: taskSig(root, task, hashFile, localDeps), engine: engineSig(root, hashFile), assets: sigOf(root, assets, hashFile),
+    remotion: sigOf(root, remotion, hashFile), runtime: sigOf(root, ['package.json', 'package-lock.json'].map(file => path.join(root, file)), hashFile),
     pipeline: sigOf(root, ['scripts/cmd/review.mjs', 'scripts/cmd/video.mjs', 'scripts/lib/opening.mjs',
       'scripts/lib/opening-gate.mjs', 'scripts/lib/opening-evidence.mjs', 'scripts/lib/review-frame.mjs',
-      'scripts/lib/render-output.mjs', 'scripts/lib/cli/session.mjs', 'scripts/lib/cli/media.mjs', 'scripts/lib/cli/sources.mjs',
+      'scripts/lib/render-output.mjs', 'scripts/lib/cli/session.mjs', 'scripts/lib/cli/private-vite.mjs', 'scripts/lib/cli/media.mjs', 'scripts/lib/cli/sources.mjs',
       'scripts/lib/cli/audio.mjs', 'scripts/lib/cli/renderer.mjs', 'scripts/lib/cli/gates.mjs',
       ...(renderer === 'remotion' ? ['scripts/lib/cli/remotion.mjs', 'scripts/lib/cli/remotion-api.mjs'] : []),
-    ].map(file => path.join(root, file))),
-    migrationPolicy: fileHash(path.join(root, 'scripts', 'lib', 'opening-legacy-tasks.json')) });
+    ].map(file => path.join(root, file)), hashFile),
+    migrationPolicy: hashFile(path.join(root, 'scripts', 'lib', 'opening-legacy-tasks.json')) });
 }
 
 /** Bind review to task assets, shared engine, renderer and presentation options. */

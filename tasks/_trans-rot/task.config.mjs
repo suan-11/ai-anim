@@ -1,5 +1,5 @@
 // 转场看图夹具：三种「遮挡型」转场（wipe / iris / sweep）——
-// 旋转与镜碎那一族已经从转场层删掉（整帧 UV 变形做不出玻璃，见 docs/MOTION-SPIN-SHATTER.md 的复盘）。
+// 旋转与镜碎那一族已经从转场层删掉（整帧 UV 变形做不出玻璃，见 docs/reference/MOTION-SPIN-SHATTER.md 的复盘）。
 //   node scripts/anim.mjs still _trans-rot -t 2.5,5.5,8.5
 export default {
   title: '转场夹具',

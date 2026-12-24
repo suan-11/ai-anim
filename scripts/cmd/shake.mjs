@@ -7,7 +7,7 @@ import { analyzeShake, shakeSummary } from "../lib/shake.mjs";
 /* ------------------------------------------------------------------ 抖动体检 / 音频分轨 */
 
 /**
- * `anim shake <任务>` —— 把整片的 `post.shake` 拉出来量一遍（docs/history/IMPROVEMENTS-1-3.md 建议 E）。
+ * `anim shake <任务>` —— 把整片的 `post.shake` 拉出来量一遍（docs/archives/history/IMPROVEMENTS-1-3.md 建议 E）。
  *
  * 为什么需要这条命令：那次事故（用户说"最后像地震"）是**成片出来之后**才靠
  * "相邻帧互相关"反查出来的 —— 眼睛先发现、工具后确认。shake 是场景里的**设计值**，
@@ -92,7 +92,7 @@ async function cmdShake() {
       for (const n of st.notices) warn(`  ⚠ ${n}`);
       log(`\n  参考：post.shake 单位是**物理像素**（4K 下要乘 scale）、影响整帧（含文字/HUD）。`);
       log(`        平滑抖动用 shakeSmooth(f.t, amp)（src/core/cam.js），幅度 ≤2px 是呼吸、3–5px 是手持、≥5px 是冲击。`);
-      warn(`        见 docs/history/IMPROVEMENTS-1-3.md 第三轮（"像不像手持取决于频率，不取决于幅度"）。`);
+      warn(`        见 docs/archives/history/IMPROVEMENTS-1-3.md 第三轮（"像不像手持取决于频率，不取决于幅度"）。`);
       process.exitCode = 1;
     } else {
       log(`\n  ✓ 没有发现问题（抖动平滑、且没有"停住了还在晃"）`);

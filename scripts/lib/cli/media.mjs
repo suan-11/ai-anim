@@ -1,5 +1,5 @@
 // @ts-check
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { die, warn } from "./log.mjs";
@@ -18,6 +18,39 @@ function ffmpegCmd() {
   const parts = raw.match(/"[^"]+"|\S+/g)?.map((s) => s.replace(/^"|"$/g, '')) ?? ['ffmpeg'];
   return parts.length ? parts : ['ffmpeg'];
 }
+const encoderCache = new Map();
+const encoderWorks = new Map();
+function encoderProbe(name, outputSize = '640x360') {
+  // 部分 NVENC 驱动拒绝 64×64，必须用输出尺寸实编。无尺寸的评审调用用常规小画幅。
+  const size = name.endsWith('_nvenc') ? outputSize : '64x64';
+  if (!/^\d+x\d+$/.test(size)) throw new Error('编码器探测尺寸无效');
+  return {
+    key: name + ':' + size,
+    args: ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=' + size + ':d=0.1',
+      '-frames:v', '1', '-c:v', name, '-f', 'null', '-'],
+  };
+}
+const listed = (text, name) => text.split(/\r?\n/).some(line => /^\s*[VAS][.\w]{5}\s/.test(line) && line.trim().split(/\s+/, 2)[1] === name);
+
+/** 与启动并行探测。列表与实编分别只缓存成功结果，失败仍由同步路径复核并说明原因。 */
+export async function warmVideoEncoder(name) {
+  if (encoderCache.has(name)) return;
+  const [bin, ...prefix] = ffmpegCmd();
+  const run = args => new Promise((resolve, reject) => {
+    const child = execFile(bin, [...prefix, ...args], { windowsHide: true, timeout: 20000, encoding: 'utf8' },
+      (err, stdout, stderr) => err ? reject(err) : resolve(stdout + '\n' + stderr));
+    child.stdin?.end();
+  });
+  try {
+    if (!listed(await run(['-hide_banner', '-encoders']), name)) return;
+    encoderCache.set(name, true);
+    if (name.endsWith('_nvenc')) return; // 页面加载后才知道实际物理尺寸
+    const probe = encoderProbe(name);
+    await run(probe.args);
+    encoderWorks.set(probe.key, true);
+  } catch { /* 交给 pickVideoEncoder 的完整探测和兜底 */ }
+}
+
 /**
  * 这台 ffmpeg 有没有某个编码器（结果**缓存**，一次出片只跑一次探测）。
  *
@@ -29,7 +62,6 @@ function ffmpegCmd() {
  * @param {string} name 编码器名（`libx264` / `h264_mf` / `libopenh264` …）
  * @returns {boolean}
  */
-const encoderCache = new Map();
 function ffmpegHasEncoder(name) {
   if (encoderCache.has(name)) return encoderCache.get(name);
   let ok = false;
@@ -39,9 +71,28 @@ function ffmpegHasEncoder(name) {
       encoding: 'utf8', timeout: 20000, windowsHide: true,
     });
     const text = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
-    ok = new RegExp(`^\\s*[VAS][.\\w]{5}\\s+${name}\\s`, 'm').test(text);
+    ok = listed(text, name);
   } catch { ok = false; }
   encoderCache.set(name, ok);
+  return ok;
+}
+
+/**
+ * 编码器**真的能跑起来**吗 —— 列在 -encoders 里不代表这台机器能用：
+ * h264_nvenc 在没有 NVIDIA 卡的机器上照样出现在列表里，一 init 就失败、ffmpeg 打一行错退出，
+ * 表现是「只渲染了 5/N 帧」（2026-11-02 全量回归：determinism / worktree-edit 两条都挂在这）。
+ * 实际编码一帧黑画面，退出码 0 才算能跑。
+ */
+function ffmpegEncoderWorks(name, outputSize) {
+  const { key, args } = encoderProbe(name, outputSize);
+  if (encoderWorks.has(key)) return encoderWorks.get(key);
+  let ok = false;
+  try {
+    const cmd = ffmpegCmd();
+    const r = spawnSync(cmd[0], [...cmd.slice(1), ...args], { encoding: 'utf8', timeout: 20000, windowsHide: true });
+    ok = r.status === 0;
+  } catch { ok = false; }
+  encoderWorks.set(key, ok);
   return ok;
 }
 
@@ -57,47 +108,26 @@ function ffmpegHasEncoder(name) {
  * `libopenh264`（LGPL 构建常见）→ 报错（并告诉你去装 GPL 构建）。
  *
  * @param {string} requested
+ * @param {string} [outputSize] 物理像素，例如 1920x1080
  * @returns {string}
  */
-/**
- * 编码器**真的能跑起来**吗 —— 列在 -encoders 里不代表这台机器能用：
- * h264_nvenc 在没有 NVIDIA 卡的机器上照样出现在列表里，一 init 就失败、ffmpeg 打一行错退出，
- * 表现是「只渲染了 5/N 帧」（2026-11-02 全量回归：determinism / worktree-edit 两条都挂在这）。
- * 判据：真编一帧 64×64 黑，退出码 0 才算能跑。
- */
-const encoderWorks = new Map();
-function ffmpegEncoderWorks(name) {
-  if (encoderWorks.has(name)) return encoderWorks.get(name);
-  let ok = false;
-  try {
-    const cmd = ffmpegCmd();
-    const r = spawnSync(cmd[0], [
-      ...cmd.slice(1), '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=0.1',
-      '-frames:v', '1', '-c:v', name, '-f', 'null', '-',
-    ], { encoding: 'utf8', timeout: 20000, windowsHide: true });
-    ok = r.status === 0;
-  } catch { ok = false; }
-  encoderWorks.set(name, ok);
-  return ok;
-}
-
-function pickVideoEncoder(requested) {
+function pickVideoEncoder(requested, outputSize) {
   // 先看「列没列出来」，再看「真能不能编一帧」——
   // 后者才是这次全量回归里两条 smoke 的真正死因（h264_nvenc 有列表项、没显卡）
   if (ffmpegHasEncoder(requested)) {
-    if (ffmpegEncoderWorks(requested)) return requested;
+    if (ffmpegEncoderWorks(requested, outputSize)) return requested;
     warn(`⚠ ${requested} 在这台机器上**用不了**（能列出但编不动一帧，多半是没有对应的硬件/驱动），改用兜底编码器。`);
   }
   const chain = process.platform === 'win32'
     ? ['h264_mf', 'libopenh264']
     : ['libopenh264'];
-  const alt = chain.find((c) => c !== requested && ffmpegHasEncoder(c) && ffmpegEncoderWorks(c));
+  const alt = chain.find((c) => c !== requested && ffmpegHasEncoder(c) && ffmpegEncoderWorks(c, outputSize));
   if (!alt) {
     die(`这台 ffmpeg 既没有 ${requested}，也没有可用的兜底编码器（${chain.join(' / ')}）。\n`
       + `  装一个带 libx264 的 GPL 构建（例如 winget install Gyan.FFmpeg），\n`
       + `  或用 --vcodec 指定一个这台机器真有的编码器（看 ffmpeg -hide_banner -encoders）。`);
   }
-  warn(`⚠ 这台 ffmpeg 没有 ${requested}（多半是 LGPL 构建），改用 ${alt}。`);
+  warn(`⚠ 当前环境无法使用 ${requested}，改用 ${alt}。`);
   warn(`  要原配方（crf16 + tune grain）就装 GPL 构建，或用 --vcodec / ANIM_VCODEC 显式指定。`);
   return alt;
 }
@@ -284,7 +314,7 @@ function audioMuxArgs(stitched, audioFile, from, out) {
 /**
  * 时间戳守门：帧距与首帧 PTS 是否严格。
  *
- * 为什么帧数对了还要看这个（`docs/history/IMPROVEMENTS-1-3.md` P2-1）：拼接如果走了
+ * 为什么帧数对了还要看这个（`docs/archives/history/IMPROVEMENTS-1-3.md` P2-1）：拼接如果走了
  * "先转 MPEG-TS 再拼"，帧数可以是 720、`r_frame_rate` 也写 60，
  * 但 `avg_frame_rate` 变成 43200/719 ≈ 60.08、duration 11.983 —— 帧在时间轴上
  * 不是均匀铺开的（接缝处有半帧级空隙）。这种片子**帧数没错、能播、但节奏是歪的**，

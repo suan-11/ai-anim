@@ -4,7 +4,7 @@
  *
  * ## 机制（BACKLOG 1-12；只借参考的思路，代码全自己写）
  *
- * 出处 `docs/REFERENCE-world-execute.md` §4 ②：段与段交叠时不再"甩镜"，
+ * 出处 `docs/reference/REFERENCE-world-execute.md` §4 ②：段与段交叠时不再"甩镜"，
  * 而是**一台相机**做插值飞行 —— 位姿在两段各自的"home 位姿"之间混合，
  * **画面内容在交叠窗的换手窗（HANDOVER）里 mixTo 换手**。
  * 参考实现里的 `blendPoses` 三件套照借：
@@ -178,7 +178,7 @@ function lerpLog(a, b, k) {
 /**
  * **换手窗**（glide 的默认）：交叠进度 tin 走到 0.35 之前画面还是 A、0.65 之后已是 B，
  * 中间 mixTo 交叉 —— 旧内容在被相机"带走"的过程中退场，不是硬切。
- * 参考值 `HANDOVER.glide = [.35, .65]`（docs/REFERENCE-world-execute.md §4 ②）。
+ * 参考值 `HANDOVER.glide = [.35, .65]`（docs/reference/REFERENCE-world-execute.md §4 ②）。
  * @type {[number, number]}
  */
 export const HANDOVER_GLIDE = [0.35, 0.65];

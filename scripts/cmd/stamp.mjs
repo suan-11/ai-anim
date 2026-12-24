@@ -4,7 +4,7 @@ import path from "node:path";
 import { flag, opt, positional } from "../lib/cli/args.mjs";
 import { log } from "../lib/cli/log.mjs";
 import { finalVideo, ROOT, pickTask } from "../lib/cli/paths.mjs";
-import { LEGACY_ENGINE, compareStamp, engineSig as stampEngineSig, readStamp, taskSig as stampTaskSig, writeStamp } from "../lib/render-stamp.mjs";
+import { LEGACY_ENGINE, compareStamp, engineSig as stampEngineSig, readStamp, taskSig as stampTaskSig, stampArtifactProblem, writeStamp } from "../lib/render-stamp.mjs";
 /**
  * `anim stamp <任务>`（或 `anim stamp`，全任务）—— **成片版本戳**：这份 mp4 是哪一版渲的。
  *
@@ -16,7 +16,7 @@ import { LEGACY_ENGINE, compareStamp, engineSig as stampEngineSig, readStamp, ta
  *   · `scene-drift` —— 这支片子自己的文件改过了，要看效果得重渲；
  *   · `missing` —— 没记录（渲于这一层之前 / 从没跑过 `video`）。
  *
- * 只读，不起浏览器。退出码恒为 0（除 `--strict` 且出现 `scene-drift`）——
+ * 只读，不起浏览器。`--strict` 会检查场景签名和已有版本戳对应的实际成片——
  * 「旧版本」是一条**事实**，不是一个**错误**。
  */
 async function cmdStamp() {
@@ -36,30 +36,31 @@ async function cmdStamp() {
   const legacy = flag('legacy');
   const now = { engine: stampEngineSig(ROOT) };
   const tasksDir = path.join(ROOT, 'tasks');
-  const hasMp4 = (t) => !!finalVideo(t);
+  const hasDelivery = (t) => !!finalVideo(t) || !!readStamp(ROOT, t);
   const names = only
     ? [only]
     : readdirSync(tasksDir, { withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => e.name)
-      // 默认只列**有成片**的任务：版本戳说的是"这份 mp4 是哪一版渲的"，
-      // 没出过片的任务在这张表里只会是噪音（它们也没有 mp4 可以交付）。
-      .filter(hasMp4)
+      // 有成片或已有版本戳都纳入，便于发现成片丢失。
+      .filter(hasDelivery)
       // 下划线开头是夹具 / 实验任务（与 precommit-report 的排除表同口径）—— 它们不是交付物
       .filter((n) => !n.startsWith('_'))
       .sort();
   /** @type {any[]} */
   const rows = [];
   let filled = 0;
+  let artifactProblems = 0;
   for (const t of names) {
     const taskDir = path.join(tasksDir, t);
     if (!existsSync(path.join(taskDir, 'task.config.mjs'))) continue;
     let stamp = readStamp(ROOT, t);
+    const selected = finalVideo(t);
     // --legacy：**只补没有记录的**，绝不覆盖真戳（那是把准确的信息换成大概的信息）。
     // 下划线开头的是夹具 / 实验任务（与 precommit-report 的排除表同口径）：它们本来就要频繁重渲，
     // 补记一笔只会让清单变吵，而且它们不是交付物。
     if (legacy && !stamp && !t.startsWith('_')) {
-      const mp4 = finalVideo(t);
+      const mp4 = selected;
       if (mp4) {
         stamp = writeStamp(ROOT, t, {
           engine: LEGACY_ENGINE,
@@ -71,7 +72,9 @@ async function cmdStamp() {
       }
     }
     const scene = stampTaskSig(ROOT, t);
-    const cmp = compareStamp(stamp, { engine: now.engine, scene });
+    const issue = stampArtifactProblem(ROOT, stamp, selected);
+    if (issue) artifactProblems++;
+    const cmp = issue ? { state: 'missing', note: issue } : compareStamp(stamp, { engine: now.engine, scene });
     rows.push({ task: t, state: cmp.state, note: cmp.note, at: stamp?.at ?? null, engine: stamp?.engine ?? null, scene: stamp?.scene ?? null });
   }
   if (legacy) log('\n· --legacy 补记了 ' + filled + ' 支片子的「引擎版本未知」记录（没有覆盖任何已有的真戳）');
@@ -92,6 +95,6 @@ async function cmdStamp() {
     log('  「engine-drift」**不需要重渲**：交付物已经交出去了，引擎往前走不等于旧片子作废。');
     log('  只有「scene-drift」（这支片子自己的文件改了）才值得为了看效果重渲一遍。');
   }
-  if (strict && rows.some((r) => r.state === 'scene-drift')) process.exitCode = 1;
+  if (strict && (artifactProblems || rows.some((r) => r.state === 'scene-drift'))) process.exitCode = 1;
 }
 export { cmdStamp as run };

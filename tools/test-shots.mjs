@@ -1,6 +1,6 @@
 // A 档镜头库 `src/shots/` 的离线回归：**只查「写错了但画面照样出」那一类**。
 //
-// 为什么是这几条（docs/history/IMPROVEMENTS-1-3.md）：这个引擎最贵的 bug 全都一路绿灯 ——
+// 为什么是这几条（docs/archives/history/IMPROVEMENTS-1-3.md）：这个引擎最贵的 bug 全都一路绿灯 ——
 //   ① 参数名拼错（`shot('chart', { value: [...] })` 少个 s）→ 模板悄悄吃默认值，画面照样出，
 //      只有人眼看图才发现"怎么还是那三根柱子"；
 //   ② `meta.params` 里漏登记一个参数（或登记了一个不存在的）→ `anim shots` 的文档与代码脱节，
@@ -634,7 +634,7 @@ async function main() {
   const MUSIC_SHOTS = ['wave', 'pulse', 'grid'];
   const musicMiss = MUSIC_SHOTS.filter((n) => !(M.SHOTS?.[n]?.spec?.requires ?? []).includes('music'));
   check(`wave / pulse / grid 的 spec.requires 里都有 'music'`, musicMiss.length === 0,
-    `这些没有：${musicMiss.join(', ')}（它们的 render 读 ctx.music 的包络/打击事件，见 docs/ENGINE.md §14.3）`);
+    `这些没有：${musicMiss.join(', ')}（它们的 render 读 ctx.music 的包络/打击事件，见 docs/spec/ENGINE.md §14.3）`);
   const analyzeMiss = MUSIC_SHOTS.filter((n) => !(M.SHOTS?.[n]?.spec?.requires ?? []).includes('analyze'));
   check(`wave / pulse / grid 的 spec.requires 里都有 'analyze'`, analyzeMiss.length === 0,
     `这些没有：${analyzeMiss.join(', ')}（没有预计算的 analysis.json 时引擎会退到浏览器里现算）`);

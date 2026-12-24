@@ -152,7 +152,7 @@ kineticShot.meta = {
 };
 
 /**
- * 声明式 spec（`docs/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
+ * 声明式 spec（`docs/spec/ENGINE.md` §14.9；`anim shots --json` 与 `check` 的依赖前置校验读它）。
  *
  * `requires: []` 的依据：`render()` 只读 `f.lt` / `P` 与自带的 fbm 背景 Pass（`kinetic.js:60-66`），
  * 抖动相位来自 `rng(o.cellSeed)`（`kinetic.js:56`，确定性、不需要外部输入）。

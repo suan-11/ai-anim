@@ -36,8 +36,8 @@ import { Pass, RT } from './gl.js';
  *                                 shader 里是 `uv += shake / outSize`，而 `outSize = [gl.pw, gl.ph]`
  *                                 是**物理**分辨率，所以 `--scale 2`（4K）下同样数值的视觉位移只有
  *                                 1080p 的一半。要跨分辨率一致就自己乘 `scale`。
- *                                 （`docs/ENGINE.md` §5 的 post 表里写的就是这条；曾经这里的
- *                                 JSDoc 误写成"逻辑像素"，与实现矛盾 —— 见 docs/history/IMPROVEMENTS-1-3.md 建议 D。）
+ *                                 （`docs/spec/ENGINE.md` §5 的 post 表里写的就是这条；曾经这里的
+ *                                 JSDoc 误写成"逻辑像素"，与实现矛盾 —— 见 docs/archives/history/IMPROVEMENTS-1-3.md 建议 D。）
  * @property {number} zoom         画面缩放（1 = 不变，>1 推近）
  * @property {number} flash        整帧加白（0..1）
  * @property {number} fade         整帧变黑（0..1）
@@ -63,7 +63,7 @@ import { Pass, RT } from './gl.js';
  *                                 暗处显白、亮处显黑（是「乳剂被刮掉」，不是叠加白线）；
  *                                 每根的生死与位置都由 t 的哈希决定 —— 逐帧确定。
  *                                 覆盖素材包 G1/G2/L2/L6/L16/L34/L53/O4/O16/O26/O47/O56/O66/O83/O84/O86/O91
- *                                 那 17 条「胶片磨损」类条目的介质感（docs/REFERENCE-style-pack.md）。
+ *                                 那 17 条「胶片磨损」类条目的介质感（docs/reference/REFERENCE-style-pack.md）。
  * @property {'screen'|'design'|'auto'} [grainScale] 颗粒撒在哪个栅格上。**默认 `'auto'`**（2026-10-24）：
  *                                 `--scale 1`（1080p）→ `'screen'`（物理像素，引擎一直以来的行为）；
  *                                 `--scale 2+`（4K）→ `'design'`（按逻辑分辨率，颗粒大小与 1080p 一致）。

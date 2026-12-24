@@ -1,5 +1,5 @@
 // @ts-check
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileHash } from './render-stamp.mjs';
 import { evidenceDigest, openingInSelection, openingReviewTemplate, openingTimelineWindow, planOpeningSamples, planPayoffEvidence } from './opening.mjs';
@@ -19,7 +19,7 @@ export function invalidateOpeningEvidence(outDir) {
 }
 
 /** Renderer adapters capture original-film frames at the effective export cadence. */
-export async function captureOpening({ outDir, originalTimeline, selectedTimeline, only, duration, fps, source, renderer, variant = '', style = '', events = [], renderFrame, audio = null, noaudio = false, samples = 'auto', scale = 1, shutter = .5, tol = null, errors = [] }) {
+export async function captureOpening({ outDir, originalTimeline, selectedTimeline, only, duration, fps, source, renderer, variant = '', style = '', events = [], renderFrame, renderSequence, audio = null, noaudio = false, samples = 'auto', scale = 1, shutter = .5, tol = null, errors = [] }) {
   const context = { renderer, variant, style, source, fps, noaudio, samples, scale, shutter, tol };
   if (!openingInSelection(only, originalTimeline)) {
     const selected = new Set(String(only ?? '').split(',').map(id => id.trim()));
@@ -45,22 +45,23 @@ export async function captureOpening({ outDir, originalTimeline, selectedTimelin
       availableFrames < Math.max(Math.ceil(original.duration * fps - 1e-7), payoff.fromFrame + payoff.frameCount)) {
     throw new Error('渲染器范围未覆盖原片前三秒与兑现处，不能使用缩短后的时长生成通过证据');
   }
-  const temp = path.join(dir, '.clip-frames');
   const packaging = noaudio ? null : audio;
   const artifact = file => ({ file, hash: fileHash(path.join(dir, file)) });
-  const captureStills = async (points, prefix) => {
-    const captured = [];
-    for (const point of points) {
-      const file = `${prefix}${String(point.frame).padStart(5, '0')}.png`;
-      await renderFrame(point.frame, path.join(dir, file));
-      captured.push({ ...point, ...artifact(file) });
-    }
-    return captured;
-  };
-  const captureClip = async (name, fromFrame, count) => {
-    mkdirSync(temp, { recursive: true });
+  const captureClip = async (name, fromFrame, count, points, prefix) => {
+    const temp = mkdtempSync(path.resolve(dir, '.clip-frames-'));
+    const outputForFrame = frame => path.join(temp, `${String(frame - fromFrame).padStart(6, '0')}.png`);
     try {
-      for (let i = 0; i < count; i++) await renderFrame(fromFrame + i, path.join(temp, `${String(i).padStart(6, '0')}.png`));
+      if (renderSequence) {
+        await renderSequence({ fromFrame, count, outputForFrame });
+      } else {
+        for (let frame = fromFrame; frame < fromFrame + count; frame++) await renderFrame(frame, outputForFrame(frame));
+      }
+      // 定点帧全部位于连续片段内。保留编码前同一张 PNG，避免重绘和二次解码。
+      const frames = points.map(point => {
+        const file = `${prefix}${String(point.frame).padStart(5, '0')}.png`;
+        copyFileSync(outputForFrame(point.frame), path.join(dir, file));
+        return { ...point, ...artifact(file) };
+      });
       const silent = path.join(dir, packaging ? '.silent.mp4' : name);
       const encoder = pickVideoEncoder(process.env.ANIM_VCODEC || 'libx264');
       await runFfmpeg(['-y', '-v', 'error', '-framerate', String(fps), '-i', path.join(temp, '%06d.png'),
@@ -70,21 +71,22 @@ export async function captureOpening({ outDir, originalTimeline, selectedTimelin
       if (packaging) await runFfmpeg(audioMuxArgs(silent, packaging, fromFrame / fps, clipFile));
       const problems = await checkVideoFile(clipFile, count, { fps, count: true });
       if (problems.length) throw new Error(problems.join('；'));
-      return { ...artifact(name), frames: count, audio: !!packaging };
+      return { frames, clip: { ...artifact(name), frames: count, audio: !!packaging } };
     } finally {
-      rmSync(temp, { recursive: true, force: true });
+      if (path.dirname(temp) === path.resolve(dir) && path.basename(temp).startsWith('.clip-frames-')) {
+        rmSync(temp, { recursive: true, force: true });
+      }
       rmSync(path.join(dir, '.silent.mp4'), { force: true });
     }
   };
   try {
     if (errors.length) throw new Error('开头场景加载异常：' + errors.join('；'));
-    const frames = await captureStills(planOpeningSamples({ duration: original.duration, fps, events }), 'at-');
-    const clip = await captureClip('opening.mp4', 0, Math.max(1, Math.ceil(original.duration * fps - 1e-7)));
-    const payoffFrames = await captureStills(payoff.stills, 'payoff-at-');
-    const payoffClip = await captureClip('payoff.mp4', payoff.fromFrame, payoff.frameCount);
+    const { frames, clip } = await captureClip('opening.mp4', 0, Math.max(1, Math.ceil(original.duration * fps - 1e-7)),
+      planOpeningSamples({ duration: original.duration, fps, events }), 'at-');
+    const payoffCapture = await captureClip('payoff.mp4', payoff.fromFrame, payoff.frameCount, payoff.stills, 'payoff-at-');
     const manifest = { version: 1, ...context, duration: original.duration, originalDuration: original.originalDuration,
       createdAt: new Date().toISOString(), frames, clip,
-      payoff: { time: payoff.time, from: payoff.from, to: payoff.to, frames: payoffFrames, clip: payoffClip } };
+      payoff: { time: payoff.time, from: payoff.from, to: payoff.to, ...payoffCapture } };
     manifest.digest = evidenceDigest(manifest);
     writeFileSync(path.join(dir, 'evidence.json'), JSON.stringify(manifest, null, 2) + String.fromCharCode(10));
     writeFileSync(path.join(dir, 'review.json'), JSON.stringify(openingReviewTemplate(manifest), null, 2) + String.fromCharCode(10));

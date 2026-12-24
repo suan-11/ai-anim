@@ -105,7 +105,7 @@ export async function runMusic(task, opts) {
   const scoreFile = findScoreFile(taskDir);
   if (!scoreFile) {
     throw new Error(`tasks/${task}/ 里没有 music.score.mjs（或 .json）——
-  先写一份谱面（格式见 docs/MUSIC.md），再跑 anim music ${task}`);
+  先写一份谱面（格式见 docs/guides/MUSIC.md），再跑 anim music ${task}`);
   }
   const score = await loadScore(scoreFile);
   const brief = existsSync(path.join(taskDir, 'brief.mjs'))

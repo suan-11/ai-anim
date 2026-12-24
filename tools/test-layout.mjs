@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * **版面守门**（`docs/LAYOUT.md`）—— 离线单测。
+ * **版面守门**（`docs/spec/LAYOUT.md`）—— 离线单测。
  *
  *   node tools/test-layout.mjs
  *

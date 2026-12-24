@@ -39,7 +39,7 @@ async function cmdProbe() {
         log(`  t=${x.t.toFixed(3)}  ${same ? '✓ 一致' : `✗ 不一致  ${x.hash} vs ${y.hash}`}`);
       }
       if (bad) {
-        warn(`\n✗ 有 ${bad} 个时刻在两种渲染顺序下不一致 —— 引擎里有跨帧状态（见 docs/history/IMPROVEMENTS-1-3.md 第二轮 P1-2「同一时刻、从不同起点开渲结果不同」）`);
+        warn(`\n✗ 有 ${bad} 个时刻在两种渲染顺序下不一致 —— 引擎里有跨帧状态（见 docs/archives/history/IMPROVEMENTS-1-3.md 第二轮 P1-2「同一时刻、从不同起点开渲结果不同」）`);
         process.exitCode = 1;
       } else log('\n✓ 渲染顺序不影响结果（同一 t 是纯函数）');
     }

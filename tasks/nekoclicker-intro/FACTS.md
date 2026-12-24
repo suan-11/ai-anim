@@ -2,7 +2,7 @@
 
 > 判据：画面 / 旁白 / 字幕里出现的**每一个字面量数字**，必须能在本文件找到一行出处；
 > 找不到就写成占位符 `— figure —`（先把槽位渲出来，别先填一个看起来合理的数）。
-> 规则见 `docs/FACTS-TEMPLATE.md` ★ 一节与 AGENTS.md §10.11。
+> 规则见 `docs/workflow/FACTS-TEMPLATE.md` ★ 一节与 AGENTS.md §10.11。
 > 自查：`node tools/lint-fabricated-numbers.mjs nekoclicker-intro`
 
 ## 1. 用到的事实（按画面顺序）

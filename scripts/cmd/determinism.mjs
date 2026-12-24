@@ -8,7 +8,7 @@ import { closeSession, getSession, openSession } from "../lib/cli/session.mjs";
 /**
  * **P1-2 定位实验**：同一时刻，为什么"逐帧顺着渲"与"直接 seek 过去渲"不一样？
  *
- * 背景（`docs/history/IMPROVEMENTS-1-3.md` P1-2）：把成片抽帧和 `still` 重渲比对，同一个 t
+ * 背景（`docs/archives/history/IMPROVEMENTS-1-3.md` P1-2）：把成片抽帧和 `still` 重渲比对，同一个 t
  * 长期只能部分通过。beast 那轮的实测是：从 85s 起渲到 112s 的窗口 vs 从 110s 起渲
  * 同一窗口 → 34.8 dB；从 105s 起（预热 5 秒）→ 33.2 dB。也就是说
  * **"每帧是 t 的纯函数"这句话在像素层面只在同一个渲染序列内成立**。

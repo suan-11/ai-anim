@@ -4,7 +4,7 @@
  *
  * 这支片子是「一镜到底」：时间线上是 6 段，但**没有任何一次剪辑**（零 overlap、零转场），
  * 连续性完全靠这一份文件（和 `tasks/pdoom-lab/scenes/_world.js` 同一套手法，见
- * `docs/STATUS.md` §13.1 —— pdoom 的 22 段也是这样，它那条交叉溶解分支从未被执行过）：
+ * `docs/status/STATUS.md` §13.1 —— pdoom 的 22 段也是这样，它那条交叉溶解分支从未被执行过）：
  *
  *   ① **一台摄影机**：`camAt(t)` 只吃整片时间 `t`。六段读的是同一个函数，
  *      所以切点两侧的位置、朝向、滚转、速度都是连续的 —— 镜头从来没停过。
@@ -710,7 +710,7 @@ export function beatPulse(t, period = 0.5, half = 0.11) {
  *   幅度 1.1px（安静段）→ 2.4px（俯冲）→ 落版衰减到 0.25 倍（镜头停住，画面也就稳了）。
  *   用 `t` 而不是 `f.idx`：平滑函数在一帧的 8 个子帧之间只差 ~0.02px ——
  *   双重曝光是白噪声才有的问题，而平滑抖动会像真实抖动那样被运动模糊带一点。
- *   引擎侧的证据与建议见 `docs/history/IMPROVEMENTS-1-3.md`。
+ *   引擎侧的证据与建议见 `docs/archives/history/IMPROVEMENTS-1-3.md`。
  */
 export function postAt(f, extra = {}) {
   const dive = prog(f.t, SEG.lattice.at, SEG.lattice.at + SEG.lattice.dur, 'inOutCubic');

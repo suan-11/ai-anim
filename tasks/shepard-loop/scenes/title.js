@@ -18,7 +18,7 @@ export default {
     const { f, gl, P, text, type, comp, lines } = ctx;
     const { W, H } = gl;
 
-    // 1) 背景：清一层底色（要更复杂的底就上 shader Pass，见 docs/COOKBOOK.md）
+    // 1) 背景：清一层底色（要更复杂的底就上 shader Pass，见 docs/guides/COOKBOOK.md）
     gl.clear(ctx.out, [P.ink[0] * 0.6, P.ink[1] * 0.6, P.ink[2] * 0.6]);
 
     // 2) 一条从左到右生长的细线，带刻度

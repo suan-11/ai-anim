@@ -10,6 +10,7 @@
  */
 
 import { Engine } from './core/engine.js';
+import { makeNarration } from './core/narration.js';
 import { build } from './timeline.js';
 import { makePalette } from './core/palette.js';
 
@@ -20,7 +21,8 @@ function fmt(x) {
 }
 
 export async function mountFilm(o) {
-  const { cfg, styleResolved, music = null, audioUrl = '', title = '', duration, rhythm = null } = o;
+  const { cfg, styleResolved, music = null, audioUrl = '', title = '', duration = cfg.duration,
+    rhythm = null, narration = cfg.narration, world = cfg.world } = o;
   const W = cfg.width ?? 1920, H = cfg.height ?? 1080, fps = cfg.fps ?? 60;
   const root = document.getElementById('film');
   root.innerHTML = [
@@ -29,19 +31,21 @@ export async function mountFilm(o) {
     '  <button id="play">▶</button>',
     '  <input id="seek" type="range" min="0" max="1000" value="0" step="1" />',
     '  <span id="time">0:00.00</span>',
-    '  <span class="title">' + String(title) + '</span>',
+    '  <span class="title"></span>',
     '</div>',
   ].join('');
+  root.querySelector('.title').textContent = title;
   const style = document.createElement('style');
   style.textContent = [
     'html,body{margin:0;background:#0b0b0c;color:#e9e7e2;font:13px/1.4 ui-monospace,monospace}',
     '#film{display:flex;flex-direction:column;height:100vh}',
-    '.stage{flex:1;display:grid;place-items:center;min-height:0}',
-    'canvas{max-width:100%;max-height:100%;display:block}',
+    '.stage{flex:1;position:relative;min-height:0}',
+    'canvas{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;object-fit:contain;display:block}',
     '.bar{display:flex;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid #232326}',
     '#play{width:34px;height:28px;border:1px solid #333;background:#17181a;color:#e9e7e2;border-radius:6px;cursor:pointer}',
-    '#seek{flex:1;accent-color:#ff5a2c}',
+    '#seek{flex:1;min-width:0;accent-color:#ff5a2c}',
     '#time{width:86px;text-align:right;opacity:.8}',
+    '@media(max-width:440px){.title{display:none}}',
     '.title{opacity:.55;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
   ].join('');
   document.head.appendChild(style);
@@ -53,16 +57,24 @@ export async function mountFilm(o) {
   const palette = makePalette({ ...(styleResolved?.palette ?? {}), ...(cfg.palette ?? {}) });
   const engine = new Engine(canvas, { width: W, height: H, scale: 1, fps, palette });
   // ⚠ engine.load 要的是**排好时间的段表**（tasks.js 里 build() 的产物），不是 seq() 的原样
-  const segs = build(cfg.timeline, { bpm: music?.bpm ?? 120, duration });
+  const narrationData = makeNarration(narration, { duration });
+  const segs = build(cfg.timeline, {
+    bpm: music?.bpm ?? 120,
+    beats: music?.beats,
+    downbeats: music?.downbeats,
+    duration,
+    narration: narrationData,
+  });
   await engine.load({
     timeline: segs,
     rhythm,
     music,
     title: cfg.title ?? title,
     duration,
-    worldPass: cfg.world ?? null,
+    worldPass: world ?? null,
     styleResolved: styleResolved ?? null,
     captions: cfg.captions ?? null,
+    narration: narrationData,
   });
 
   const audio = audioUrl ? new Audio(audioUrl) : null;
@@ -72,7 +84,7 @@ export async function mountFilm(o) {
   const seekEl = /** @type {HTMLInputElement} */ (document.getElementById('seek'));
   const btn = /** @type {HTMLButtonElement} */ (document.getElementById('play'));
   const lab = /** @type {HTMLElement} */ (document.getElementById('time'));
-  let t = 0, playing = false, last = 0;
+  let t = 0, playing = false, last = 0, frame = 0;
 
   const draw = () => {
     engine.render(t, { preview: true, toScreen: true, samples: 1 });
@@ -89,40 +101,59 @@ export async function mountFilm(o) {
     a.click();
     return url;
   };
-  const tick = (now) => {
-    if (!playing) return;
-    const dt = Math.min(0.25, (now - last) / 1000);
-    last = now;
-    t += dt;
-    if (total && t >= total) { t = total; setPlaying(false); }
-    draw();
-    requestAnimationFrame(tick);
-  };
-  const setPlaying = (on) => {
-    playing = on;
-    btn.textContent = on ? '❚❚' : '▶';
+  // 拖动、按键和外部 seek 走同一个入口。音轨短于片长时，尾段只推进画面。
+  const seek = (value) => {
+    if (!Number.isFinite(value)) return;
+    t = Math.min(total, Math.max(0, value));
     if (audio) {
       audio.currentTime = t;
-      if (on) audio.play().catch(() => {}); else audio.pause();
+      if (playing && audio.paused && t < audio.duration) playAudio();
     }
-    if (on) { last = performance.now(); requestAnimationFrame(tick); }
+    last = performance.now();
+    draw();
+  };
+  const playAudio = () => audio?.play().catch((err) => {
+    if (err.name !== 'AbortError') console.warn('[film] 音轨无法播放，继续播放画面', err);
+  });
+  const tick = (now) => {
+    if (!playing) return;
+    // 以正在播放的音频为准，低帧率或切回标签页时不会丢掉一截时间。
+    const dt = Math.max(0, (now - last) / 1000);
+    last = now;
+    t = audio && !audio.paused && !audio.ended && !audio.error ? audio.currentTime : t + dt;
+    if (t >= total) { t = total; setPlaying(false); }
+    draw();
+    if (playing) frame = requestAnimationFrame(tick);
+  };
+  const setPlaying = (on) => {
+    if (playing === on) return;
+    if (on && t >= total) seek(0);
+    playing = on;
+    btn.textContent = on ? '❚❚' : '▶';
+    if (!on) {
+      cancelAnimationFrame(frame);
+      audio?.pause();
+      return;
+    }
+    if (audio && (!Number.isFinite(audio.duration) || t < audio.duration)) playAudio();
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
   };
 
   btn.onclick = () => setPlaying(!playing);
-  seekEl.oninput = () => {
-    t = (Number(seekEl.value) / 1000) * total;
-    if (audio) audio.currentTime = t;
-    draw();
-  };
+  seekEl.oninput = () => seek((Number(seekEl.value) / 1000) * total);
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyP') { e.preventDefault(); capture(); }
     else if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
-    else if (e.code === 'ArrowRight') { t = Math.min(total, t + 1 / fps); draw(); }
-    else if (e.code === 'ArrowLeft') { t = Math.max(0, t - 1 / fps); draw(); }
+    else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
+      e.preventDefault(); // 进度条有焦点时，不再额外触发一次原生步进。
+      setPlaying(false);
+      seek(t + (e.code === 'ArrowRight' ? 1 : -1) / fps);
+    }
   });
 
   draw();
-  const api = { engine, get t() { return t; }, set t(v) { t = v; draw(); }, total, draw, capture };
+  const api = { engine, audio, get t() { return t; }, set t(v) { seek(v); }, total, draw, capture };
   // 量具出口：tools/probe-film-html.mjs 靠它拖到指定时刻再截图
   /** @type {any} */ (globalThis).__film = api;
   return api;

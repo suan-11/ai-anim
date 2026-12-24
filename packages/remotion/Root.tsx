@@ -31,6 +31,7 @@ import * as wemMod from '@/tasks/world-execute-me';
 import wemRhythm from '../../tasks/world-execute-me/rhythm.json';
 import wemAnalysis from '../../tasks/world-execute-me/audio/track.analysis.json';
 import { BRIDGES } from './bridges.generated';
+import { THEATERS } from './theaters.generated';
 
 const TL = buildFrameTimeline(config);
 const JA = evaluateTask('nekohome-intro-ja', jaMod, {
@@ -164,6 +165,18 @@ export const RemotionRoot: React.FC = () => {
           width={b.width}
           height={b.height}
           defaultProps={{}}
+        />
+      ))}
+      {THEATERS.map((t) => (
+        <Composition
+          key={t.id}
+          id={t.id}
+          component={t.component as any}
+          durationInFrames={t.durationInFrames}
+          fps={t.fps}
+          width={t.width}
+          height={t.height}
+          defaultProps={{ previewAudio: true }}
         />
       ))}
     </>

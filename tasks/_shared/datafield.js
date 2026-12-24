@@ -9,7 +9,7 @@ export function makeDataField(seed=11, count=40){
 }
 export function drawDataField(ctx, field, t, alpha=0.25){
   const { lines, W, H, P } = ctx;
-  // 节奏门控（bit 深谷档，docs/BENCHMARK-WEIGHTED.md）：pressure/hold 压到 15-25%
+  // 节奏门控（bit 深谷档，docs/reference/BENCHMARK-WEIGHTED.md）：pressure/hold 压到 15-25%
   // （下蹲期背景近静，显著性谷才够深——bit 标杆 59% 时间 <0.5），
   // release 满强度，residue 缓落。无节奏表时恒为原 alpha。
   const r = ctx.f.rhythm;

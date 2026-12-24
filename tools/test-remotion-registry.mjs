@@ -23,6 +23,8 @@ ok(compositionIdForTask('_remotion_probe.v2') === 'Task-remotion-probe-v2', '下
 // 2) 仓库真实登记表与生成文件同步检查
 {
   const reg = readRegistry(ROOT);
+  const missingConfigs = Object.keys(reg.tasks).filter((task) => !existsSync(path.join(ROOT, 'tasks', task, 'task.config.mjs')));
+  ok(missingConfigs.length === 0, `登记任务的配置文件都存在${missingConfigs.length ? '，缺失 ' + missingConfigs.join('、') : ''}`);
   ok(reg.tasks['example-config-only']?.kind === 'native', '仓库 registry 含 example-config-only (native)');
   ok(reg.tasks['nekohome-intro-ja']?.kind === 'bridge' && reg.tasks['nekohome-intro-ja']?.composition === 'Task-nekohome-intro-ja', 'nekohome-intro-ja 使用真实镜头生成桥');
   ok(reg.tasks['paperfold']?.kind === 'custom-bridge', '仓库 registry 含 paperfold (custom-bridge)');

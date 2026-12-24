@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * **运动规则**（`docs/MOTION.md` / `src/kit/motion.js`）—— 离线单测。
+ * **运动规则**（`docs/guides/MOTION.md` / `src/kit/motion.js`）—— 离线单测。
  *
  *   node tools/test-motion.mjs
  *
@@ -8,9 +8,9 @@
  *
  * ── 为什么值得钉住 ────────────────────────────────────────────────────────────
  *
- * BACKLOG 1-27 从外部项目 hyperframes 抄了三个数值（`docs/REFERENCE-hyperframes.md` §4.4）：
+ * BACKLOG 1-27 从外部项目 hyperframes 抄了三个数值（`docs/reference/REFERENCE-hyperframes.md` §4.4）：
  * 三段式的 **10/65/25**、`items × stagger ≤ ~0.5s`、辉光峰值 **≤ ~0.45**。
- * 那些**是别人的经验值，我方还没实测**（`docs/MOTION.md` §0 的证据分级）——
+ * 那些**是别人的经验值，我方还没实测**（`docs/guides/MOTION.md` §0 的证据分级）——
  * 所以这里钉的不是"它们好不好看"（那要出图才知道），而是四件事：
  *   · 抄来的数值**有没有原样落进代码**（10/65/25、0.5、0.45）；
  *   · 抄过来之后**数学上自洽**没有（端点 / 单调 / 两处接缝速度相等 / 尾部 ≥ 3× 加速段）；
@@ -19,7 +19,8 @@
  *     "判据对了、接线没接上"这个坑 `tools/test-layout.mjs` 已经踩过一次（报告里全是 undefined）。
  */
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { DOC_GUARDS_ENABLED, runDocGuard } from './lib/doc-guards.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -34,7 +35,7 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const SRC = read('src/kit/motion.js');
 const KIT_INDEX = read('src/kit/index.js');
 const REGRESS = read('tools/regress-all.mjs');
-const DOC = existsSync(path.join(ROOT, 'docs/MOTION.md')) ? read('docs/MOTION.md') : '';
+const DOC = DOC_GUARDS_ENABLED ? read('docs/guides/MOTION.md') : '';
 
 let passed = 0;
 const failed = [];
@@ -392,16 +393,18 @@ t('接线：tools/regress-all.mjs 里有 unit:motion，指向 tools/test-motion.
   assert.ok(/cmd: \['tools\/test-motion\.mjs'\]/.test(REGRESS), 'unit:motion 指的必须是这个文件');
 });
 
-t('docs/MOTION.md 在，且四条规则 / 四个数值 / 证据分级都写到了', () => {
-  assert.ok(DOC.length > 0, 'docs/MOTION.md 不存在或为空');
-  for (const k of ['spring', 'nudgeCurve', 'waterfall', '二值到达']) {
-    assert.ok(DOC.includes(k), '规则表里少了「' + k + '」这一路');
-  }
-  assert.ok(/10\s*\/\s*65\s*\/\s*25/.test(DOC), '少了 10/65/25');
-  assert.ok(/40[–-]50%/.test(DOC), '少了碰撞式转场的受害者时长 40–50%');
-  assert.ok(/≤\s*~?0\.5\s*s/.test(DOC), '少了 items × stagger ≤ ~0.5s');
-  assert.ok(/0\.45/.test(DOC), '少了辉光峰值 ≤ ~0.45');
-  assert.ok(/未实测/.test(DOC), '必须区分「外部经验值（我方未实测）」与「我方实测」');
+runDocGuard('docs/guides/MOTION.md 在，且四条规则 / 四个数值 / 证据分级都写到了', () => {
+  t('docs/guides/MOTION.md 在，且四条规则 / 四个数值 / 证据分级都写到了', () => {
+    assert.ok(DOC.length > 0, 'docs/guides/MOTION.md 不存在或为空');
+    for (const k of ['spring', 'nudgeCurve', 'waterfall', '二值到达']) {
+      assert.ok(DOC.includes(k), '规则表里少了「' + k + '」这一路');
+    }
+    assert.ok(/10\s*\/\s*65\s*\/\s*25/.test(DOC), '少了 10/65/25');
+    assert.ok(/40[–-]50%/.test(DOC), '少了碰撞式转场的受害者时长 40–50%');
+    assert.ok(/≤\s*~?0\.5\s*s/.test(DOC), '少了 items × stagger ≤ ~0.5s');
+    assert.ok(/0\.45/.test(DOC), '少了辉光峰值 ≤ ~0.45');
+    assert.ok(/未实测/.test(DOC), '必须区分「外部经验值（我方未实测）」与「我方实测」');
+  });
 });
 
 /* ────────────────────────────────────────────────────────────────── 汇总 */

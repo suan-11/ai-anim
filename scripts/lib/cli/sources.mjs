@@ -7,7 +7,7 @@ import { isGlobalSource } from "../engine-graph.mjs";
 /* ------------------------------------------------------------------ 分块复用指纹 */
 
 /**
- * 分块的**渲染参数指纹**（`docs/history/IMPROVEMENTS-1-3.md` P1-1）。
+ * 分块的**渲染参数指纹**（`docs/archives/history/IMPROVEMENTS-1-3.md` P1-1）。
  *
  * 为什么必须要有：`out/<任务>/<任务>.parts/` 里的分块只按时间区间命名，
  * 复用时不看任何参数。于是做了 x264 vs NVENC 对照实验时，第二次运行**秒完成**
@@ -22,7 +22,7 @@ import { isGlobalSource } from "../engine-graph.mjs";
  * @returns {{ params: Record<string, any>, scene: string, text: string }}
  */
 function renderFingerprint(task, { fps, samples, shutter, scale }) {
-  const vcodec = opt('vcodec', 'libx264');
+  const vcodec = opt('vcodec', process.env.ANIM_VCODEC || 'libx264');
   const isNvenc = vcodec.endsWith('_nvenc');
   const params = {
     fps: Number(fps),
@@ -32,15 +32,21 @@ function renderFingerprint(task, { fps, samples, shutter, scale }) {
     style: String(opt('style', '')),
     variant: String(opt('variant', '')),
     vcodec,
-    crf: vcodec.startsWith('libx264') ? String(opt('crf', '16')) : null,
+    crf: vcodec.startsWith('libx264') ? String(opt('crf', '20')) : null,
     cq: isNvenc ? String(opt('cq', '19')) : null,
     preset: String(opt('preset', '')),
     x264: String(opt('x264', 'aq-mode=3')),
     tol: opt('tol', null),
+    bitrate: opt('bitrate', ''),
+    quality: opt('quality', ''),
+    gpu: opt('gpu', 'auto'),
+    forceGpu: opt('force-gpu', null) != null,
+    channel: process.env.ANIM_CHANNEL || 'chrome',
   };
   const text = `fps=${params.fps} samples=${params.samples} shutter=${params.shutter} scale=${params.scale} `
     + `style=${params.style} variant=${params.variant} tol=${params.tol} `
-    + `vcodec=${params.vcodec} crf=${params.crf} cq=${params.cq} preset=${params.preset} x264=${params.x264}`;
+    + `vcodec=${params.vcodec} crf=${params.crf} cq=${params.cq} preset=${params.preset} x264=${params.x264} `
+    + `bitrate=${params.bitrate} quality=${params.quality} gpu=${params.gpu} forceGpu=${params.forceGpu} channel=${params.channel}`;
   return { params, scene: sceneSignature(task), text };
 }
 

@@ -35,7 +35,7 @@
  *      全屏 shader 里 march 一个 SDF 场景。见 `glsl3d.js`。
  *   3. **真 3D 引擎**（`stack.ts`）：`PerspectiveCamera` + 深度测试。
  *      **本引擎现在有了这一层**：`src/core/three-bridge.js` + `src/kit/three.js`
- *      （Three.js，真网格；规格见 `docs/ENGINE.md` §3.8，写法见 `docs/THREE.md`）。
+ *      （Three.js，真网格；规格见 `docs/spec/ENGINE.md` §3.8，写法见 `docs/guides/THREE.md`）。
  *      要做"很多个同样的东西 / 材质光照 / 以后导入 .glb"才用它；
  *      能用线段或数学式子写出来的画面，仍然优先 ① / ②（零依赖零素材）。
  *      ⚠ 它与 ① **共用同一套世界坐标与同一个投影公式**（`x_px = (x_view/-z_view)·focal + W/2`，
@@ -50,7 +50,7 @@
  *    （`shakeSmooth` / `handheld(..., {mode:'smooth'})`，默认），要么是**故意**的
  *    逐帧噪声（`{mode:'grain'}`，用 `f.idx` 播种，同一帧的所有子帧同值）。
  *    ⚠ 反过来是更常见的坑：**平滑函数用 `t` 是对的**（一帧内子帧差 ~0.02px，
- *    不会双重曝光），而**白噪声用 `f.idx`** —— 两者别写反。见 `docs/history/IMPROVEMENTS-1-3.md`。
+ *    不会双重曝光），而**白噪声用 `f.idx`** —— 两者别写反。见 `docs/archives/history/IMPROVEMENTS-1-3.md`。
  * 3. **写不成时间的函数就别写**。关键帧插值天然是 t 的纯函数，不要做"上一帧位置 +
  *    速度"这种积分。
  *
@@ -246,7 +246,7 @@ export function smearAlpha(n, boost = 1.6) {
  *
  * ⚠ **默认是 `mode: 'smooth'`（低频漂移）**，因为「像不像手持」取决于**频率**，不是幅度：
  * 60fps 下逐帧换一个随机位置（白噪声）看着是**振动**，哪怕只有 5px；而 0.5–2Hz 的慢漂移
- * 即使有 38px 也像"有人扶着机器"。这条教训来自 `docs/history/IMPROVEMENTS-1-3.md`：引擎以前只有
+ * 即使有 38px 也像"有人扶着机器"。这条教训来自 `docs/archives/history/IMPROVEMENTS-1-3.md`：引擎以前只有
  * 白噪声那一条路，并且被当成"手持"推荐出去，做 promo 时被用户当成地震（成片实测
  * 逐帧位移 RMS 3.64px、相邻帧差 13px；改成平滑后 0.27px / 1px）。
  *
@@ -287,7 +287,7 @@ export function handheld(cam, t, idx, opts = {}) {
  * 细节（权重 0.4，让轨迹不至于太"数学"）。全部是 `t` 的连续函数，所以：
  * 任意 seek 都对得上；一帧内的多个子帧只差一点点（不会双重曝光，但会被运动模糊带一点）。
  *
- * 幅度参考（`docs/ENGINE.md` §5 有同一张表）：**≤ 2px 是呼吸、3–5px 是手持、
+ * 幅度参考（`docs/spec/ENGINE.md` §5 有同一张表）：**≤ 2px 是呼吸、3–5px 是手持、
  * ≥ 5px 是冲击/不稳**；而且要**随"镜头停住"衰减**，否则镜头刹住之后画面上只剩抖动，
  * 那才是"越到后面越像地震"。
  *

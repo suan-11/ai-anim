@@ -6,7 +6,7 @@
  * planMotionAsserts / edgeSafeHits / motionVerdict；接线自检钉住 app.js 与
  * scripts/anim.mjs（判据对了、接线没接上 = 白测，test-layout 踩过的坑）。
  *
- * 钉住的设计（docs/REFERENCE-hyperframes.md §4.2）：
+ * 钉住的设计（docs/reference/REFERENCE-hyperframes.md §4.2）：
  *   · before 正反两例：纯静态判，不渲染；
  *   · 段名找不到（--only 之后段表会变）→ 单列 missing → error，绝不当通过；
  *   · 持久性感知：单点超限、下一采样点恢复 → info，永不 gate；跨采样点保持 → error；

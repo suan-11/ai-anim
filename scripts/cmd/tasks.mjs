@@ -11,7 +11,7 @@ import { ROOT, taskNames } from "../lib/cli/paths.mjs";
  *
  * 为什么要它：任何"批量跑一批片子"的东西（`anim queue`、变体矩阵、外部脚本）都要先知道
  * **有哪些片子、每片多大多长、什么风格、有没有旁白、有哪些变体**。以前只有人能读的一行文本。
- * 出处：Remotion 的 `getCompositions()` —— 把片子清单与输入声明成机器可读的（见 docs/REFERENCE-remotion.md §2①）。
+ * 出处：Remotion 的 `getCompositions()` —— 把片子清单与输入声明成机器可读的（见 docs/archives/REFERENCE-remotion.md §2①）。
  *
  * schema 串沿用 `anim.shots --json` 的惯例：**只许加字段，不许改已有字段的含义**。
  */

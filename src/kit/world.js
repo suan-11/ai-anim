@@ -2,7 +2,7 @@
 /**
  * 「一条走完全片的背景 + 一台走完全片的摄影机」。
  *
- * 这是让镜头切换不"跳"的那套配方（四条，缺一条就露馅 —— 详见 `docs/ENGINE.md`
+ * 这是让镜头切换不"跳"的那套配方（四条，缺一条就露馅 —— 详见 `docs/spec/ENGINE.md`
  * 与 `src/core/trans.js` 顶部的说明）：
  *
  *   ① 全片只有一层背景：同一个 shader、参数只由**整片时间 `f.t`** 驱动
@@ -108,7 +108,7 @@ export function worldPass(ctx, opts = {}) {
   const accent = opts.accent ?? P.cyan ?? P.signal;
   const vig = opts.vignette ?? 0.9;
   /**
-   * 母题（`docs/STYLE.md`）：背景长什么样，由风格包决定。
+   * 母题（`docs/spec/STYLE.md`）：背景长什么样，由风格包决定。
    *
    * 这一条是"反审美疲劳"里最省事的一刀 —— 引擎从前的共享底只有**一种**网格
    * （60px 细格 + 一道扫描带），每支片子都一样。现在：

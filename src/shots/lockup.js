@@ -208,7 +208,7 @@ lockupShot.meta = {
 };
 
 /**
- * 声明式 spec（docs/ENGINE.md §14.9）。
+ * 声明式 spec（docs/spec/ENGINE.md §14.9）。
  *
  * requires: [] —— 只读 f.lt / P / 参数与自带背景 Pass。
  * outputs.visual = 'full-frame' —— setup() 里的整帧背景 Pass。

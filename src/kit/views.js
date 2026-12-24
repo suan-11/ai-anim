@@ -25,7 +25,7 @@
  * ## 出处与许可
  *
  * 这一层的**能力清单**是从用户提供的风格素材包（341 条提示词；索引见
- * `docs/REFERENCE-style-pack.md`）里数出来的，但**代码一行没有抄** —— 素材包里
+ * `docs/reference/REFERENCE-style-pack.md`）里数出来的，但**代码一行没有抄** —— 素材包里
  * 没有任何一份实现（A–G 那组的参考实现是 Canvas2D 绘制函数，与本文件无关）。
  * 这里的配方（网点面积正比于墨量、Bayer 有序抖动、荫罩三相位、桶形畸变）都是公开的
  * 印刷 / 显示原理，GLSL 照原理重写。
@@ -489,7 +489,7 @@ function modeIndex(mode) {
   if (i < 0) {
     throw new Error(
       '未知的视图模式 "' + mode + '"。可用的：' + VIEW_NAMES.join(' / ')
-      + '（说明见 docs/COOKBOOK.md 的「仪器视图」一节）',
+      + '（说明见 docs/guides/COOKBOOK.md 的「仪器视图」一节）',
     );
   }
   return i;

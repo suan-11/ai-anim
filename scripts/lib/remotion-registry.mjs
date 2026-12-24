@@ -3,17 +3,20 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { analysisPaths } from '../../src/core/task-media.js';
 import { makeNarration } from '../../src/core/narration.js';
 import { buildFrameTimeline } from '../../packages/remotion/timeline.mjs';
 import { evaluateTask, normalizeAudio } from '../../packages/remotion/task-eval.mjs';
+import { compileTheater } from '../../packages/remotion/theater/compiler/compile.mjs';
 import { blankJsComments } from './js-source.mjs';
 import { ROOT } from './cli/paths.mjs';
 
 export const REGISTRY_REL = path.join('packages', 'remotion', 'registry.json');
 export const BRIDGES_REL = path.join('packages', 'remotion', 'bridges.generated.tsx');
+export const THEATERS_REL = path.join('packages', 'remotion', 'theaters.generated.tsx');
 
-const VALID_KINDS = new Set(['native', 'custom-bridge', 'bridge']);
-const VALID_EVALS = new Set(['config-only', 'task-eval']);
+const VALID_KINDS = new Set(['native', 'custom-bridge', 'bridge', 'theater']);
+const VALID_EVALS = new Set(['config-only', 'task-eval', 'theater']);
 const COMP_ID_RE = /^[a-zA-Z0-9-]+$/;
 
 /**
@@ -145,16 +148,8 @@ export async function detectTaskFiles(taskName, root = ROOT) {
   const narrationRel = typeof spec?.narration === 'string' ? existsRel(spec.narration) : null;
   const rhythmRel = existsRel('rhythm.json');
 
-  const normAudio = normalizeAudio(spec?.audio);
-  const analysisCandidates = [];
-  if (typeof spec?.analysis === 'string') analysisCandidates.push(spec.analysis);
-  if (normAudio.analysis) {
-    const clean = normAudio.analysis.replace(/^\.\//, '');
-    analysisCandidates.push(clean.replace(/\.[^./\\]+$/, '.analysis.json'));
-    analysisCandidates.push(path.posix.join('audio', path.basename(clean).replace(/\.[^./\\]+$/, '.analysis.json')));
-  }
   let analysisRel = null;
-  for (const cand of analysisCandidates) {
+  for (const cand of analysisPaths(spec ?? {})) {
     const hit = existsRel(cand);
     if (hit) { analysisRel = hit; break; }
   }
@@ -265,30 +260,120 @@ export async function renderBridgesSource(registry, root = ROOT) {
 }
 
 /**
- * 检查或写入 packages/remotion/bridges.generated.tsx。
+ * 按 registry.json 生成 packages/remotion/theaters.generated.tsx 源码（字节级确定性）。
+ * @param {{ schema: string, tasks: Record<string, any> }} registry
+ * @param {string} [root]
+ * @returns {Promise<string>}
+ */
+export async function renderTheatersSource(registry, root = ROOT) {
+  const entries = Object.entries(registry.tasks)
+    .filter(([, meta]) => meta.kind === 'theater')
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  const lines = [
+    '// @ts-nocheck',
+    '/**',
+    ' * 自动生成文件 — 请勿手工编辑。',
+    ' * 来源：packages/remotion/registry.json（运行 node tools/gen-remotion-registry.mjs 更新）。',
+    ' */',
+    "import React from 'react';",
+  ];
+
+  if (entries.length > 0) {
+    lines.push("import { TheaterPlayer } from './theater/runtime/TheaterPlayer';");
+    lines.push("import { compileTheater } from './theater/compiler/compile.mjs';");
+    lines.push("import './theater/stages/registry';");
+    lines.push('');
+  } else {
+    lines.push('');
+  }
+
+  const metas = [];
+  for (let i = 0; i < entries.length; i++) {
+    const [task, meta] = entries[i];
+    const taskDir = path.join(root, 'tasks', task);
+    const taskImportBase = `../../tasks/${task}`;
+    const hasCustom = existsSync(path.join(taskDir, 'custom', 'registry.tsx'));
+    lines.push(`import * as tmod_${i} from ${JSON.stringify(`${taskImportBase}/task.config.mjs`)};`);
+    if (hasCustom) {
+      lines.push(`import * as custom_${i} from ${JSON.stringify(`${taskImportBase}/custom/registry.tsx`)};`);
+    }
+    metas.push({ i, task, meta, hasCustom });
+  }
+
+  if (metas.length > 0) lines.push('');
+
+  for (const { i, task, hasCustom } of metas) {
+    lines.push(`const tspec_${i} = (tmod_${i} as any).default ?? tmod_${i};`);
+    lines.push(`const tcompiled_${i} = compileTheater(tspec_${i});`);
+    const customProp = hasCustom ? ` customRegistry={(custom_${i} as any).default ?? custom_${i}}` : '';
+    lines.push(`const Theater_${i}: React.FC<{ previewAudio?: boolean }> = ({ previewAudio = true }) => (`);
+    lines.push(`  <TheaterPlayer taskId=${JSON.stringify(task)} compiled={tcompiled_${i}}${customProp} previewAudio={previewAudio} />`);
+    lines.push(');');
+    lines.push('');
+  }
+
+  lines.push('export type GeneratedTheaterEntry = {');
+  lines.push('  task: string;');
+  lines.push('  id: string;');
+  lines.push('  width: number;');
+  lines.push('  height: number;');
+  lines.push('  fps: number;');
+  lines.push('  durationInFrames: number;');
+  lines.push('  component: React.FC<{ previewAudio?: boolean }>;');
+  lines.push('};');
+  lines.push('');
+  lines.push('export const THEATERS: GeneratedTheaterEntry[] = [');
+  for (const { i, task, meta } of metas) {
+    lines.push('  {');
+    lines.push(`    task: ${JSON.stringify(task)},`);
+    lines.push(`    id: ${JSON.stringify(meta.composition)},`);
+    lines.push(`    width: tcompiled_${i}.width,`);
+    lines.push(`    height: tcompiled_${i}.height,`);
+    lines.push(`    fps: tcompiled_${i}.fps,`);
+    lines.push(`    durationInFrames: tcompiled_${i}.durationInFrames,`);
+    lines.push(`    component: Theater_${i},`);
+    lines.push('  },');
+  }
+  lines.push('];');
+
+  return lines.join('\n') + '\n';
+}
+
+/**
+ * 检查或写入 packages/remotion/bridges.generated.tsx 与 theaters.generated.tsx。
  * @param {string} [root]
  * @param {{ checkOnly?: boolean }} [opts]
  */
 export async function syncBridges(root = ROOT, { checkOnly = false } = {}) {
   const reg = readRegistry(root);
-  const expected = await renderBridgesSource(reg, root);
-  const outPath = path.join(root, BRIDGES_REL);
-  const current = existsSync(outPath) ? readFileSync(outPath, 'utf8') : null;
-  const stale = current !== expected;
+  const expectedBridges = await renderBridgesSource(reg, root);
+  const expectedTheaters = await renderTheatersSource(reg, root);
+  const bridgesOut = path.join(root, BRIDGES_REL);
+  const theatersOut = path.join(root, THEATERS_REL);
+  const curBridges = existsSync(bridgesOut) ? readFileSync(bridgesOut, 'utf8') : null;
+  const curTheaters = existsSync(theatersOut) ? readFileSync(theatersOut, 'utf8') : null;
+  const bridgesStale = curBridges !== expectedBridges;
+  const theatersStale = curTheaters !== expectedTheaters;
+  const stale = bridgesStale || theatersStale;
   if (checkOnly) {
-    return { ok: !stale, stale, registry: reg, outPath };
+    return { ok: !stale, stale, registry: reg, outPath: bridgesOut, theatersOutPath: theatersOut };
   }
-  if (stale) {
-    mkdirSync(path.dirname(outPath), { recursive: true });
-    writeFileSync(outPath, expected, 'utf8');
+  if (bridgesStale) {
+    mkdirSync(path.dirname(bridgesOut), { recursive: true });
+    writeFileSync(bridgesOut, expectedBridges, 'utf8');
   }
-  return { ok: true, changed: stale, registry: reg, outPath };
+  if (theatersStale) {
+    mkdirSync(path.dirname(theatersOut), { recursive: true });
+    writeFileSync(theatersOut, expectedTheaters, 'utf8');
+  }
+  return { ok: true, changed: stale, registry: reg, outPath: bridgesOut, theatersOutPath: theatersOut };
 }
 
 /**
- * 登记任务进 registry.json 并同步 bridges.generated.tsx。
+ * 登记任务进 registry.json 并同步 bridges.generated.tsx / theaters.generated.tsx。
  * @param {string} taskName
- * @param {{ kind?: 'native'|'custom-bridge'|'bridge', eval?: 'config-only'|'task-eval', samples?: number|'auto', audio?: boolean, composition?: string }} [opts]
+ * @param {{ kind?: 'native'|'custom-bridge'|'bridge'|'theater', eval?: 'config-only'|'task-eval'|'theater', samples?: number|'auto', audio?: boolean, composition?: string }} [opts]
  * @param {string} [root]
  */
 export async function registerTask(taskName, opts = {}, root = ROOT) {
@@ -300,13 +385,14 @@ export async function registerTask(taskName, opts = {}, root = ROOT) {
       .map(([, entry]) => entry.composition),
   );
   const prev = reg.tasks[taskName];
+  const isTheater = opts.kind === 'theater' || files.spec?.engine === 'theater';
   const composition = opts.composition ?? prev?.composition ?? compositionIdForTask(taskName, existingIds);
   reg.tasks[taskName] = {
     composition,
-    kind: opts.kind ?? prev?.kind ?? 'bridge',
-    eval: opts.eval ?? prev?.eval ?? 'task-eval',
-    audio: opts.audio ?? prev?.audio ?? files.hasAudio,
-    samples: opts.samples ?? prev?.samples ?? 'auto',
+    kind: opts.kind ?? prev?.kind ?? (isTheater ? 'theater' : 'bridge'),
+    eval: opts.eval ?? prev?.eval ?? (isTheater ? 'theater' : 'task-eval'),
+    audio: opts.audio ?? prev?.audio ?? Boolean(files.hasAudio || files.spec?.bgm?.src),
+    samples: opts.samples ?? prev?.samples ?? (isTheater ? 1 : 'auto'),
   };
   writeRegistry(reg, root);
   const synced = await syncBridges(root);
@@ -341,6 +427,22 @@ export async function evaluateRegisteredTask(taskName, meta, root = ROOT) {
   if (meta.eval === 'config-only') {
     const tl = buildFrameTimeline(spec);
     return { ...tl, audio: normalizeAudio(spec?.audio), narrationData: null, rhythm: null, analysis: null };
+  }
+  if (meta.eval === 'theater') {
+    const compiled = compileTheater(spec);
+    return {
+      width: compiled.width,
+      height: compiled.height,
+      fps: compiled.fps,
+      durationInFrames: compiled.durationInFrames,
+      duration: compiled.duration,
+      segments: compiled.segments,
+      compiled,
+      audio: normalizeAudio(spec?.bgm?.src ?? spec?.audio),
+      narrationData: null,
+      rhythm: null,
+      analysis: null,
+    };
   }
   const files = await detectTaskFiles(taskName, root);
   const readJson = (rel) => (rel ? JSON.parse(readFileSync(path.join(taskDir, rel.replace(/^\.\//, '')), 'utf8')) : null);

@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 口播 / 旁白时间轴（`docs/NARRATION.md` A 档的最小可用）。
+ * 口播 / 旁白时间轴（`docs/spec/NARRATION.md` A 档的最小可用）。
  *
  * ## 为什么需要它
  *
@@ -34,7 +34,7 @@
  * 表里只写"谁在第几秒说多久"，剩下的派生量由 `makeNarration()` 算：
  * `end`（说完的时刻）、`gapToNext`、`totalSpeech`（说话总时长）、`speechRatio`（占比）、
  * 以及 `warnings`（叠句 / 超出片子时长 / 起点为负 / 留白不足）。
- * 这些都是 `docs/NARRATION.md` §5 里列出的验收口径 —— 以前每个任务各写一遍。
+ * 这些都是 `docs/spec/NARRATION.md` §5 里列出的验收口径 —— 以前每个任务各写一遍。
  */
 
 /** 默认：一句说完之后至少留这么多秒的画面（「看得清」的底线，见 NARRATION.md §5.2）。 */
@@ -65,7 +65,7 @@ export const TAIL = 1.0;
 /**
  * 把一张"随便写写"的句子表归一成排好序、带派生量的表，并做一遍体检。
  *
- * 两种写法都收（`docs/NARRATION.md` A 档 / C 档）：
+ * 两种写法都收（`docs/spec/NARRATION.md` A 档 / C 档）：
  *   · 句子级：`{ id, text, start, dur }`
  *   · 词级（`anim say` 的产物，也就是文档里说的 `lyrics.json`）：`{ id, text, words: [{w,start,end}] }`
  *     —— 缺 `start`/`dur` 时**由词级时间戳推**（`start = min(words.start)`、`dur = 说完 − 起点`）。
@@ -112,7 +112,7 @@ export function makeNarration(spec, opts = {}) {
     lines[i].gapToNext = i + 1 < lines.length ? lines[i + 1].start - lines[i].end : Infinity;
   }
 
-  // 体检（`docs/NARRATION.md` §5 的 1 / 2 两条）
+  // 体检（`docs/spec/NARRATION.md` §5 的 1 / 2 两条）
   const dur = Number(opts.duration ?? 0);
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
@@ -200,7 +200,7 @@ function head(s, n = 18) {
  *
  * ## 词级时间戳（C 档，`type.karaoke` 用）
  *
- * 表里带 `words` 时（`anim say` 写的，见 `docs/NARRATION.md` C 档），场景里直接：
+ * 表里带 `words` 时（`anim say` 写的，见 `docs/spec/NARRATION.md` C 档），场景里直接：
  *
  * ```js
  * const l = ctx.narration.at(f.t) ?? ctx.narration.recent(f.t, 1.2);

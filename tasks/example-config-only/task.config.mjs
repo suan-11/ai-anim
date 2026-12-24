@@ -14,7 +14,7 @@
 //     所以 1 拍 = 0.5 秒（beatTime() 的兜底：beat × 60 / 120）。
 //
 // 看某个模板有哪些参数、默认值是多少（这条命令不渲染任何东西）：
-//   node scripts/anim.mjs shots            # 11 个模板各是什么
+//   node scripts/anim.mjs shots            # 29 个模板各是什么
 //   node scripts/anim.mjs shots chart      # 只这一个模板的全部参数与默认值
 //
 // 这支片子为什么没有音乐：这四段（title / chart / kinetic / outro）都不读音频，

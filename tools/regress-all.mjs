@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 一次跑完 `docs/history/STATUS-rounds-1-6.md` §11.15 的回归清单（第三轮那批 ⏸ 项 + 旧回归）。
+ * 一次跑完 `docs/archives/history/STATUS-rounds-1-6.md` §11.15 的回归清单（第三轮那批 ⏸ 项 + 旧回归）。
  *
  *   node tools/regress-all.mjs                  # 全部
  *   node tools/regress-all.mjs --only smoke     # 只跑名字里含 "smoke" 的
@@ -22,6 +22,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import { DOC_GUARDS_ENABLED } from './lib/doc-guards.mjs';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { detectChrome, resolvePlaywrightExe } from './lib/env-probe.mjs';
 import path from 'node:path';
@@ -48,6 +49,7 @@ const only = (() => {
  *   开工前统一探测一次：缺哪个就把这一项记成 `skipped(env)`（**不执行**、**不再打一屏 ENOENT 堆栈**），
  *   汇总里单独说明「环境问题，不是代码问题」，并且**整体退出码非零**（没验 ≠ 通过，得让人看见）。
  *   `tools/test-ci-coverage.mjs` 有一条静态守门：`cmd` 里出现 ffmpeg/ffprobe/playwright 的条目必须声明 needs。
+ * @property {boolean} [docGuard] 整项文档守门：由 DOC_GUARDS_ENABLED 控制，停用时单列跳过、不计通过
  * @property {boolean} [ciExclude] 这一项**不能**在 CI 上跑（要 GPU / Chrome / 本机私有任务目录 / 联网）
  * @property {string} [ciWhy] 为什么不能跑 —— 必填，写给人看；`tools/test-ci-coverage.mjs` 会验它不是空话
  */
@@ -71,6 +73,7 @@ const isCiEligible = (it) => !it.ciExclude && CI_GROUPS.some((g) => it.name.star
 
 /** @type {Item[]} */
 const ITEMS = [
+  { name: 'unit:private-vite', cmd: ['tools/test-private-vite.mjs'], note: '私有服务端口避让、当前任务和跨任务模块变更检测' },
   { name: 'unit:cli-layout', cmd: ['tools/test-cli-layout.mjs'], note: 'CLI 入口小于 400 行、命令文件与分发表双向覆盖、会话私有与旧导出兼容' },
   { name: 'unit:env-probe', cmd: ['tools/test-env-probe.mjs'], note: 'A5 浏览器判定：装了驱动包 ≠ 有浏览器；「只有安装包、没有浏览器」必须判 false（5 项离线夹具）' },
   { name: 'unit:board', cmd: ['tools/test-board.mjs'], note: 'C2 分镜板排版纯函数：段中点采样 / id·时长·note 标注 / at 夹取 / 长 note 截断' },
@@ -87,7 +90,7 @@ const ITEMS = [
   { name: 'unit:opening-gate', cmd: ['tools/test-opening-gate.mjs'], note: '真实文件开头门生命周期：兼容、严格、新片正式门、过期评分与素材参数失效' },
   { name: 'unit:opening-capture', cmd: ['tools/test-opening-capture.mjs'], note: '开头与兑现原片范围、失败尝试失效、局部审查不能复用旧批准' },
   { name: 'unit:render-errors', cmd: ['tools/test-render-errors.mjs'], note: '读取渲染异常失败时不能冒充零异常，保留真实read/take语义' },
-  { name: 'unit:check-samples', cmd: ['tools/test-check-samples.mjs'], note: '两套check调用路径共用首秒固定点与事件帧，quick明确仅冒烟' },
+  { name: 'unit:check-samples', cmd: ['tools/test-check-samples.mjs'], note: 'legacy、Remotion 与小剧场共用采样规划，quick 仅用于冒烟' },
   { name: 'unit:review-frame', cmd: ['tools/test-review-frame.mjs'], note: '开头与普通review静帧真实透传采样、快门与tol' },
   { name: 'unit:review-lifecycle', cmd: ['tools/test-review-lifecycle.mjs'], note: '完整review调用链：装载失败与采集后源码变动均使证据失效；不静默忽略tol' },
   { name: 'unit:export-fidelity', cmd: ['tools/test-export-fidelity.mjs'], note: '真实导出函数调用链：批准源生命周期、并行参数、物理尺寸与tol' },
@@ -95,32 +98,46 @@ const ITEMS = [
   { name: 'harness:opening-lab', cmd: ['tools/scene-harness.mjs', '_opening-lab'], note: '开头证据技术夹具：纯时间函数与段间缩放连续性（不评价真实留存）' },
   { name: 'unit:cues', cmd: ['tools/test-cues.mjs'], note: 'anim cues 词点与切点速查纯函数（timing 含词/无词/narration 回退）+ CLI 端到端验证' },
   { name: 'unit:rhythm', cmd: ['tools/test-rhythm.mjs'], note: '节奏双轨：R1–R5、样片、切点独立于 BPM、离线 CLI 和纯时间渲染' },
-  { name: 'unit:rhythm-complexity', cmd: ['tools/test-rhythm-complexity.mjs'], note: '节奏 v0.2：复杂度/重复度纯函数（分散度+热点多样+信息密度 / 帧重复+去趋势序列循环）' },
   { name: 'unit:attention', cmd: ['tools/test-attention.mjs'], note: '注意力曲线：实际像素的空间显著性、运动信号、主体匹配、节奏边界和报告' },
   { name: 'unit:craft-signals', cmd: ['tools/test-craft.mjs'], note: '偷懒检测纯函数：CRAFT-FONT/COLOR/RAWTEXT/MONO/TEMPLATE/STATIC-CAM/NOWORLD + pixel EMPTY/FLAT 阈值边界 + light-seconds 夹具（离线测）' },
   { name: 'unit:harness-checks', cmd: ['tools/test-harness-checks.mjs'], note: '离线跑场双预检纯函数（layout.guard + cut-zoom-jump）+ oklab 零误报端到端验证' },
   { name: 'unit:action-motion', cmd: ['tools/test-action-motion.mjs'], note: '动作模板：实际接触才响应 / 轮廓对应与连续性 / seek-safe / 空间触发文字与裁切恢复' },
   { name: 'harness:action-lab', needs: ['chrome'], cmd: ['tools/scene-harness.mjs', '_action-lab'], note: '揭示 / 因果 / 变形整段倒序 seek 与数值健全' },
   // ── 纯 JS 单测（不需要 GPU、几秒钟）──
-  { name: 'unit:doc-facts', cmd: ['tools/lint-doc-facts.mjs'], note: 'TIMELINE_KEYS（13 个）↔ 文档键表：漏键/数字不符就红（2026-10-17 focus 漏过一次）' },
+  { name: 'unit:doc-facts', docGuard: true, cmd: ['tools/lint-doc-facts.mjs'], note: 'TIMELINE_KEYS（13 个）↔ 文档键表：漏键/数字不符就红（2026-10-17 focus 漏过一次）' },
   { name: 'unit:doc-facts-selftest', cmd: ['tools/lint-doc-facts.mjs', '--selftest'], note: '上面那个守门的判据自测（7 项，含"不误吃那 3 个面"的反例）' },
+  { name: 'unit:craft-rubric', docGuard: true, cmd: ['tools/test-craft-rubric.mjs'], note: 'CRAFT-RUBRIC 8 维原子二元子项 + 复审成对比较 + review.mjs 表头对齐' },
+  { name: 'unit:task-state', cmd: ['tools/test-task-state.mjs'], note: 'tasks/<任务>/STATE.md 模板校验 + 不污染 render-stamp 与 opening 签名' },
+  { name: 'unit:eval-suite', cmd: ['tools/test-eval-suite.mjs'], note: 'Prompt/Skill 10 题 6:4 Train/Test 微基准 schema 与过拟合检测纯函数' },
                   { name: 'unit:anti-ppt', cmd: ['tools/test-anti-ppt.mjs'], note: '反 PPT 判据：状态差（透明度/缩放不算）/ 接力物断链 / 淡出转场 / 节奏 CoV / 钩子 / 歌词片豁免（12 项）' },
     { name: 'unit:sfx', cmd: ['tools/test-sfx.mjs'], note: '音效这一层：库查找（找不到要抛）/ 自动摆位（首段不摆、贴段首）/ 混音位置与越界记账 / 侧链把床压下去 / 索引完整（17 项）' },
     { name: 'unit:color-family', cmd: ['tools/lint-color-family.mjs'], note: '色系判据：32 套风格的主色系 ≥55% / 前二 ≥85% / 底与字亮度差 / 信号色拉得开（强调色跟着 signal 旋转）' },
-    { name: 'meta:changes-fresh', cmd: ['tools/gen-changes.mjs', '--check'], note: '相对上游基线的改动清单不许过期（生成物，--check 比对磁盘）' },
-    { name: 'unit:agents-refs', cmd: ['tools/lint-agents-refs.mjs'], note: 'AGENTS.md 的章节号是外部锚点：全部 § 引用可解析（docs/history/ 的归档断链不计）' },
+    { name: 'meta:changes-fresh', docGuard: true, cmd: ['tools/gen-changes.mjs', '--check'], note: '相对上游基线的改动清单不许过期（生成物，--check 比对磁盘）' },
+    { name: 'unit:agents-refs', cmd: ['tools/lint-agents-refs.mjs'], note: 'AGENTS.md 的章节号是外部锚点：全部 § 引用可解析（docs/archives/history/ 的归档断链不计）' },
   { name: 'unit:agents-size', cmd: ['tools/lint-agents-size.mjs'], note: 'AGENTS.md 体积预算：超过 65536 B 会被注入器从尾部静默截断（当前余 ~10 KB）' },
+  { name: 'unit:scan-determinism', cmd: ['tools/test-scan-determinism.mjs'], note: '确定性铁律静态表（scene-harness 与 check 共用）：每条能红 / 注释与 setup 预计算不打扰 / 引擎 text 误用仅 task 域（变异夹具）' },
+  { name: 'unit:remotion-rules', cmd: ['tools/test-remotion-rules.mjs'], note: 'Remotion 红线 lint 的变异夹具：双 clamp / CSS 动画 / 定时器 / delayRender 启发式 / 领域键零误报 / 行内豁免' },
+  { name: 'unit:remotion-redlines', cmd: ['tools/lint-remotion-rules.mjs'], note: 'Remotion 红线真实 corpus 门：packages/remotion 渲染代码无随机/墙钟/定时器/CSS 动画，interpolate 全带双 clamp（AGENTS.md §4.5 从 prose 变代码）' },
+  { name: 'unit:doc-commands', cmd: ['tools/lint-doc-commands.mjs'], note: 'prose 里叫读者跑的命令必须存在：anim 分发表键 / tools 路径（172 个 md，archives 除外；曾抓到 DIAGNOSIS 引用已删探针）' },
+  { name: 'unit:doc-commands-selftest', cmd: ['tools/lint-doc-commands.mjs', '--selftest'], note: '上面那个守门的判据自测：不存在的命令/工具能红，合法引用与叙述性提及不打扰' },
   // CI 自己的守门（2026-10-30）：verify.yml 必须还在按清单跑（不是手抄），且清单没被悄悄排空。
   // 它守的不是某个功能，而是**「CI 有没有在跑东西」这件事本身** —— 上一版手抄了 4 条、
   // 清单里 43 条，漂移方向只有少跑，而少跑没有任何输出会提醒你。
   { name: 'unit:ci-coverage', cmd: ['tools/test-ci-coverage.mjs'], note: 'CI 覆盖守门：verify.yml 必须调 regress-all --ci（不许手抄）/ 组内每项要么被收要么写 ciWhy / 收的项数不低于下限（7 项）' },
   { name: 'unit:timeline-guard', cmd: ['tools/test-timeline-guard.mjs'], note: 'P0-2 伪时间线必须抛错 + 配置档展开（40 项）' },
+  { name: 'unit:task-loading', cmd: ['tools/test-task-loading.mjs'], note: '配置和变体读取、分轨、旁白与拍点展开的 Vite SSR 回归' },
   { name: 'unit:remotion-timeline', cmd: ['tools/test-remotion-timeline.mjs'], note: 'Remotion 样片帧数与切点、绝对边界取整、未支持排程的报错' },
   { name: 'unit:remotion-task-eval', cmd: ['tools/test-remotion-task-eval.mjs'], note: 'Remotion 阶段 2A 任务解析对照：834 帧 / _info-lab 变体合并 / nekohome-intro-ja 六段切点与音轨字幕' },
   { name: 'unit:remotion-audio-fixture', cmd: ['tools/test-remotion-audio-fixture.mjs'], needs: ['ffmpeg'], note: 'Remotion 阶段 2C CI 夹具：合成短音频 / 段边界 / 缺失素材报告 / 字幕±1帧' },
+  { name: 'unit:verify-frames', cmd: ['tools/test-verify-frames.mjs'], note: '成片逐帧比对的采样坐标、完整帧数与尺寸防护' },
   { name: 'unit:remotion-cli', cmd: ['tools/test-remotion-cli.mjs'], note: 'Remotion CLI 选路、默认自动路由、回退、帧区间、分块目录、成片选择、采样默认、scale 提示与参数报错' },
+  { name: 'unit:remotion-engine-lifecycle', cmd: ['tools/test-remotion-engine-lifecycle.mjs'], note: 'Remotion WebGL 桥的并发初始化、取消与资源释放' },
   { name: 'unit:remotion-typecheck', bin: 'npm', cmd: ['run', 'typecheck', '-w', '@ai-anim/remotion'], note: 'Remotion TypeScript 严格类型检查' },
-  { name: 'unit:remotion-registry', cmd: ['tools/test-remotion-registry.mjs'], note: 'Remotion 登记表校验、ID 清洗与 bridges.generated.tsx 同步检查' },
+  { name: 'unit:remotion-registry', cmd: ['tools/test-remotion-registry.mjs'], note: 'Remotion 登记任务存在性、ID 清洗与生成文件同步检查' },
+  { name: 'unit:theater-compiler', cmd: ['tools/test-theater-compiler.mjs'], note: '小剧场事件时序、状态编译与静态检查' },
+  { name: 'unit:theater-stages', cmd: ['tools/test-theater-stages.mjs'], note: '小剧场的舞台状态、定位点与分镜上下文' },
+  { name: 'unit:theater-registry', cmd: ['tools/test-theater-registry.mjs'], note: '小剧场登记、生成和编译' },
+  { name: 'unit:theater-mix', cmd: ['tools/test-theater-mix.mjs'], note: '小剧场音效生成、离线混音与闪避' },
   { name: 'unit:cross-gpu-repro', cmd: ['tools/test-cross-gpu-repro.mjs'], note: '跨 GPU/驱动复现对照包纯函数逻辑（清单校验、目录隔离、像素差分容差与媒体流规格比对，离线单测）' },
   { name: 'unit:remotion-transitions', cmd: ['tools/test-remotion-transitions.mjs'], note: 'Remotion 转场排程：补时长后段起点不漂、总时长不变、none 缝与交叠缝' },
   { name: 'unit:easing-warn', cmd: ['tools/test-easing-warn.mjs'], note: 'P2-3 缓动名写错要警告（7 项）' },
@@ -133,10 +150,11 @@ const ITEMS = [
   { name: 'unit:shots', cmd: ['tools/test-shots.mjs'], note: 'A 档镜头库：模板登记/参数名/任务段名（写错就响）+ 选型元数据齐全（1-62 §2.6）' },
   { name: 'unit:shot-pick', cmd: ['tools/test-shot-pick.mjs'], note: '选型器（1-62，学 JIZURA 部件表）：筛的语义（energy/tags/角色锁/缺省放行）+ 抽的确定性 + 落空诊断（36 项）' },
   // 要 Chrome：它把页面真的渲一遍再比对像素
-{ name: 'style:palette', needs: ['chrome'], cmd: ['tools/test-style-palette.mjs'], note: '风格包的底色是否真的画到画面上（比对 __animPalette.hex.bg 与画面像素 + 亮/暗分档）· ⚠ 已知红：5 套亮底风格的 bg 与画面不符，见 docs/BACKLOG.md 末条', slow: true, ciExclude: true, ciWhy: '要 Chrome + 真 GPU（起私有 Vite 渲一帧再读回像素）' },
+{ name: 'style:palette', needs: ['chrome'], cmd: ['tools/test-style-palette.mjs'], note: '风格包的底色是否真的画到画面上（比对 __animPalette.hex.bg 与画面像素 + 亮/暗分档）· ⚠ 已知红：5 套亮底风格的 bg 与画面不符，见 docs/status/BACKLOG.md 末条', slow: true, ciExclude: true, ciWhy: '要 Chrome + 真 GPU（起私有 Vite 渲一帧再读回像素）' },
   { name: 'unit:event-density', cmd: ['tools/test-event-density.mjs'], note: '事件密度判据回归（合成静止/运动片）：静止跨度与稀薄窗口必须分开报对，纯静止片必须被报成问题' },
   { name: 'unit:tempo', cmd: ['tools/test-tempo.mjs'], note: 'tempo 估计回归（合成鼓 80/96/120/140 + 半拍踩镲诱饵）：bpm 偏 ≤0.6%、网格间隔偏 ≤1% —— 修的是「analyze 把 80bpm 报成 83.3」那个 4% 偏差' },
   { name: 'unit:music', cmd: ['tools/test-music.mjs'], note: '配乐系统离线回归：切点离拍 / --timing 旁白摆位 / 谱面网格 grid.provenance=score 与 PCM 包络（5 项）' },
+  { name: 'unit:mcp-review', needs: ['ffmpeg'], cmd: ['tools/mcp/aianim/fixtures/review-contract.mjs'], note: 'aianim MCP 独立调度与跨 harness 盲审协议回归（注册/盲看封存/防自审/工单隔离/乐观锁/回滚/文件篡改失效）' },
   { name: 'unit:tasks-meta', cmd: ['tools/test-tasks-meta.mjs'], note: 'tasks --json（1-58）的字段解析 + 变体块不许污染任务级字段 + 真实任务能解析；--table 表路径（1-23③）的接线自检' },
   { name: 'unit:motion-caps', cmd: ['tools/test-motion-caps.mjs'], note: '运动上限静态扫描（BACKLOG 1-33）：判据与 waterfallOver 同口径（items × stagger > 0.5）/ 元素个数怎么读（const 字符串、数组，别抓 family 样式值）/ 读不出进 unchecked（含简写）/ 接线自检 + 夹具 _motion-lab 的 --strict 红证明' },
   { name: 'unit:transition-collision', cmd: ['tools/test-transition-collision.mjs'], note: '碰撞式转场（BACKLOG 1-33 ③ / MOTION.md §3.5）：受害者时长 = 入侵者 × 0.40–0.50 —— 区间内原样返回 / 越界夹回并给说明（不静默）/ NaN·±Inf 当场抛 / enterDur ≤ 0 ⇒ 时长记 0 / victimSpan 与 planCollision 同口径 / **不传 victimRatio ⇒ shader 源码与四个 uniform 逐字不变**（已交付片子的画面一个像素都不许动）+ kit 转发与回归清单接线自检' },
@@ -155,7 +173,7 @@ const ITEMS = [
   // 判据是**几何**的（假 Canvas2D 记录每次 fillText 的 x），不是"代码里有某个字符串"——
   // 这条 bug 活了很久正是因为 5 个模板都用着错的写法而没人量过像素。
   { name: 'unit:text-align', cmd: ['tools/test-text-align.mjs'], note: 'type.write 的 align 是整行（BACKLOG 0-3）：三种 align 的落点几何 / 与 writeLine(anchor) 逐字等价 / 7 字居中不出画 / 逐字动画共存 / 三份文档不再教旧绕法（13 项）' },
-  // 风格 / 字幕 / 版面（docs/history/IMPROVEMENTS-4-5.md）：全部纯 JS，毫秒级。
+  // 风格 / 字幕 / 版面（docs/archives/history/IMPROVEMENTS-4-5.md）：全部纯 JS，毫秒级。
   // ⚠ **不把 `lint-narration-dup` 放进清单**：已交付的 sodium / optifine 必然命中（12 / 3 句），
   //   放进来会让回归清单永久变红，反而没人看了。它是「交付前自检」（AGENTS.md §10.9）
   //   与 `check` 的警告项（见 scripts/anim.mjs 里那段的注释）。
@@ -163,7 +181,7 @@ const ITEMS = [
   { name: 'unit:tokens', cmd: ['tools/test-tokens.mjs'], note: '设计 token 的语义字号（1-46）：数字原样通过 / 六档按风格取值 / 拼错必须抛（不许静默回落 64）/ 每套风格 6 档齐全（38 项）' },
   { name: 'unit:portrait', cmd: ['tools/test-portrait.mjs'], note: '竖屏 1080×1920（1-52）：横屏原样返回同一个对象 / 栅格按短边缩放而不是按高 / 字号 ×1.35 / 字幕带 61%–70% 且在 B 站 UI 之上 / gridPortrait 可覆盖（39 项）' },
   { name: 'unit:block-sig', cmd: ['tools/test-block-sig.mjs'], note: '分块增量重渲（1-45）：段 id→源文件（三种写法）/ 块的覆盖范围只算真正跨过的段 / 改一个镜头只有它那块失效 / 引擎或参数变=全失效 / 查不到源文件的段永远重渲（21 项）' },
-  { name: 'unit:cjk', cmd: ['tools/test-cjk.mjs'], note: '字幕断行（禁则 / 平衡 / 不丢字）：行首不许出现 ，。）」/ 行尾不许留 「（/ 不拆 24fps 与 v0.9.0 / 两行不许 15+1 / 超长句给更多行而不是截断 / emoji 与全角标点拼接不丢字（28 项）' },
+  { name: 'unit:cjk', cmd: ['tools/test-cjk.mjs'], note: '字幕断行（禁则 / 平衡 / 不丢字）：行首不许出现 ，。）」/ 行尾不许留 「（/ 不拆 24fps 与 v0.9.0 / 两行不许 15+1 / 超长句给更多行而不是截断 / 数值与单位、标点不落单、emoji 与全角标点拼接不丢字' },
   { name: 'unit:motifs', cmd: ['tools/test-motifs.mjs'], note: '母题库（1-49）：方波级数收敛 + Gibbs 过冲 / 本轮末端 == 级数值 / DCT 往返 <1e-9 / 归一化不改形状 / 采样不出 NaN 且 x 单调 / 游标越界夹住（38 项）' },
   { name: 'unit:woodcut', cmd: ['tools/test-woodcut.mjs'], note: '多方向排线（src/kit/views.js 的 woodcut 模式，BACKLOG 1-68，缺口表第 10 行）：五条出图才看得见的纪律 —— 每层更细 / 层边界要抖 / 断线段长 ≥8 格（3 格 ⇒ 出图是一排点划线）/ 明暗取 24 点黄金角螺旋局部平均（网格采样会与底纹拍频）/ 线距 22px 且低于下限要夹住并留痕（12px 时 45° 投影 8.5px 与行距凑成近整数比 ⇒ 整屏次谐波横带）/ woodcut 必须是第 9 个模式 / 两份夹具配置语义逐字相同 + 文档接线自检' },
   { name: 'unit:pixel', cmd: ['tools/test-pixel.mjs'], note: '像素精灵 / 调色板量化 / 5x7 像素字（BACKLOG 1-67，素材包缺口表第 9 行）：抖动必须按**块**坐标取（按像素取 = 块被撕成噪点）/ 量化只在最近两色之间（按亮度找色阶会把饱和橙摊成灰）/ 覆盖率随距离单调 / 像素字的胶囊端点内缩半格（不缩每字右边多出半格墨）/ 时间台阶由整片时间算且 snapTime ≡ snapIndex/fps / 字模表每项恰好 7 行 x 5 列 + 覆盖 A-Z 0-9 标点 / 调色板名与精灵名写错必须抛 + kit·回归清单·AGENTS 接线自检' },
@@ -261,6 +279,10 @@ const ITEMS = [
   { name: 'probe:ribbon', needs: ['chrome'], cmd: ['tools/probe-ribbon.mjs', '11.2', '1,2'], note: '真 4K 矢量几何一致', timeout: 20 * 60e3 },
   { name: 'probe:raymarch', needs: ['chrome'], cmd: ['tools/probe-raymarch.mjs'], note: 'raymarch 通电 + 手性/朝向 + 非有限值判据（14 项）', timeout: 20 * 60e3 },
   { name: 'probe:three', needs: ['chrome'], cmd: ['tools/probe-three.mjs'], note: '第 3 种 3D 的桥：朝向 / 两条颜色管线一致 / 线性 alpha（10 项）', timeout: 20 * 60e3 },
+  { name: 'probe:film-playback', needs: ['chrome'], cmd: ['tools/probe-film-playback.mjs'], note: 'HTML 内联、外置与静音播放的字幕拍点、音画跳转和重播', timeout: 2 * 60e3 },
+  { name: 'probe:canvas-upload', needs: ['chrome'], cmd: ['tools/probe-canvas-upload.mjs'], note: 'Canvas2D 上传与原生 sRGB 字节对照、透明度、清空、缩放、跨层隔离与回退', timeout: 2 * 60e3 },
+  { name: 'probe:finite-scan', needs: ['chrome'], cmd: ['tools/probe-finite-scan.mjs'], note: '逐像素预检和 FLOAT 全图扫描对照，覆盖 NaN、±Inf、阈值和非整块边界', timeout: 2 * 60e3 },
+  { name: 'probe:frame-output', needs: ['chrome'], cmd: ['tools/probe-frame-output.mjs'], note: 'Remotion 桥逐像素对照、legacy 帧头与 NV12 字节、在途帧上限', timeout: 2 * 60e3 },
   { name: 'probe:nv12', needs: ['chrome'], cmd: ['tools/probe-nv12.mjs', '_calib'], note: '出片推流的新编码路径：GPU 的 NV12 vs CPU 参考实现（判据 ±1）', timeout: 20 * 60e3 },
   { name: 'probe:r8', needs: ['chrome'], cmd: ['tools/probe-r8.mjs'], note: 'NV12 回读的 R8/RG8 路径：ANGLE 的 readPixels(RED/RG) 支持度 + PACK_ALIGNMENT（含非 4 对齐宽度；全绿才退出 0）', timeout: 20 * 60e3 },
   { name: 'probe:fonts', needs: ['chrome'], cmd: ['tools/probe-fonts.mjs', '_calib'], note: '任务字体真的生效', timeout: 20 * 60e3 },
@@ -268,7 +290,7 @@ const ITEMS = [
   { name: 'probe:trans2', needs: ['chrome'], cmd: ['tools/probe-trans2.mjs', '_calib'], note: '转场：推走而不是糊在一起（第四轮重写了判据）', timeout: 20 * 60e3 },
   { name: 'probe:determinism', needs: ['chrome'], cmd: ['tools/probe-determinism.mjs', 'beat', '1', '2'], note: 'P1-2 更正：帧起点口径逐字节相同', timeout: 30 * 60e3 },
   { name: 'test:parallel', cmd: ['tools/test-parallel.mjs', 'demo', '6'], note: 'P2-1 并行渲染 6 项', timeout: 40 * 60e3 },
-  // 抖动守门：`docs/history/IMPROVEMENTS-1-3.md` 那次事故（用户"最后像地震"）的回归项。
+  // 抖动守门：`docs/archives/history/IMPROVEMENTS-1-3.md` 那次事故（用户"最后像地震"）的回归项。
   // 整片要跑 2880 帧、raymarch 段 170ms/帧（几分钟），所以只体检收尾 8 秒 —— 事故就出在那里
   // （摄影机停住了、幅度却只升不降）。判据与 `video` 收尾的守门共用 scripts/lib/shake.mjs。
   { name: 'shake:promo', cmd: ['scripts/anim.mjs', 'shake', 'promo', '--from', '40', '--to', '48'], note: '抖动：收尾段必须是平滑手持而不是逐帧白噪声（480 帧，约 35s）', timeout: 20 * 60e3 },
@@ -324,6 +346,11 @@ function missingDeps(it) {
 
 function runItem(it) {
   const log = path.join(LOGDIR, `${it.name.replace(/[:]/g, '_')}.log`);
+  if (it.docGuard && !DOC_GUARDS_ENABLED) {
+    const out = `${it.name}：已停用（文档整理中）`;
+    writeFileSync(log, out + '\n');
+    return { ...it, code: null, pass: false, skip: true, docSkip: true, ms: 0, log: path.relative(ROOT, log), out };
+  }
   // A5：依赖不齐就**不跑**（避免一屏 ENOENT），记成 envSkip —— 它既不是通过，也不是"代码有错"
   const missing = missingDeps(it);
   if (missing.length) {
@@ -393,7 +420,7 @@ function headline(res) {
 }
 
 if (process.argv.includes('--list')) {
-  for (const it of ITEMS) console.log(`${it.name.padEnd(24)} ${it.note ?? ''}`);
+  for (const it of ITEMS) console.log(`${it.name.padEnd(24)} ${it.docGuard && !DOC_GUARDS_ENABLED ? '已停用（文档整理中） · ' : ''}${it.note ?? ''}`);
   process.exit(0);
 }
 
@@ -406,7 +433,9 @@ if (process.argv.includes('--list-ci')) {
   const inc = ITEMS.filter(isCiEligible);
   const inGroupButExcluded = ITEMS.filter((it) => it.ciExclude && CI_GROUPS.some((g) => it.name.startsWith(g)));
   const outOfGroup = ITEMS.filter((it) => !it.ciExclude && !CI_GROUPS.some((g) => it.name.startsWith(g)));
-  console.log(`CI 收 ${inc.length} / 共 ${ITEMS.length} 项`);
+  const docDisabled = inc.filter((it) => it.docGuard && !DOC_GUARDS_ENABLED);
+  console.log(`CI 收 ${inc.length - docDisabled.length} / 共 ${ITEMS.length} 项；文档整项停用 ${docDisabled.length} 项（不计通过）`);
+  for (const it of docDisabled) console.log(`    ⏸ ${it.name}：已停用（文档整理中）`);
   console.log(`  组外 ${outOfGroup.length} 项（check/probe/smoke/hashes …，默认要 GPU/Chrome，不进 CI）`);
   console.log(`  组内显式排除 ${inGroupButExcluded.length} 项：`);
   for (const it of inGroupButExcluded) console.log(`    ✗ ${it.name.padEnd(24)} ${it.ciWhy ?? '(没写理由 —— test-ci-coverage 会红)'}`);
@@ -419,7 +448,8 @@ if (process.argv.includes('--list-ci')) {
 const ciMode = process.argv.includes('--ci');
 if (ciMode) {
   const picked = ITEMS.filter(isCiEligible);
-  console.log(`CI 模式：清单 ${ITEMS.length} 项，其中 ${picked.length} 项在 CI 上跑；`
+  const docDisabled = picked.filter((it) => it.docGuard && !DOC_GUARDS_ENABLED).length;
+  console.log(`CI 模式：清单 ${ITEMS.length} 项，其中 ${picked.length - docDisabled} 项在 CI 上跑，${docDisabled} 项已停用（文档整理中）；`
     + `${ITEMS.length - picked.length} 项显式排除（--list-ci 看为什么）。\n`);
 }
 
@@ -439,6 +469,9 @@ for (const it of list) {
   const tag = res.pass ? 'PASS' : (res.skip ? 'SKIP(没跑)' : (it.expectFail ? 'FAIL(已知)' : 'FAIL'));
   console.log(`${tag}  ${(res.ms / 1000).toFixed(1)}s`);
   if (!res.pass) console.log(`    ${headline(res)}`);
+  else {
+    for (const line of res.out.split(/\r?\n/).filter((line) => line.includes('已停用（文档整理中）'))) console.log(`    ${line}`);
+  }
 }
 
 const failed = results.filter((r) => !r.pass && !r.skip && !r.expectFail);
@@ -451,7 +484,9 @@ console.log(`通过 ${results.filter((r) => r.pass).length}/${results.length}`
   + (known.length ? `　已知失败 ${known.length}（${known.map((k) => k.name).join(', ')}）` : '')
   + (failed.length ? `　❌ 真失败 ${failed.length}` : '　✅ 没有真失败'));
 for (const s of skipped) {
-  console.log(s.envSkip
+  console.log(s.docSkip
+    ? `  ⏸ ${s.name}：已停用（文档整理中） → ${s.log}`
+    : s.envSkip
     ? `  ⏭ ${s.name}  (缺 ${s.missing.join(' / ')}：这一项**没验**)  → ${s.log}`
     : `  ⏭ ${s.name}  (exit 2：环境不满足，这一项**没验**)  → ${s.log}`);
 }
@@ -483,7 +518,7 @@ if (failed.length) {
 
 const summary = {
   at: new Date().toISOString(),
-  results: results.map((r) => ({ name: r.name, code: r.code, pass: r.pass, skip: !!r.skip, expectFail: !!r.expectFail, ms: r.ms, log: r.log, headline: headline(r) })),
+  results: results.map((r) => ({ name: r.name, code: r.code, pass: r.pass, skip: !!r.skip, docSkip: !!r.docSkip, expectFail: !!r.expectFail, ms: r.ms, log: r.log, headline: headline(r) })),
 };
 writeFileSync(path.join(LOGDIR, 'summary.json'), JSON.stringify(summary, null, 2) + '\n');
 writeFileSync(

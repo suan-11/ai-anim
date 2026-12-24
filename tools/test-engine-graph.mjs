@@ -63,6 +63,13 @@ ok('stripComments：注释里的 import 不计入（文档示例不算依赖）'
   assert.equal(paths[0], './real.js');
 });
 
+ok('stripComments：相邻注释、转义引号、未闭合注释与行尾', () => {
+  assert.equal(stripComments('a/**//**/b//end\nc/*unfinished'), 'ab\nc');
+  assert.equal(stripComments('a//end'), 'a');
+  const literal = String.raw`"x\"//xx"`;
+  assert.equal(stripComments(literal + '/*end*/'), literal);
+});
+
 ok('stripComments：字符串里的 // 不被当成注释（URL 那种）', () => {
   const src = "const u = 'http://x/y';\nimport a from './a.js';";
   const { paths } = parseImports(src);

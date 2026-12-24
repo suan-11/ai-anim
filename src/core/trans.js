@@ -19,10 +19,10 @@
  * ## ⑤ 受害者的退出时长 = 入侵者的 40–50%（可调用、可断言）
  *
  * 第四条只说了"甩走"，没说**甩多久**。外部项目 hyperframes 的 `reactive-displacement`
- * （`docs/REFERENCE-hyperframes.md` **518 行**）给了那个比例：**受害者的时长是入侵者的
+ * （`docs/reference/REFERENCE-hyperframes.md` **518 行**）给了那个比例：**受害者的时长是入侵者的
  * 40–50%**，三个并发的 tween 落在同一时间点。
  *
- * ⚠ **那是【外部经验值】，我方还没实测**（证据分级见 `docs/MOTION.md` §0）——
+ * ⚠ **那是【外部经验值】，我方还没实测**（证据分级见 `docs/guides/MOTION.md` §0）——
  * 这一层只是把它做成可调用、可断言的东西，不是宣布"40–50% 最好看"：
  *
  *   · `planCollision({ enterDur, ratio })` —— 纯函数（不碰 GPU），算出受害者该占的时长与
@@ -62,7 +62,7 @@ import { TRANSITION_FRAG } from './transition-frag.js';
 /**
  * 「受害者（被顶掉的旧内容）退出时长 ÷ 入侵者（新内容）入场时长」的**合法区间**。
  *
- * 出处：`docs/REFERENCE-hyperframes.md` **518 行**（`reactive-displacement`：
+ * 出处：`docs/reference/REFERENCE-hyperframes.md` **518 行**（`reactive-displacement`：
  * "受害者的时长是入侵者的 40-50%"）。
  * ⚠ **【外部经验值】，我方未实测** —— 我们证到的只是"越界会被夹取、夹取会说话"
  * （`tools/test-transition-collision.mjs` 钉着），**不是**"40–50% 在我们这儿最好看"。
@@ -92,7 +92,7 @@ function num(x) {
 /**
  * **碰撞式转场的比例计划**（纯函数：无副作用、不碰 GPU、不读时钟、不认识 `ctx`）。
  *
- * 规则（`docs/MOTION.md` §2 / §3.5，判据出处 `docs/REFERENCE-hyperframes.md` **518 行**，
+ * 规则（`docs/guides/MOTION.md` §2 / §3.5，判据出处 `docs/reference/REFERENCE-hyperframes.md` **518 行**，
  * 【外部经验值】，我方未实测）：**受害者退出时长 = 入侵者入场时长 × 0.40–0.50**。
  *
  * ```js
@@ -180,7 +180,7 @@ export function victimSpan(enterDur = 1, ratio = VICTIM_RATIO_DEFAULT) {
  * 为什么要有这一层：以前只有两条路 —— 'push'（甩镜，默认）与 'mix'（交叉溶解），
  * 想要别的（擦除 / 光圈 / 故障 / 像素化）就得整段 `handlesTransition: true` 自己写 shader。
  * 于是**大多数片子的切法只有两种**，而"切法"恰恰是"像不像一支片子"最便宜的杠杆
- * （BACKLOG 1-13；出处 `docs/REFERENCE-world-execute.md` §4 ④：对方 305 个镜头里大量用非溶解转场）。
+ * （BACKLOG 1-13；出处 `docs/reference/REFERENCE-world-execute.md` §4 ④：对方 305 个镜头里大量用非溶解转场）。
  *
  * ⚠ **不写 `transition` ⇒ 还是 'push'，逐像素与从前一致**（已交付片子的硬要求）。
  *   这与 `transitionPass` 的 `victimRatio` 是同一条纪律：新能力默认不改变旧画面。
@@ -309,7 +309,7 @@ export function transitionPass(gl, opts = {}) {
   const collision = hasRatio ? planCollision({ enterDur: 1, ratio: opts.victimRatio }) : null;
   /** 没给 fadeAt 也没给 ratio ⇒ 按**模式**取默认（`'push'` 仍是 0.55，逐像素不变）。 */
   const fadeAt = opts.fadeAt ?? (collision ? collision.fadeAt : transitionFadeAt(mode));
-  // 镜碎那一族已从转场层删掉（整帧 UV 变形做不出玻璃，见 docs/MOTION-SPIN-SHATTER.md 的复盘）。
+  // 镜碎那一族已从转场层删掉（整帧 UV 变形做不出玻璃，见 docs/reference/MOTION-SPIN-SHATTER.md 的复盘）。
   // 这三个 uniform 保留只为兼容：没有 shader 声明就没人读它们；别再往这里加新旋钮。
   // 百叶翻面的两个旋钮（段上 transitionOpts 可覆盖）
   const cols = opts.cols ?? 10;
