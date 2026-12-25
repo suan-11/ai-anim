@@ -627,7 +627,7 @@ node scripts/anim.mjs check <任务>
 | [`docs/pending/guides/FILM-HTML.md`](docs/pending/guides/FILM-HTML.md) | **单文件播放器**（`anim film-html` → 一个 HTML，双击就播）+ OpenFilm 对照 |
 | [`docs/pending/guides/SFX.md`](docs/pending/guides/SFX.md) | 音效层：从 SoundDino 取（授权/配额/记账）、`anim` 侧的接入缺口 |
 | [`docs/pending/guides/THREE.md`](docs/pending/guides/THREE.md) | 第 3 种 3D：Three.js 镜头 |
-| [`docs/guides/bridges.md`](docs/guides/bridges.md) | 可选外部桥：`anim ae` / `anim blender` 把时间表导出成 handoff + ExtendScript / Blender Python（离线、不渲染） |
+| [`docs/staging/bridges.md`](docs/staging/bridges.md) | 可选外部桥：`anim ae` / `anim blender` 把时间表导出成 handoff + ExtendScript / Blender Python（离线、不渲染） |
 | [`tools/pipeline/README.md`](tools/pipeline/README.md) | **提示词 → SDXL 静帧 + H3 视频 → reel + ai-anim 任务**（引擎播**帧序列**不播 mp4，见 [`docs/guides/video-plate.md`](docs/guides/video-plate.md)；`mode: 'i2v'` 才连戏） |
 | [`docs/pending/reference/DIAGNOSIS.md`](docs/pending/reference/DIAGNOSIS.md) | 输出词 → 含义 → 修法（**看到不认识的诊断词就查**） |
 | [`docs/pending/reference/PERF.md`](docs/pending/reference/PERF.md) | 渲染性能实测与验收口径 |

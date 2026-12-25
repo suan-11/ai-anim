@@ -17,7 +17,7 @@
 
 | 选项 | 作用 |
 |---|---|
-| `--plate <视频\|帧序列目录>` | 指定 plate；不写默认取 `out/<任务>/` 里的成片（没有就无 plate）。帧序列目录须含 `frame_0001.png` 与 `frames.json`（见[视频帧序列图层](video-plate.md)）；路径不存在或不是视频/帧序列就抛错 |
+| `--plate <视频\|帧序列目录>` | 指定 plate；不写默认取 `out/<任务>/` 里的成片（没有就无 plate）。帧序列目录须含 `frame_0001.png` 与 `frames.json`（见[视频帧序列图层](../guides/video-plate.md)）；路径不存在或不是视频/帧序列就抛错 |
 | `--audio <文件>` | （仅 Blender）指定音轨；不写按 mix → music → vo → 首个音频文件的顺序兜底 |
 | `--no-beats` | 不写拍点 marker，只留段边界 |
 | `-o` / `--out <dir>` | 换输出目录 |
@@ -80,6 +80,6 @@ AE（`schema: "anim.ae-handoff/1"`）：
 
 ## 测试与已知边界
 
-- `node tools/test-bridges.mjs`：57 项离线测试——handoff 字段、plate/音轨解析与报错、JSX 的 ES3 约束与内嵌 JSON、在桩 AE 环境（`node:vm` + 桩 `app`/`MarkerValue`/`ImportOptions`）里实跑 jsx 并核对 marker 数 / 文本层 / undo 次数（桩的 `setValueAtTime` 按时间覆盖，模拟 AE 的同刻唯一标记；含段与拍点同在 1.0s 的冲突回归用例）；host 有 Python 时对生成的 `build_scene.py` 做 `py_compile`。
+- `node tools/test-bridges.mjs`：离线回归测试——handoff 字段、plate/音轨解析与报错、JSX 的 ES3 约束与内嵌 JSON、在桩 AE 环境（`node:vm` + 桩 `app`/`MarkerValue`/`ImportOptions`）里实跑 jsx 并核对 marker 数 / 文本层 / undo 次数（桩的 `setValueAtTime` 按时间覆盖，模拟 AE 的同刻唯一标记；含段与拍点同在 1.0s 的冲突回归用例）；host 有 Python 时对生成的 `build_scene.py` 做 `py_compile`。
 - Blender 5.3 真机实跑过：`blender --background --factory-startup --python out/paperfold/blender/build_scene.py` 打印场景就绪、stderr 为空。
 - **AE 侧只在桩环境里验证过**，没在真机 AE 里跑过：字体回退、基线位置、不同版本的 ExtendScript 行为、同刻 marker 合并后的实际显示都要在目标机器上过一眼。

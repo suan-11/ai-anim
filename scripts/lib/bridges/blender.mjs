@@ -114,7 +114,7 @@ def main():
         scene.timeline_markers.new(str(seg.get("id") or "cut"), frame=max(1, f))
     beats = (DATA.get("beats") or {}).get("times") or []
     for i, b in enumerate(beats):
-        scene.timeline_markers.new("beat %d" % (i + 1), frame=1 + int(round(float(b) * fps)))
+        scene.timeline_markers.new("beat %d" % (i + 1), frame=max(1, 1 + int(round(float(b) * fps))))
 
     # —— 没有相机就补一台（VSE 渲染不需要，但切到 3D 视图时方便）
     if scene.camera is None:
@@ -201,17 +201,18 @@ function renderBlenderReadme(handoff) {
 
 /**
  * @param {any} meta
- * @param {{ plateArg?: string, audioArg?: string, root?: string, includeBeats?: boolean }} [opts]
+ * @param {{ plateArg?: string, audioArg?: string, outDir?: string, root?: string, includeBeats?: boolean }} [opts]
  * @returns {{ handoff: any, py: string, readme: string }}
  */
-function buildBlenderHandoff(meta, { plateArg = "", audioArg = "", root = meta.root, includeBeats = true } = {}) {
+function buildBlenderHandoff(meta, { plateArg = "", audioArg = "", outDir = "", root = meta.root, includeBeats = true } = {}) {
   if (meta.duration == null) {
     throw new Error(`任务 "${meta.task}" 拿不到时长（没有 audio/timing.json / 旁白表 / 段表）—— 先跑 anim say 或 anim music --timing，再来跑 anim blender。`);
   }
   const plate = resolveBlenderPlate(meta, plateArg || undefined, root);
   const audio = resolveBlenderAudio(meta, audioArg || undefined, root);
-  const beatTimes = includeBeats ? (meta.beats ?? []) : [];
-  const beats = { bpm: meta.bpm ?? null, times: beatTimes, truncated: !!meta.beatsTruncated };
+  const beats = includeBeats
+    ? { bpm: meta.bpm ?? null, times: meta.beats ?? [], truncated: !!meta.beatsTruncated }
+    : { bpm: meta.bpm ?? null, times: [], truncated: false };
 
   const handoff = {
     schema: "anim.blender-handoff/1",
@@ -235,7 +236,7 @@ function buildBlenderHandoff(meta, { plateArg = "", audioArg = "", root = meta.r
     plate: plate ? { kind: plate.kind, path: plate.path, source: plate.source } : null,
     audio: audio ? { path: audio.path, source: audio.source } : null,
   };
-  const readme = renderBlenderReadme({ ...handoff, out: `out/${meta.task}/blender` });
+  const readme = renderBlenderReadme({ ...handoff, out: outDir || `out/${meta.task}/blender` });
   return { handoff, py: renderBlenderPy(data), readme };
 }
 

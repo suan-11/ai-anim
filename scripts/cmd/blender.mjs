@@ -16,19 +16,20 @@ import path from "node:path";
 import { flag, opt } from "../lib/cli/args.mjs";
 import { log, warn } from "../lib/cli/log.mjs";
 import { ROOT, pickTask, taskOut } from "../lib/cli/paths.mjs";
-import { collectBridgeMeta } from "../lib/bridges/meta.mjs";
+import { collectBridgeMeta, relPosixFrom } from "../lib/bridges/meta.mjs";
 import { buildBlenderHandoff } from "../lib/bridges/blender.mjs";
 
 function cmdBlender() {
   const task = pickTask();
   const meta = collectBridgeMeta(task, { root: ROOT });
+  const outDir = path.resolve(ROOT, opt("out", opt("o", taskOut(task, "blender"))));
   const { handoff, py, readme } = buildBlenderHandoff(meta, {
     plateArg: opt("plate", ""),
     audioArg: opt("audio", ""),
+    outDir: relPosixFrom(ROOT, outDir),
     root: ROOT,
     includeBeats: !flag("no-beats"),
   });
-  const outDir = path.resolve(ROOT, opt("out", opt("o", taskOut(task, "blender"))));
   mkdirSync(outDir, { recursive: true });
   writeFileSync(path.join(outDir, "handoff.json"), JSON.stringify(handoff, null, 2) + "\n", "utf8");
   writeFileSync(path.join(outDir, "build_scene.py"), py, "utf8");

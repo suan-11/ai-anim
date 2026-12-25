@@ -83,17 +83,28 @@ function collectBridgeMeta(task, { root = ROOT } = {}) {
       if (j && Array.isArray(j.beats) && j.beats.length) { analysis = j; analysisFile = f; break; }
     }
   }
+
+  // 时长：timing.total → 旁白末句 → 段末 → 源音频分析时长；都没有就是 null（不编）
+  const ends = [timingTotal, lines.at(-1)?.end ?? null, segments.at(-1)?.end ?? null, num(analysis?.duration)];
+  const durationRaw = ends.reduce((m, v) => (v != null && v > (m ?? 0) ? v : m), null);
+  const duration = durationRaw != null ? round3(durationRaw) : null;
+
   let beats = (analysis?.beats ?? []).map(num).filter((b) => b != null);
   const bpm = num(timing?.bpm) ?? num(analysis?.bpm);
+  let beatsTruncated = false;
   if (!beats.length) {
     const step = num(timing?.beat) ?? (bpm ? 60 / bpm : null);
     if (step && step > 0) {
-      const end = timingTotal ?? num(analysis?.duration) ?? 0;
-      for (let t = 0, i = 0; t < end && i < MAX_BEATS; i++, t += step) beats.push(round3(t));
+      const end = duration ?? 0;
+      for (let t = 0; t < end; t += step) {
+        if (beats.length >= MAX_BEATS) { beatsTruncated = true; break; }
+        beats.push(round3(t));
+      }
     }
+  } else if (beats.length > MAX_BEATS) {
+    beatsTruncated = true;
+    beats = beats.slice(0, MAX_BEATS);
   }
-  const beatsTruncated = beats.length > MAX_BEATS;
-  if (beatsTruncated) beats = beats.slice(0, MAX_BEATS);
 
   /** 取第一条存在的音轨，返回仓库相对 posix 路径或 null */
   const pickAudio = (cands) => {
@@ -110,11 +121,6 @@ function collectBridgeMeta(task, { root = ROOT } = {}) {
   };
   let mainAudio = audio.mix ?? audio.music ?? audio.vo;
   if (!mainAudio && audioFiles.length) mainAudio = `tasks/${task}/audio/${audioFiles[0]}`;
-
-  // 时长：timing.total → 旁白末句 → 段末 → 源音频分析时长；都没有就是 null（不编）
-  const ends = [timingTotal, lines.at(-1)?.end ?? null, segments.at(-1)?.end ?? null, num(analysis?.duration)];
-  const durationRaw = ends.reduce((m, v) => (v != null && v > (m ?? 0) ? v : m), null);
-  const duration = durationRaw != null ? round3(durationRaw) : null;
 
   const fps = config.fps ?? 60;
   const plate = finalVideo(task, { root, onBoth: () => {} });

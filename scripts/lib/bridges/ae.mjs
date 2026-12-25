@@ -224,7 +224,7 @@ function renderAeReadme(handoff) {
 
 ${plateNote}
 - 段 ${handoff.segments.length} 个：${handoff.segments.map((s) => `${s.id}@${s.start}s`).slice(0, 8).join("、")}${handoff.segments.length > 8 ? " …" : ""}
-- 旁白句 ${handoff.captions.length} 句；bpm = ${handoff.bpm ?? "—"}
+- 旁白句 ${handoff.captions.length} 句；bpm = ${handoff.beats?.bpm ?? "—"}
 - handoff.json 是同一份数据的机器可读版本（路径相对仓库根）。
 
 ## 注意

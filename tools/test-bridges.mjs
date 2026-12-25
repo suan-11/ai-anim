@@ -119,6 +119,7 @@ section("AE 桥接器");
   ok(!/\b(const|let)\s+[A-Za-z_$]/.test(code), "代码段没有 const/let（ES3）");
   ok(/addComp\(/.test(code) && /markerProperty/.test(code) && /addText\(/.test(code), "建合成 / 标记 / 文本层都在");
   ok(/^# AE 桥接器/.test(readme), "README 头部");
+  ok(meta.bpm == null || readme.includes(`bpm = ${meta.bpm}`), `README 正确打印 bpm（${meta.bpm}）`);
   ok(handoff.plate != null || readme.includes("没有"), "无 plate 时 README 讲清楚");
 }
 
@@ -240,13 +241,28 @@ section("缺失时长 / 纯生成");
   try { buildBlenderHandoff(bare); } catch { b = true; }
   ok(a && b, "时长缺失时两个桥都抛错（不编默认时长）");
 
-  const fake = { ...bare, duration: 12, frames: 360, segments: [{ id: "s1", start: 0, end: 12 }], lines: [{ id: "l1", text: "测试", start: 1, end: 2 }], beats: [0.5, 1.5], bpm: 120 };
+  const fake = { ...bare, duration: 12, frames: 360, segments: [{ id: "s1", start: 0, end: 12 }], lines: [{ id: "l1", text: "测试", start: 1, end: 2 }], beats: [0.5, 1.5], beatsTruncated: true, bpm: 120 };
   const fr = buildAeHandoff(fake);
   ok(fr.handoff.comp.frames === 360 && fr.jsx.includes("测试"), "无 plate 也能出 handoff 与 jsx");
-  const bl = buildBlenderHandoff(fake);
+  ok(fr.readme.includes("bpm = 120"), "AE README 从 handoff.beats.bpm 读取 bpm");
+  const bl = buildBlenderHandoff(fake, { outDir: "out/custom/blender" });
   ok(bl.handoff.audio === null && bl.py.includes('"frames": 360'), "无音轨也能出 Blender 脚本");
+  ok(bl.readme.includes("out/custom/blender/build_scene.py"), "Blender README 反映自定义 outDir");
+  ok(bl.py.includes("frame=max(1, 1 + int(round(float(b) * fps)))"), "Blender 拍点 marker 钳位到 ≥1 帧");
   const noBeats = buildAeHandoff(fake, { includeBeats: false });
-  ok(noBeats.handoff.beats.times.length === 0, "--no-beats 清空拍点");
+  ok(noBeats.handoff.beats.times.length === 0 && noBeats.handoff.beats.truncated === false, "AE --no-beats 清空拍点并清零 truncated");
+  const blNoBeats = buildBlenderHandoff(fake, { includeBeats: false });
+  ok(blNoBeats.handoff.beats.times.length === 0 && blNoBeats.handoff.beats.truncated === false, "Blender --no-beats 清空拍点并清零 truncated");
+
+  // bpm 网格超过 400 拍时必须正确标记 beatsTruncated = true
+  const tmpRoot = mkdtempSync(path.join(os.tmpdir(), "anim-meta-grid-"));
+  try {
+    mkdirSync(path.join(tmpRoot, "tasks", "longgrid", "audio"), { recursive: true });
+    writeFileSync(path.join(tmpRoot, "tasks", "longgrid", "task.config.mjs"), "export default { title: 'long', width: 1920, height: 1080, fps: 30 };\n");
+    writeFileSync(path.join(tmpRoot, "tasks", "longgrid", "audio", "timing.json"), JSON.stringify({ total: 300, bpm: 120, scenes: [{ id: "s1", start: 0, slot: 300 }] }));
+    const gm = collectBridgeMeta("longgrid", { root: tmpRoot });
+    ok(gm.beats.length === 400 && gm.beatsTruncated === true, "bpm 推网格超 400 拍时截断到 400 并置 beatsTruncated=true");
+  } finally { rmSync(tmpRoot, { recursive: true, force: true }); }
 }
 
 console.log(`\n${fail ? `✗ ${fail} 项失败` : `✓ ${pass} 项全部通过`}（共 ${pass + fail} 项）`);
