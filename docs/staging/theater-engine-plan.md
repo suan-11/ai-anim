@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - **Determinism redlines:** Every `.ts`/`.tsx` under `packages/remotion/theater/` MUST pass `node tools/lint-remotion-rules.mjs --strict` (no `Math.random`/`Date.now`, no `setTimeout`/`rAF`, no CSS `transition`/`animation`/`@keyframes`, every `interpolate()` passes `{ extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }`, async loads wrapped in `delayRender()`).
-- **Typecheck & registry gates:** Must pass `npm --workspace @ai-anim/remotion run typecheck` and `node tools/gen-remotion-registry.mjs --check`.
+- **Typecheck & registry gates:** Must pass `npm --workspace @ai-anim/remotion run typecheck` and `node tools/gen-remotion-registry.mjs --check`. The compiler, stages, registry, and mixer suites run in CI through `node tools/regress-all.mjs --ci`.
 - **Zero-JSX compiler boundary:** All files under `packages/remotion/theater/compiler/` and `*.logic.mjs` MUST be pure ESM `.mjs` with zero React/DOM/webpack imports so Node CLI (`scripts/anim.mjs`, `tools/theater-inspect.mjs`) executes them directly.
 - **No `public/` duplication:** Task sprites and SFX live in `tasks/<task>/assets/` and `assets/sfx/theater/`; Remotion resolves them via `require.context`, never copied into `public/`.
 - **Docs boundary:** During ongoing docs migration ([`CONTRIBUTING.md`](../../CONTRIBUTING.md)), any new/edited docs go strictly under `docs/staging/` with `创建日期：YYYY-MM-DD ｜ 最后更新：YYYY-MM-DD`.

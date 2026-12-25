@@ -71,13 +71,6 @@
       "audio": false,
       "samples": "auto"
     },
-    "voice-pin-proof": {
-      "composition": "Task-voice-pin-proof",
-      "kind": "bridge",
-      "eval": "task-eval",
-      "audio": true,
-      "samples": "auto"
-    },
     "world-execute-me": {
       "composition": "WemBridgeMB",
       "kind": "custom-bridge",
