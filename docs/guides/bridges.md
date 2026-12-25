@@ -1,6 +1,6 @@
 # AE / Blender 桥接器（可选导出）
 
-创建日期：2026-12-24 ｜ 最后更新：2026-12-24
+创建日期：2026-12-24 ｜ 最后更新：2026-12-25
 
 `anim ae <任务>` 与 `anim blender <任务>` 把任务的时间表离线导出给 After Effects 和 Blender：
 **段边界、旁白句、拍点、尺寸/帧率/时长、plate 与音轨**写成一份 `handoff.json`，外加一个能在目标软件里直接跑的脚本。
@@ -31,7 +31,7 @@ handoff 数据内嵌在脚本里（`var DATA = {…};`），不依赖旁文件�
 脚本只做「搭建」：
 
 - 建一个名为任务名的新合成：尺寸、帧率、时长 = 任务的。
-- 加 markers：每段一条，label 是段 id、时长是段长；没写 `--no-beats` 时每拍一条 `beat N`。
+- 加 markers：每段一条，label 是段 id、时长是段长；没写 `--no-beats` 时每拍一条 `beat N`。**AE 合成标记同一时刻只能有一个**（`setValueAtTime` 是覆盖不是追加），所以拍点落在段起点（±1ms）时生成脚本时已并成一条 `段id · beat N`，段长仍保留。
 - plate：视频 → 直接 import；帧序列目录 → `ImportOptions.sequence = true` 当序列导入。铺到最底层。
 - 旁白句：一句一个**可编辑文字层**，`inPoint`/`outPoint` 对准句子的起止；居中、落在高度 90% 处；白字不描边，字体优先 `MicrosoftYaHei`（旧版 AE 不支持该设置时退回默认字体）。
 - 全程包在一次 `app.beginUndoGroup()` / `endUndoGroup()` 里，AE 里一步 Ctrl+Z 可撤；中途出错会 `alert` 后退出。
@@ -80,6 +80,6 @@ AE（`schema: "anim.ae-handoff/1"`）：
 
 ## 测试与已知边界
 
-- `node tools/test-bridges.mjs`：49 项离线测试——handoff 字段、plate/音轨解析与报错、JSX 的 ES3 约束与内嵌 JSON、在桩 AE 环境（`node:vm` + 桩 `app`/`MarkerValue`/`ImportOptions`）里实跑 jsx 并核对 marker 数 / 文本层 / undo 次数；host 有 Python 时对生成的 `build_scene.py` 做 `py_compile`。
+- `node tools/test-bridges.mjs`：57 项离线测试——handoff 字段、plate/音轨解析与报错、JSX 的 ES3 约束与内嵌 JSON、在桩 AE 环境（`node:vm` + 桩 `app`/`MarkerValue`/`ImportOptions`）里实跑 jsx 并核对 marker 数 / 文本层 / undo 次数（桩的 `setValueAtTime` 按时间覆盖，模拟 AE 的同刻唯一标记；含段与拍点同在 1.0s 的冲突回归用例）；host 有 Python 时对生成的 `build_scene.py` 做 `py_compile`。
 - Blender 5.3 真机实跑过：`blender --background --factory-startup --python out/paperfold/blender/build_scene.py` 打印场景就绪、stderr 为空。
-- **AE 侧只在桩环境里验证过**，没在真机 AE 里跑过：字体回退、基线位置、不同版本的 ExtendScript 行为都要在目标机器上过一眼。
+- **AE 侧只在桩环境里验证过**，没在真机 AE 里跑过：字体回退、基线位置、不同版本的 ExtendScript 行为、同刻 marker 合并后的实际显示都要在目标机器上过一眼。

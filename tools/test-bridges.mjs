@@ -24,7 +24,15 @@ function runJsxStub(jsx) {
   const state = { markers: [], textLayers: [], otherLayers: [], imported: [], alerts: [], undo: 0, compArgs: null };
   const comp = {
     comment: "",
-    markerProperty: { setValueAtTime(t, m) { state.markers.push({ t, label: m.comment, duration: m.duration }); } },
+    markerProperty: {
+      // AE 同一时刻只能有一个合成标记：后写覆盖前写。这里按 t 覆盖（不是数组追加）——
+      // 段标记与拍点撞时刻时，覆盖会直接暴露为「段名/段长丢了」。
+      setValueAtTime(t, m) {
+        const rec = { t, label: m.comment, duration: m.duration };
+        const i = state.markers.findIndex((x) => x.t === t);
+        if (i >= 0) state.markers[i] = rec; else state.markers.push(rec);
+      },
+    },
     layers: {
       add(item) { const l = { name: "", item }; state.otherLayers.push(l); return l; },
       addText(text) {
@@ -195,6 +203,29 @@ section("AE jsx 桩环境实跑（不验证 AE 真机，只验证脚本逻辑分
     && Math.abs(first.outPoint - handoff.captions[0].end) < 1e-9, "第一句的文本 / inPoint / outPoint");
   ok(!!first && first._doc.fontSize > 0 && Array.isArray(first._pos) && first._pos.length === 2, "字号与位置都写了");
   ok(st.undo === 2, "undo 组开合各一次");
+}
+
+section("AE 标记同刻冲突（拍点落在段起点）");
+{
+  const fake = {
+    task: "coincide", title: "coincide", width: 1920, height: 1080, fps: 30, duration: 12, frames: 360,
+    segments: [{ id: "intro", start: 0, end: 1 }, { id: "hit", start: 1.0, end: 4 }],
+    lines: [], beats: [1.0, 2.0], beatsTruncated: false, bpm: 120,
+    audio: {}, mainAudio: null, media: { plate: null }, sources: {}, root: ROOT,
+  };
+  const { handoff, jsx } = buildAeHandoff(fake);
+  const st = runJsxStub(jsx);
+  ok(st.alerts.length === 0, "冲突用例没有 alert");
+  ok(st.markers.length === 3, `段 2 + 拍点 2 有 1 个同刻冲突 → 合并后 ${st.markers.length} 个标记`);
+  const at1 = st.markers.filter((m) => Math.abs(m.t - 1) < 1e-9);
+  ok(at1.length === 1, "1.0s 只有一个合成标记（桩模拟覆盖）");
+  ok(!!at1[0] && at1[0].label.includes("hit") && at1[0].label.includes("beat 1"), `同刻标记合并了段与拍点：${at1[0]?.label}`);
+  ok(!!at1[0] && at1[0].duration === 3, `段长保留：${at1[0]?.duration}`);
+  const at0 = st.markers.find((m) => m.t === 0);
+  ok(!!at0 && at0.label === "intro" && at0.duration === 1, "未冲突的段标记不变");
+  const at2 = st.markers.find((m) => Math.abs(m.t - 2) < 1e-9);
+  ok(!!at2 && at2.label === "beat 2", "未冲突的拍点标记不变");
+  ok(handoff.beats.times.length === 2 && handoff.segments.length === 2, "handoff 仍保留原始段表与拍点表");
 }
 
 section("缺失时长 / 纯生成");

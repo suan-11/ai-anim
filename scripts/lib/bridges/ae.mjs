@@ -69,8 +69,50 @@ function aeJsxData(handoff, plate) {
     segments: handoff.segments,
     captions: handoff.captions,
     beats: handoff.beats,
+    markers: planAeMarkers(handoff.segments, handoff.beats?.times, handoff.comp.duration),
     plate: plate ? { kind: plate.kind, path: plate.path, source: plate.source } : null,
   };
+}
+
+/**
+ * 把段边界与拍点合成 AE 的单一标记表。
+ *
+ * AE 的**合成标记在同一时刻只能有一个** —— `markerProperty.setValueAtTime(t, …)` 写两次是覆盖，
+ * 不是追加。所以拍点刚好落在段起点（±1ms）时必须并进那条段标记里：
+ * 文本 `段id · beat N`、段长 `duration` 保留 —— 若各自写一次，后写的 beat 会把段名和段长抹掉。
+ * @param {any[]} segments
+ * @param {number[]} beatsTimes
+ * @param {number} duration
+ */
+function planAeMarkers(segments, beatsTimes, duration) {
+  const byMs = new Map();
+  const list = [];
+  const add = (tRaw, label, durationSec) => {
+    const t = Math.max(0, Math.min(Number(tRaw), duration));
+    const key = Math.round(t * 1000);
+    const hit = byMs.get(key);
+    if (hit) {
+      if (label) hit.label = hit.label ? `${hit.label} · ${label}` : label;
+      if (durationSec != null && hit.duration == null) hit.duration = durationSec;
+      return;
+    }
+    const mk = { t, label: label || "", duration: durationSec ?? null };
+    byMs.set(key, mk);
+    list.push(mk);
+  };
+  (segments || []).forEach((seg, i) => {
+    const start = Number(seg?.start);
+    if (!Number.isFinite(start)) return;
+    const end = Number(seg?.end);
+    add(start, (seg && seg.id) || `cut ${i + 1}`, Number.isFinite(end) ? Math.max(0, end - start) : null);
+  });
+  (beatsTimes || []).forEach((bt, i) => {
+    const t = Number(bt);
+    if (!Number.isFinite(t) || t > duration) return;
+    add(t, `beat ${i + 1}`, null);
+  });
+  list.sort((a, b) => a.t - b.t);
+  return list;
 }
 
 /**
@@ -94,25 +136,18 @@ var DATA = ${json};
       " · captions=" + DATA.captions.length;
     var i, t;
 
-    // 1) 段边界标记（切点）—— marker 名 = 段 id，时长 = 段长
-    for (i = 0; i < DATA.segments.length; i++) {
-      var seg = DATA.segments[i];
-      t = Math.max(0, Math.min(seg.start, DATA.comp.duration));
-      var sm = new MarkerValue(seg.id || ("cut " + (i + 1)));
-      try { sm.duration = Math.max(0, seg.end - seg.start); } catch (e1) {}
+    // 1) 段边界 + 拍点标记：同一时刻只能有一个合成标记（后写覆盖），
+    //    所以同刻冲突在生成脚本时已经并成 DATA.markers 里的一条。
+    var markers = DATA.markers || [];
+    for (i = 0; i < markers.length; i++) {
+      var mk = markers[i];
+      t = mk.t;
+      var sm = new MarkerValue(mk.label);
+      if (mk.duration != null) { try { sm.duration = mk.duration; } catch (e1) {} }
       comp.markerProperty.setValueAtTime(t, sm);
     }
 
-    // 2) 拍点标记
-    if (DATA.beats && DATA.beats.times && DATA.beats.times.length) {
-      for (i = 0; i < DATA.beats.times.length; i++) {
-        t = DATA.beats.times[i];
-        if (t > DATA.comp.duration) { continue; }
-        comp.markerProperty.setValueAtTime(t, new MarkerValue("beat " + (i + 1)));
-      }
-    }
-
-    // 3) plate：成片视频 / 帧序列（绝对路径，换机器需重生成本脚本）
+    // 2) plate：成片视频 / 帧序列（绝对路径，换机器需重生成本脚本）
     var plate = DATA.plate;
     if (plate && plate.path) {
       var pf = new File(plate.path);
@@ -133,7 +168,7 @@ var DATA = ${json};
       }
     }
 
-    // 4) 旁白字幕：逐句可编辑文本层（绝对时刻；说话区间 = inPoint..outPoint）
+    // 3) 旁白字幕：逐句可编辑文本层（绝对时刻；说话区间 = inPoint..outPoint）
     var y = Math.round(DATA.comp.height * 0.9);
     for (i = 0; i < DATA.captions.length; i++) {
       var cap = DATA.captions[i];
@@ -180,7 +215,7 @@ function renderAeReadme(handoff) {
    （也可以在 AE 的 Preferences → Scripting 里把这个目录加入脚本位置，之后从脚本菜单直接点。）
 2. 脚本会新建合成 \`${c.name}\`（${c.width}×${c.height} @ ${c.fps} fps，${c.duration} s / ${c.frames} 帧）：
    - 段边界标记（marker 文本 = 段 id，marker 时长 = 段长）
-   - 拍点标记（\`beat N\`，共 ${handoff.beats?.times?.length ?? 0} 个${handoff.beats?.truncated ? "，已截断到 400" : ""}）
+   - 拍点标记（\`beat N\`，共 ${handoff.beats?.times?.length ?? 0} 个${handoff.beats?.truncated ? "，已截断到 400" : ""}）；同一时刻只能有一个合成标记 —— 拍点落在段起点上（±1ms）时会并成 \`段id · beat N\`，段长保留
    - plate 图层（如可用）
    - 旁白逐句文本层 \`caption · <句 id>\`，in/out 点是绝对时刻，可直接改字/改样式
 3. 脚本不改你已有的合成；每次运行都会**再建一个**新合成（命名重复时 AE 自动加序号）。
@@ -195,6 +230,7 @@ ${plateNote}
 ## 注意
 
 - \`build.jsx\` 是生成物：改请改 \`scripts/lib/bridges/ae.mjs\` 并重跑命令，别直接改文件。
+- AE 同一时刻只能有一个合成标记：拍点与段起点对到同一毫秒（±1ms）时合成脚本会把它们并成一条（\`段id · beat N\`），段名与段长不会被后写的拍点覆盖。
 - 文本层字体按 \`MicrosoftYaHei\` 设，找不到就保留 AE 默认字体（统一在 AE 里改）。
 - 没有拍点的任务（既无 \`audio/*.analysis.json\` 又无 \`timing.json\` 的 \`beat\`/\`bpm\`）只有段标记。
 `;
@@ -237,4 +273,4 @@ function buildAeHandoff(meta, { plateArg = "", root = meta.root, includeBeats = 
   return { handoff, jsx, readme: renderAeReadme(handoff) };
 }
 
-export { resolvePlate, aeJsxData, renderAeJsx, renderAeReadme, buildAeHandoff };
+export { resolvePlate, aeJsxData, planAeMarkers, renderAeJsx, renderAeReadme, buildAeHandoff };
